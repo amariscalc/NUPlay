@@ -65,8 +65,8 @@ def main():
     verified(args.reference)
     verified(components)
     replace={'switch/NUPlay/NUPlay.nro'} | {f'switch/NUPlay/emulators/nuplay-{s}.nro' for s in ('psx','psp','ps2')}
-    extra={'switch/GAMES/.nx2/nx2-game.nro','switch/NUPlay/switch1/nuplay-switch1.nro',
-           'switch/retroarch/cores/flycast_libretro_libnx.nro','switch/retroarch/retroarch_switch.nro'}
+    replace.update({'switch/retroarch/cores/flycast_libretro_libnx.nro','switch/retroarch/retroarch_switch.nro'})
+    extra={'switch/GAMES/.nx2/nx2-game.nro','switch/NUPlay/switch1/nuplay-switch1.nro'}
     with zipfile.ZipFile(args.reference) as a, zipfile.ZipFile(components) as b:
         validate(a)
         validate(b)

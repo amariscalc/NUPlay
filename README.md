@@ -88,7 +88,7 @@ On a Switch 2 game page, click the right stick. Use **L/R** to select a profile,
 
 ## Build
 
-The main application embeds six cores. Game Boy and Game Boy Color share Gambatte. PSX, PSP and PS2 run as separate NROs. Dreamcast uses the Flycast core distributed with RetroArch.
+The main application embeds six cores. Game Boy and Game Boy Color share Gambatte. PSX, PSP and PS2 run as separate NROs. Dreamcast uses the Flycast core linked into a dedicated RetroArch NRO.
 
 **Build scope.** The 0.5.4 console test used four newly built NROs together with the loaders, RetroArch and supporting files from the 0.5.3 SD package. The commands below build application components. They do not recreate every file in that SD package.
 
@@ -105,9 +105,11 @@ The main application embeds six cores. Game Boy and Game Boy Color share Gambatt
 JOBS=8 bash switch2.sh
 ```
 
-The script compiles PSX and the built-in cores, checks their combined link, builds Aurora, PSP and PS2, then builds the static Flycast library. Each run has its own directory under `build/`. Check the logs there if a step fails.
+The script compiles PSX and the built-in cores, checks their combined link, builds Aurora, PSP and PS2, then builds RetroArch and links Flycast into its own executable. Each run has its own directory under `build/`. Check the logs there if a step fails.
 
-Successful builds produce `dist/NUPlay-Aurora-0.5.4-components.zip` with the four NROs. Extract it over a backed-up installation with matching supporting files. It does not include loaders, game data, RetroArch, or the Dreamcast NRO. The static Flycast library stays in the build directory.
+Successful builds produce `dist/NUPlay-Aurora-0.5.4-components.zip` with six NROs. Extract it over a backed-up installation with matching supporting files. The ZIP includes `switch/retroarch/retroarch_switch.nro` and `switch/retroarch/cores/flycast_libretro_libnx.nro`. Keep your existing RetroArch assets, database, info files and loaders. Back up both NROs before testing.
+
+Dreamcast follows [retroarch-s2 switch2-v0.5.4](https://github.com/NerdsMcGee/retroarch-s2/tree/424b87a773a5e6122903302d84abe5f22fe03cd2/switch2). Docker fetches that revision and [libretro/flycast](https://github.com/libretro/flycast/tree/6db95c11aba218bc5d0eecb1c7502a5114ae5bc3), applies the matching upstream patch and links the static core with the frontend. The separate vendored flyinghead static-library experiment remains available via `scripts/build-flycast-static.sh` in a fresh AURORA_RUN directory. The new NROs still need console validation.
 
 ```bash
 (cd dist && sha256sum -c SHA256SUMS)
