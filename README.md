@@ -15,7 +15,7 @@ Browse games by cover, inspect archive contents, play supported media and transf
 You need a Switch 2 with a working homebrew environment and an SD card. Use games and system files you are authorized to use.
 
 1. Back up your saves, settings and existing Aurora installation.
-2. Start with a complete SD package. The GitHub source archive contains development files. A standalone application build updates only the main executable.
+2. Use the **-SD.zip** from the build below for Aurora and emulation. Switch 1 and Switch 2 game launching require separate loaders. Keep your existing installation if you use these features.
 3. Extract the package at the root of the SD card. Merge the included `switch/` folder with the existing one. Keep hidden directories and avoid creating `switch/switch/`.
 4. Launch `/switch/NUPlay/NUPlay.nro` from the homebrew menu. Choose a collection in the sidebar and press **Y** to refresh it.
 
@@ -90,7 +90,7 @@ On a Switch 2 game page, click the right stick. Use **L/R** to select a profile,
 
 The main application embeds six cores. Game Boy and Game Boy Color share Gambatte. PSX, PSP and PS2 run as separate NROs. Dreamcast uses the Flycast core linked into a dedicated RetroArch NRO.
 
-**Build scope.** The 0.5.4 console test used four newly built NROs together with the loaders, RetroArch and supporting files from the 0.5.3 SD package. The commands below build application components. They do not recreate every file in that SD package.
+**Build scope.** The 0.5.4 console test used four newly built NROs together with the loaders, RetroArch and supporting files from the 0.5.3 SD package. The SD build now includes the six locally compiled NROs and RetroArch data. It omits the two external game loaders, games, BIOS files and keys. The new package still needs console testing.
 
 ### Requirements
 
@@ -107,7 +107,16 @@ JOBS=8 bash switch2.sh
 
 The script compiles PSX and the built-in cores, checks their combined link, builds Aurora, PSP and PS2, then builds RetroArch and links Flycast into its own executable. Each run has its own directory under `build/`. Check the logs there if a step fails.
 
-Successful builds produce `dist/NUPlay-Aurora-0.5.4-components.zip` with six NROs. Extract it over a backed-up installation with matching supporting files. The ZIP includes `switch/retroarch/retroarch_switch.nro` and `switch/retroarch/cores/flycast_libretro_libnx.nro`. Keep your existing RetroArch assets, database, info files and loaders. Back up both NROs before testing.
+Outputs under `dist/`:
+
+- `NUPlay-Aurora-0.5.4-components.zip` contains the six locally compiled NROs.
+- `NUPlay-Aurora-0.5.4-SD.zip` adds RetroArch assets, database and info, notices, license texts and a disabled example plugin. PPSSPP embeds its assets in RomFS.
+- `SHA256SUMS` covers both archives.
+
+To package an existing components ZIP with its matching SHA256SUMS, run
+`python3 scripts/package-sd.py` from the checkout. No compiler or previous NUPlay release is required for this step. The script caches the pinned RetroArch release under `build/downloads/` and verifies its size and SHA256 before reading the three data directories. All NROs come from the components ZIP. To use an existing copy, pass `--retroarch-zip /path/to/retroarch-switch2-v0.5.4.zip` or set `RETROARCH_ZIP`. See [the manifest](docs/build/external-dependencies.json) for the archive digest and license sources.
+
+The earlier local comparison tool is available as `python3 scripts/package-reference.py /path/to/reference.zip`. Only this optional comparison requires a previous full installation archive.
 
 Dreamcast follows [retroarch-s2 switch2-v0.5.4](https://github.com/NerdsMcGee/retroarch-s2/tree/424b87a773a5e6122903302d84abe5f22fe03cd2/switch2). Docker fetches that revision and [libretro/flycast](https://github.com/libretro/flycast/tree/6db95c11aba218bc5d0eecb1c7502a5114ae5bc3), applies the matching upstream patch and links the static core with the frontend. The separate vendored flyinghead static-library experiment remains available via `scripts/build-flycast-static.sh` in a fresh AURORA_RUN directory. The new NROs still need console validation.
 

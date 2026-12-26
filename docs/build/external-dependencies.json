@@ -1,14 +1,44 @@
 {
     "flycast": {
-        "repository": "https://github.com/flyinghead/flycast.git",
-        "commit": "fbe185a064750d94dea8d6a81657a1a89b49d1a9",
-        "patch": "patches/flycast.patch",
-        "patch_sha256": "74bafb42655beef8cc07d1337990dc32a5e2949ee83c0bef170dcd78a8ec28a1"
+        "repository": "https://github.com/libretro/parallel-dc.git",
+        "commit": "6db95c11aba218bc5d0eecb1c7502a5114ae5bc3",
+        "patch": "switch2/patches/libretro-flycast-jit.patch (retroarch-s2)"
     },
     "retroarch": {
         "repository": "https://github.com/NerdsMcGee/retroarch-s2",
         "version": "switch2-v0.5.4",
         "release": "https://github.com/NerdsMcGee/retroarch-s2/releases/tag/switch2-v0.5.4",
-        "local_zip_sha256": "2099f0acae313cf1665bff342f8bf6b578c64eb331358e9af76afb5c47db0129"
-    }
+        "commit": "424b87a773a5e6122903302d84abe5f22fe03cd2",
+        "url": "https://github.com/NerdsMcGee/retroarch-s2/releases/download/switch2-v0.5.4/retroarch-switch2-v0.5.4.zip",
+        "sha256": "2099f0acae313cf1665bff342f8bf6b578c64eb331358e9af76afb5c47db0129",
+        "bytes": 480982401
+    },
+    "flycast_static": {
+        "repository": "https://github.com/flyinghead/flycast.git",
+        "commit": "fbe185a064750d94dea8d6a81657a1a89b49d1a9",
+        "patch": "patches/flycast.patch",
+        "patch_sha256": "74bafb42655beef8cc07d1337990dc32a5e2949ee83c0bef170dcd78a8ec28a1"
+    },
+    "license_sources": [
+        {
+            "file": "docs/licensing/sd/retroarch-s2.txt",
+            "source": "https://github.com/NerdsMcGee/retroarch-s2/blob/424b87a773a5e6122903302d84abe5f22fe03cd2/COPYING"
+        },
+        {
+            "file": "docs/licensing/sd/retroarch-assets.txt",
+            "source": "https://github.com/libretro/retroarch-assets/blob/d6f65aab5195aa470af8c626dd10b8312e498d29/COPYING"
+        },
+        {
+            "file": "docs/licensing/sd/libretro-core-info.txt",
+            "source": "https://github.com/libretro/libretro-core-info/blob/eac3a2784d428444aa2bd472039b5c5540141af1/COPYING"
+        },
+        {
+            "file": "docs/licensing/sd/libretro-database.txt",
+            "source": "https://github.com/libretro/libretro-database/blob/99e8454c8ee19dc5645ca38f0b613cdeb150151d/LICENSE"
+        },
+        {
+            "file": "docs/licensing/sd/parallel-dc.txt",
+            "source": "https://github.com/libretro/parallel-dc/blob/6db95c11aba218bc5d0eecb1c7502a5114ae5bc3/LICENSE"
+        }
+    ]
 }

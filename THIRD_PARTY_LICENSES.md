@@ -79,3 +79,26 @@ with, or endorsed by the upstream projects listed above.
 
 @amariscalc
 https://github.com/amariscalc
+
+
+## Aurora SD resources
+
+RetroArch for Switch 2, NerdsMcGee/retroarch-s2 switch2-v0.5.4
+https://github.com/NerdsMcGee/retroarch-s2/releases/tag/switch2-v0.5.4
+Flycast core, libretro/parallel-dc, with the RetroArch Switch 2 patch
+https://github.com/libretro/parallel-dc/tree/6db95c11aba218bc5d0eecb1c7502a5114ae5bc3
+
+The SD build selects files from these upstream resource collections as
+packaged in the above release. Selected files are copied without editing.
+Individual credits and terms in the collections continue to apply.
+
+- RetroArch assets, Libretro contributors, CC BY 4.0
+  https://github.com/libretro/retroarch-assets
+- Libretro database, Libretro contributors, CC BY-SA 4.0
+  https://github.com/libretro/libretro-database
+- Libretro core info, The RetroArch team, MIT
+  https://github.com/libretro/libretro-core-info
+
+See licenses/sd/ and licenses/sources.json inside the NUPlay folder.
+The license source links identify the texts used, not the revision of
+every file in the release. The archive SHA256 pins the resource bundle.

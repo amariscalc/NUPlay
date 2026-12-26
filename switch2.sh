@@ -21,4 +21,5 @@ stage psp
 stage ps2 "${OUNCEVK_DIR:-}"
 stage flycast
 python3 scripts/package.py "$AURORA_RUN"
+python3 scripts/package-sd.py
 (cd dist && sha256sum -c SHA256SUMS)
