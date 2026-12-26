@@ -1,156 +1,144 @@
-# NUPlay Aurora
+<p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
-**Nintendo Switch 2 homebrew · [@amariscalc](https://github.com/amariscalc)**
+<p align="center">
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.4</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a><br>
+  <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
+</p>
 
-NUPlay Aurora brings retro gaming, game library browsing, homebrew organization, media playback and file transfer together in a unified graphical interface.
+**NUPlay Aurora** puts your collection on a shelf. Flip from Game Boy to Dreamcast with the shoulder buttons, tap a cover to select it, or open a Switch 2 archive to browse its files, preview media and check its integrity.
 
-## Features
+## Quick start
 
-- Platform-based libraries with cover artwork and contextual controls.
-- Integrated emulator cores and standalone emulator frontends.
-- Separate Nintendo Switch and Nintendo Switch 2 collections.
-- Archive inspection and file hash verification.
-- Customizable library layout, transitions and renderer settings.
-- Touch navigation and experimental Joy-Con 2 mouse support.
-- Wi-Fi FTP and USB MTP file transfer.
+1. [Build Aurora](#build) or start with a trusted SD package. Back up your card and saves before updating.
+2. Extract **`NUPlay-Aurora-0.5.4-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
+4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
+
+### Your first cover
+
+```text
+switch/GAMES/emulators/GBA/
+├── Starlight.gba
+└── covers/
+    └── Starlight.png
+```
+
+Match the cover to the game's name. Aurora checks `covers/` first, then looks beside the game, then for `cover.png` or `cover.jpg` inside a game's own folder. Both Switch collections share `/switch/GAMES/covers/`.
 
 ## Emulators
 
-| System | Emulator / core |
-| --- | --- |
-| Game Boy / Game Boy Color | Gambatte |
-| Game Boy Advance | gpSP |
-| NES | FCEUmm |
-| Super Nintendo | Snes9x 2010 |
-| Mega Drive / Genesis | Genesis Plus GX |
-| Sega Saturn | Yabause |
-| PlayStation | PCSX-ReARMed |
-| PlayStation 2 | OunceSX2 / SW2PS2 |
-| PlayStation Portable | PPSSPP |
-| Dreamcast | Flycast / RetroArch |
+Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the folder and one level below it. The extensions are examples the browser recognizes. Compatibility varies by title.
 
-Game Boy and Game Boy Color share a core. PSX, PSP and PS2 use separate NROs; Dreamcast uses a dedicated RetroArch executable with Flycast. Compatibility and performance vary by title.
+| System | Folder | Core | Formats | Runs in |
+| --- | --- | --- | --- | --- |
+| Game Boy | `GB` | Gambatte | GB, DMG | Aurora |
+| Game Boy Color | `GBC` | Gambatte | GBC, GB | Aurora |
+| Game Boy Advance | `GBA` | gpSP | GBA | Aurora |
+| NES | `NES` | FCEUmm | NES, FDS, UNIF | Aurora |
+| Super Nintendo | `SNES` | Snes9x 2010 | SFC, SMC | Aurora |
+| Mega Drive / Genesis | `MD` | Genesis Plus GX | MD, GEN, SMD | Aurora |
+| Sega Saturn | `SATURN` | Yabause | CUE, CHD, M3U | Aurora |
+| PlayStation | `PSX` | PCSX-ReARMed | CUE, CHD, PBP, M3U | PSX NRO |
+| PlayStation 2 | `PS2` | OunceSX2 / SW2PS2 | ISO, CHD, CSO | PS2 NRO |
+| PSP | `PSP` | PPSSPP | ISO, CSO, PBP | PSP NRO |
+| Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
 
-## Nintendo Switch components
+> [!TIP]
+> Keep disc tracks beside their CUE file. Aurora can group `Orbit (Disc 1).chd` and `Orbit (Disc 2).chd` into a single `Orbit.m3u` playlist on the card. Use `covers/Orbit.png` for the whole set.
 
-### Switch 1 loader
+<details>
+<summary>Artwork tools and extra systems</summary>
 
-A separate external component associated with the Switch 1 collection.
-
-### Switch 2 loaders
-
-Separate external components associated with the Switch 2 collection, distinct from the emulator cores and Aurora itself.
-
-These components have independent upstream dependencies and licensing requirements. Their provenance, runtime compatibility and redistribution permissions remain subject to review.
-
-## Library and controls
-
-Browse collections using the D-pad or left stick. Press **A** to open a selection, **Y** to refresh the library, **B** to return and **+** to exit Aurora. In Emulators, **L/R** changes systems. The contextual action bar displays available actions.
-
-Emulator libraries use platform-specific directories under `/switch/GAMES/emulators/`:
-
-| System | Directory | Example formats |
-| --- | --- | --- |
-| GB / GBC | GB / GBC | GB, GBC |
-| GBA | GBA | GBA |
-| NES | NES | NES, FDS |
-| SNES | SNES | SFC, SMC |
-| Mega Drive | MD | MD, GEN |
-| Saturn | SATURN | CUE, CHD, M3U |
-| PSX | PSX | CUE, CHD, PBP, M3U |
-| PS2 | PS2 | ISO, CHD, CSO |
-| PSP | PSP | ISO, CSO, PBP |
-| Dreamcast | DC | GDI, CDI, CHD |
-
-Keep disc descriptors and referenced tracks together. Per-system cover artwork can be stored in a `covers/` subdirectory using matching game filenames.
-
-## File transfer
-
-### FTP
-
-Open Transfer and select Wi-Fi / FTP. Connect from a computer on the same trusted local network using the displayed address and port (default: 5000).
-
-**Security warning:** the built-in FTP server accepts arbitrary login credentials and does not encrypt traffic. Never expose it to the internet; leave Transfer when finished.
-
-### USB MTP
-
-Connect a data-capable USB cable and select USB / MTP in Transfer. Use the Start MTP touch target if the physical A button does not respond. Wait for transfers to finish before disconnecting.
-
-## Building from source
-
-### Requirements
-
-- Linux or Windows with WSL2.
-- Git, Bash, Python 3 and Docker.
-- Local Docker image tagged `ounce-devkit`, with devkitA64, libounce, Switch 2 portlibs and build tools.
-- Complete source tree and sufficient disk space.
-- Network access for external emulator dependencies.
-
-### Checkout and environment
+With the card mounted on your computer, run the [catalog assistant](AuroraExtras/catalog.py) from the repository root. Replace the mount path below. The assistant skips existing covers and prompts for your personal SteamGridDB API key when needed.
 
 ```bash
-git clone https://github.com/amariscalc/NUPlay.git
+python3 AuroraExtras/catalog.py /mnt/e/switch/GAMES
+```
+
+Aurora accepts up to two additional systems. Copy `/switch/NUPlay/plugins/example.ini.disabled` to a new `.ini` file, set `enabled = true` and edit the [example fields](AuroraExtras/plugins/example.ini). Use a unique tag of 2–6 uppercase letters or digits and a trusted NRO that accepts a game path as its argument. Restart Aurora to reload the list.
+
+</details>
+
+## Controls
+
+Use the D-pad, left stick or touch screen. The bottom bar shows the actions available on each screen. Joy-Con 2 mouse support is experimental.
+
+| Where | Controls |
+| --- | --- |
+| Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Back · <kbd>+</kbd> Exit Aurora |
+| Emulators | <kbd>L</kbd> / <kbd>R</kbd> Change system · <kbd>A</kbd> Play |
+| Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
+| Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
+| Settings | <kbd>A</kbd> Covers or list · <kbd>X</kbd> Transitions · <kbd>Y</kbd> Change renderer on next launch |
+
+## Transfer
+
+> [!WARNING]
+> Opening **Transfer** starts FTP when networking is available. It accepts any credentials and sends traffic in plain text. Switching to USB can leave FTP running. Use a trusted network and leave **Transfer** when finished.
+
+- **USB / MTP** — Connect a USB data cable, press <kbd>X</kbd> to select MTP and tap **Start MTP**. Wait for writes to finish before unplugging.
+- **Wi-Fi / FTP** — Use passive mode and the address shown on screen. The server receives `.nup` files in `/switch/GAMES/` on port `5000` by default.
+
+## Build
+
+Use **Linux or WSL2** with Bash, Git, Python 3, Docker and `sha256sum`. The build needs network access and a local Docker image tagged `ounce-devkit`. On WSL2, build under your Linux home directory for faster file access.
+
+<details>
+<summary>First build? Prepare the Docker image</summary>
+
+Build the [upstream toolchain](https://github.com/ouncebrew/ounce-devkit) once, outside the NUPlay checkout.
+
+```bash
+git clone --depth 1 https://github.com/ouncebrew/ounce-devkit.git
+docker build -t ounce-devkit ./ounce-devkit
+```
+
+The build expects devkitA64, libounce, Switch 2 portlibs and static FFmpeg libraries. The [recorded image ID](docs/build/toolchain.txt) identifies the maintainer's environment. New builds of the upstream image may differ.
+
+</details>
+
+```bash
+git clone --depth 1 --branch main https://github.com/amariscalc/NUPlay.git
 cd NUPlay
-docker image inspect ounce-devkit
-python3 --version
+docker image inspect ounce-devkit --format '{{.Id}}'
+python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 ```
 
-The build system contains separate compilation stages for integrated cores, Aurora, PSP, PS2 and RetroArch/Flycast. See the [build documentation](docs/build/) and [source revisions](docs/build/emulator-sources.tsv) for dependency information.
+The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2 and RetroArch with Flycast. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
 
-### Build outputs
+### Inside dist/
 
-The application and emulator compilation stages generate:
+| File | Contents |
+| --- | --- |
+| **`NUPlay-Aurora-0.5.4-SD.zip`** | Full card layout with nine NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.5.4-components.zip` | Six build outputs for developers |
+| `SHA256SUMS` | Checksums for both archives |
+| `validation.json` | File counts, resource totals and hashes for individual executables |
 
-- `NUPlay.nro`
-- `nuplay-psx.nro`
-- `nuplay-psp.nro`
-- `nuplay-ps2.nro`
-- `retroarch_switch.nro`
-- `flycast_libretro_libnx.nro`
+**Switch 1 and Switch 2 loaders** · The [SD packager](scripts/package-sd.py) copies three prebuilt files from the repository. The build does not recompile them.
 
-The build entry point is `switch2.sh`; compilation logs are stored under `build/`. Packaging is a separate concern: the current SD packaging changes have not passed the existing integration tests. See [validation status](docs/build/validation-status.md) for historical validation and distribution blockers.
+| Collection | Source | NRO |
+| --- | --- | --- |
+| Switch 1 | [sw1](third_party/sw1/) | `nuplay-switch1.nro` |
+| Switch 2 | [sw2](third_party/sw2/) | `nx2-game.nro`, `nx2-nup-loader.nro` |
 
-Generated archives and checksum reports are stored under `dist/`. For an authorized package, verify integrity with:
+<details>
+<summary>Repackage without recompiling</summary>
+
+Keep the components ZIP and `SHA256SUMS` in `dist/`. The packager downloads and caches the [pinned RetroArch archive](docs/build/external-dependencies.json) for its assets, database and core information. Set `RETROARCH_ZIP` to an existing matching archive to reuse it.
 
 ```bash
-cd dist
-sha256sum -c SHA256SUMS
+python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-Checksums establish file integrity, not runtime compatibility or redistribution permission.
+</details>
 
-## Installation
+## Help and credits
 
-Use an authorized distribution compatible with your homebrew environment. Back up your SD card and saves, preserve the supplied directory structure, and open the Aurora application through your homebrew menu.
+**Empty library?** Check the folder name and extension, then refresh with <kbd>Y</kbd>. For **Not Installed**, check that you extracted the full SD archive. If a build fails, [open an issue](https://github.com/amariscalc/NUPlay/issues) with the commit, Docker image ID, failed stage and first relevant error. Remove personal data from logs.
 
-Use only legally obtained games and system files. Commercial games, proprietary firmware, BIOS files and encryption keys are not provided.
+Thanks to the emulator teams above and the contributors to libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow and NX2 Relink. Explore the [source revisions](docs/build/emulator-sources.tsv) and [local patches](patches/).
 
-## Repository structure
+[The Unlicense](LICENSE) covers original NUPlay contributions. [Third-party terms](THIRD_PARTY_LICENSES.md) still apply. The [binary redistribution review](docs/build/validation-status.md) remains open. Package checks alone cannot confirm hardware compatibility or redistribution rights.
 
-| Directory | Purpose |
-| --- | --- |
-| source/ | Main application source |
-| third_party/ | External dependencies and components |
-| scripts/ | Build and packaging scripts |
-| patches/ | Dependency modifications |
-| AuroraExtras/ | Additional interface features and resources |
-| docs/ | Technical and licensing documentation |
-| tests/ | Automated validation |
-| build/ | Generated build files |
-| dist/ | Generated archives |
-
-## Troubleshooting
-
-Check the Docker image, available disk space, dependencies and first relevant error in the build logs. For empty collections, check file extensions and platform directories and refresh the library.
-
-When [reporting an issue](https://github.com/amariscalc/NUPlay/issues), include the version, selected system, reproduction steps and relevant logs. Remove personal information before sharing logs.
-
-## License and credits
-
-Maintained by **[@amariscalc](https://github.com/amariscalc)**.
-
-The project's original code is covered by [LICENSE](LICENSE). Third-party components retain their own licenses. See [third-party licenses](THIRD_PARTY_LICENSES.md), [upstream notices](docs/licensing/UPSTREAM_NOTICES.md) and [license texts](docs/licensing/). Redistribution compatibility remains under review.
-
-Thanks to the contributors behind libounce, ounce-devkit, RetroArch, Libretro, Gambatte, gpSP, FCEUmm, Snes9x, Genesis Plus GX, Yabause, PCSX-ReARMed, PPSSPP, OunceSX2, SW2PS2, Flycast, ounce-mtp, NX2 Flow and NX2 Relink.
-
-NUPlay Aurora is an independent homebrew project and is not affiliated with or endorsed by Nintendo, Sony, Sega or other console manufacturers.
+Independent homebrew by [@amariscalc](https://github.com/amariscalc). Use only content you have permission to use. Games, proprietary firmware, BIOS files and keys are not supplied.

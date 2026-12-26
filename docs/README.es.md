@@ -1,0 +1,144 @@
+<p align="center"><img src="images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
+
+<p align="center">
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.4</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a><br>
+  <a href="../README.md">English</a> &nbsp; · &nbsp; <a href="#primeros-pasos">Primeros pasos</a> &nbsp; · &nbsp; <a href="#emuladores">Emuladores</a> &nbsp; · &nbsp; <a href="#controles">Controles</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="#transferencias">Transferencias</a>
+</p>
+
+**NUPlay Aurora** organiza tu colección en una estantería. Pasa de Game Boy a Dreamcast con los botones superiores, toca una portada para seleccionarla o abre un archivo de Switch 2 para explorar su contenido, ver vídeos y comprobar su integridad.
+
+## Primeros pasos
+
+1. [Compila Aurora](#compilar) o utiliza un paquete para la SD de confianza. Haz una copia de la tarjeta y las partidas antes de actualizar.
+2. Extrae **`NUPlay-Aurora-0.5.4-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
+3. Abre Aurora desde **hbmenu** en un entorno homebrew compatible con Switch 2. Al iniciar por primera vez se crean las carpetas de cada sistema.
+4. Añade tus juegos y portadas. En **Emulators**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
+
+### Tu primera portada
+
+```text
+switch/GAMES/emulators/GBA/
+├── Starlight.gba
+└── covers/
+    └── Starlight.png
+```
+
+Usa el mismo nombre para el juego y la portada. Aurora busca primero en `covers/`, después junto al juego y por último en la carpeta propia del juego como `cover.png` o `cover.jpg`. Las dos colecciones de Switch comparten `/switch/GAMES/covers/`.
+
+## Emuladores
+
+Las carpetas de la tabla van dentro de **`/switch/GAMES/emulators/`**. Aurora explora cada carpeta y un nivel de subcarpetas. Las extensiones son ejemplos que reconoce el catálogo. La compatibilidad depende de cada título.
+
+| Sistema | Carpeta | Núcleo | Formatos | Ejecución |
+| --- | --- | --- | --- | --- |
+| Game Boy | `GB` | Gambatte | GB, DMG | Aurora |
+| Game Boy Color | `GBC` | Gambatte | GBC, GB | Aurora |
+| Game Boy Advance | `GBA` | gpSP | GBA | Aurora |
+| NES | `NES` | FCEUmm | NES, FDS, UNIF | Aurora |
+| Super Nintendo | `SNES` | Snes9x 2010 | SFC, SMC | Aurora |
+| Mega Drive / Genesis | `MD` | Genesis Plus GX | MD, GEN, SMD | Aurora |
+| Sega Saturn | `SATURN` | Yabause | CUE, CHD, M3U | Aurora |
+| PlayStation | `PSX` | PCSX-ReARMed | CUE, CHD, PBP, M3U | PSX NRO |
+| PlayStation 2 | `PS2` | OunceSX2 / SW2PS2 | ISO, CHD, CSO | PS2 NRO |
+| PSP | `PSP` | PPSSPP | ISO, CSO, PBP | PSP NRO |
+| Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
+
+> [!TIP]
+> Guarda las pistas junto a su archivo CUE. Aurora puede agrupar `Orbit (Disc 1).chd` y `Orbit (Disc 2).chd` en una lista `Orbit.m3u` en la tarjeta. Usa `covers/Orbit.png` para el conjunto.
+
+<details>
+<summary>Herramientas de portadas y sistemas adicionales</summary>
+
+Con la tarjeta montada en el ordenador, ejecuta el [asistente de portadas](../AuroraExtras/catalog.py) desde la raíz del repositorio. Ajusta la ruta de montaje. El asistente omite las portadas existentes y solicita tu clave personal de SteamGridDB cuando la necesita.
+
+```bash
+python3 AuroraExtras/catalog.py /mnt/e/switch/GAMES
+```
+
+Aurora admite hasta dos sistemas adicionales. Copia `/switch/NUPlay/plugins/example.ini.disabled` a un archivo nuevo con extensión `.ini`, activa `enabled = true` y adapta los [campos del ejemplo](../AuroraExtras/plugins/example.ini). Elige una etiqueta única de 2 a 6 mayúsculas o dígitos y un NRO de confianza que acepte la ruta del juego como argumento. Reinicia Aurora para actualizar la lista.
+
+</details>
+
+## Controles
+
+Utiliza la cruceta, el stick izquierdo o la pantalla táctil. La barra inferior muestra las acciones disponibles. El modo ratón de Joy-Con 2 es experimental.
+
+| Pantalla | Controles |
+| --- | --- |
+| Biblioteca | <kbd>A</kbd> Abrir o jugar · <kbd>Y</kbd> Actualizar · <kbd>B</kbd> Volver · <kbd>+</kbd> Salir de Aurora |
+| Emulators | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de sistema · <kbd>A</kbd> Jugar |
+| Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
+| Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integrity** |
+| Settings | <kbd>A</kbd> Portadas o lista · <kbd>X</kbd> Transiciones · <kbd>Y</kbd> Cambiar el renderizador al reiniciar |
+
+## Transferencias
+
+> [!WARNING]
+> Al entrar en **Transfer**, Aurora inicia FTP si hay red. Acepta cualquier credencial y transmite sin cifrar. Al cambiar a USB, FTP puede seguir activo. Usa una red de confianza y sal de **Transfer** al terminar.
+
+- **USB / MTP** — Conecta un cable USB de datos, pulsa <kbd>X</kbd> para elegir MTP y toca **Start MTP**. Espera a que termine la escritura antes de desconectar.
+- **Wi-Fi / FTP** — Usa el modo pasivo y la dirección que aparece en pantalla. El servidor recibe archivos `.nup` en `/switch/GAMES/` por el puerto `5000` de forma predeterminada.
+
+## Compilar
+
+Utiliza **Linux o WSL2** con Bash, Git, Python 3, Docker y `sha256sum`. La compilación requiere conexión a Internet y una imagen Docker local con la etiqueta `ounce-devkit`. En WSL2, trabaja dentro de tu carpeta personal de Linux para agilizar el acceso a los archivos.
+
+<details>
+<summary>¿Primera compilación? Prepara la imagen Docker</summary>
+
+Crea una vez la imagen del [entorno de desarrollo](https://github.com/ouncebrew/ounce-devkit) fuera del repositorio de NUPlay.
+
+```bash
+git clone --depth 1 https://github.com/ouncebrew/ounce-devkit.git
+docker build -t ounce-devkit ./ounce-devkit
+```
+
+La compilación requiere devkitA64, libounce, portlibs de Switch 2 y bibliotecas estáticas de FFmpeg. El [identificador registrado](build/toolchain.txt) corresponde al entorno del autor. Una imagen nueva puede diferir.
+
+</details>
+
+```bash
+git clone --depth 1 --branch main https://github.com/amariscalc/NUPlay.git
+cd NUPlay
+docker image inspect ounce-devkit --format '{{.Id}}'
+python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
+```
+
+Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintéticos. Después, [switch2.sh](../switch2.sh) compila los núcleos, Aurora, PSP, PS2 y RetroArch con Flycast. Genera los dos ZIP y comprueba sus sumas SHA-256. Cada ejecución guarda sus registros en `build/run-*/`.
+
+### Contenido de dist/
+
+| Archivo | Contenido |
+| --- | --- |
+| **`NUPlay-Aurora-0.5.4-SD.zip`** | Estructura para la tarjeta con nueve NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
+| `NUPlay-Aurora-0.5.4-components.zip` | Seis ejecutables compilados para desarrolladores |
+| `SHA256SUMS` | Sumas de comprobación de ambos ZIP |
+| `validation.json` | Recuento de archivos y recursos, y hashes de cada ejecutable |
+
+**Loaders de Switch 1 y Switch 2** · El [empaquetador de la SD](../scripts/package-sd.py) copia tres archivos precompilados del repositorio. La compilación no los vuelve a generar.
+
+| Colección | Origen | NRO |
+| --- | --- | --- |
+| Switch 1 | [sw1](../third_party/sw1/) | `nuplay-switch1.nro` |
+| Switch 2 | [sw2](../third_party/sw2/) | `nx2-game.nro`, `nx2-nup-loader.nro` |
+
+<details>
+<summary>Volver a empaquetar sin recompilar</summary>
+
+Conserva el ZIP de componentes y `SHA256SUMS` en `dist/`. El empaquetador descarga y guarda en caché el [archivo de RetroArch especificado](build/external-dependencies.json) para obtener los recursos, la base de datos y la información de los núcleos. Si ya tienes ese ZIP, indica su ruta en `RETROARCH_ZIP`.
+
+```bash
+python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
+```
+
+</details>
+
+## Ayuda y créditos
+
+**¿Biblioteca vacía?** Revisa la carpeta y la extensión y pulsa <kbd>Y</kbd>. Si aparece **Not Installed**, comprueba que extrajiste el ZIP completo de la SD. Si falla la compilación, [abre una incidencia](https://github.com/amariscalc/NUPlay/issues) con el commit, el ID de la imagen Docker, la fase y el primer error relevante. Elimina los datos personales de los registros.
+
+Gracias a los equipos de los emuladores y a quienes contribuyen a libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow y NX2 Relink. Consulta las [revisiones de las fuentes](build/emulator-sources.tsv) y los [parches locales](../patches/).
+
+[The Unlicense](../LICENSE) cubre las aportaciones originales de NUPlay. Se mantienen las [licencias de terceros](../THIRD_PARTY_LICENSES.md). La [revisión de redistribución de binarios](build/validation-status.md) sigue pendiente. Las pruebas de empaquetado no acreditan compatibilidad en consola ni permisos de distribución.
+
+Proyecto homebrew independiente de [@amariscalc](https://github.com/amariscalc). Utiliza solo contenido autorizado. No se incluyen juegos, firmware propietario, BIOS ni claves.
