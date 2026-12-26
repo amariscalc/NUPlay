@@ -26,7 +26,9 @@ for id in gb gba md nes saturn snes; do
 done
 z=third_party/zstd-v1.5.7/build/single_file_libs
 if [[ ! -s $z/zstddeclib.c ]]; then
-  (cd "$z"; bash create_single_file_decoder.sh)
+  # Vendored files may lose their executable bits when copied through Windows.
+  # Invoke Zstandard's Python amalgamation tool explicitly.
+  (cd "$z"; python3 combine.py -r ../../lib -x legacy/zstd_legacy.h -o zstddeclib.c zstddeclib-in.c)
 fi
 test -s "$z/zstddeclib.c"
 export VERSION=$(cat VERSION)
