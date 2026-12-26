@@ -22,6 +22,14 @@ COMPONENTS = {
     *(APP + 'emulators/nuplay-' + name + '.nro' for name in ('psx', 'psp', 'ps2')),
 }
 
+# NROs empaquetados desde third_party/ (rutas DESTINO dentro del ZIP).
+# Se autorizan junto a los de Aurora en `expected`.
+THIRD_PARTY_NROS = {
+    'switch/GAMES/.nx2/nx2-game.nro',
+    'switch/GAMES/.nx2/nx2-nup-loader.nro',
+    APP + 'switch1/nuplay-switch1.nro',
+}
+
 
 def check(condition, message):
     if not condition:
@@ -93,27 +101,6 @@ def resource_entries(archive):
     print('RetroArch', counts)
 
 
-LOADERS = ('switch/GAMES/.nx2/nx2-game.nro', APP + 'switch1/nuplay-switch1.nro')
-def loader_notices(names):
-    selected = []
-    for folder, count in [('licenses', 2), ('switch1', 1)]:
-        prefix = APP + folder + '/'
-        matches = []
-        for name in names:
-            if not name.startswith(prefix):
-                continue
-            base = name[len(prefix):]
-            if ('/' not in base and base.lower().endswith('.txt') and
-                    any(marker in base.lower() for marker in ('license', 'copying', 'notice'))):
-                matches.append(name)
-        check(len(matches) == count, f'Check reference notices in {prefix}: {matches}')
-        selected.extend(matches)
-    return sorted(selected)
-
-
-REFERENCE_COUNTS = dict(assets=7243, database=151, info=358)
-
-
 def verify_nro(z, name):
     info = z.getinfo(name)
     check(not stat.S_ISLNK(info.external_attr >> 16), name)
@@ -130,25 +117,7 @@ def verify_nro(z, name):
     check(struct.unpack_from('<I', h, 36)[0] >= 128, 'Missing text: ' + name)
 
 
-def import_local(reference, add):
-    sha = file_hash(reference)
-    check(sha + '  ' + reference.name in (reference.parent / 'SHA256SUMS').read_text().splitlines(),
-          'Reference ZIP failed SHA256 check')
-    with zipfile.ZipFile(reference) as z:
-        names = z.namelist()
-        for name in (*LOADERS, *loader_notices(names)):
-            check(names.count(name) == 1, 'Expected one reference entry: ' + name)
-            info = z.getinfo(name)
-            check(not stat.S_ISLNK(info.external_attr >> 16) and info.file_size > 0, name)
-            if name in LOADERS:
-                verify_nro(z, name)
-            with z.open(name) as stream:
-                add(name, stream)
-    check(file_hash(reference) == sha, 'Reference changed during import')
-    return sha
-
-
-def assemble(components, assets, target, manifest, reference=None):
+def assemble(components, assets, target, manifest):
     report = {}
     hashes = {}
     seen = set()
@@ -169,8 +138,6 @@ def assemble(components, assets, target, manifest, reference=None):
                 verify_nro(z, name)
                 with z.open(name) as stream:
                     add(name, stream)
-        if reference:
-            report['reference_sha256'] = import_local(reference, add)
         with zipfile.ZipFile(assets) as z:
             for info, name in resource_entries(z):
                 with z.open(info) as stream:
@@ -180,6 +147,9 @@ def assemble(components, assets, target, manifest, reference=None):
             'THIRD_PARTY_LICENSES.md': APP + 'THIRD_PARTY_NOTICES.txt',
             'docs/build/external-dependencies.json': APP + 'licenses/sources.json',
             'AuroraExtras/plugins/example.ini': APP + 'plugins/example.ini.disabled',
+            'third_party/sw2/nx2-game.nro': 'switch/GAMES/.nx2/nx2-game.nro',
+            'third_party/sw2/nx2-nup-loader.nro': 'switch/GAMES/.nx2/nx2-nup-loader.nro',
+            'third_party/sw1/nuplay-switch1.nro': APP + 'switch1/nuplay-switch1.nro',
         }
         for item in manifest['license_sources']:
             check((ROOT / item['file']).stat().st_size > 0, 'Missing ' + item['file'])
@@ -190,17 +160,25 @@ def assemble(components, assets, target, manifest, reference=None):
             with (ROOT / path).open('rb') as stream:
                 add(name, stream)
         out.writestr(RA + 'cores/system/dc/', b'')
+        for folder in (
+            'switch/GAMES/',
+            'switch/GAMES/Switch1/',
+            'switch/GAMES/covers/',
+            'switch/NUPlay/switch1/',
+            'switch/NUPlay/.nx2/',
+            'switch/NUPlay/homebrew/',
+        ):
+            out.writestr(folder, b'')
     with zipfile.ZipFile(target) as z:
         check({i.filename for i in z.infolist() if not i.is_dir()} == set(hashes), 'ZIP structure')
         for name, sha in hashes.items():
             with z.open(name) as stream:
                 check(digest(stream) == sha, 'ZIP mismatch: ' + name)
-    expected = COMPONENTS | (set(LOADERS) if reference else set())
+    expected = COMPONENTS | THIRD_PARTY_NROS
     check({n for n in hashes if n.lower().endswith('.nro')} == expected, 'Unexpected NRO set')
     counts = {d: sum(n.startswith(RA + d + '/') for n in hashes) for d in FOLDERS}
-    if reference:
-        check(counts == REFERENCE_COUNTS, f'Resource totals differ from 0.5.4: {counts}')
-    report.update(resources=counts, files=len(hashes), nro_sha256={n: hashes[n] for n in sorted(expected)},
+    report.update(resources=counts, files=len(hashes),
+                  nro_sha256={n: hashes[n] for n in sorted(expected)},
                   runtime_tested=False, redistribution_reviewed=False)
     print('Verified', len(hashes), 'files and', len(expected), 'NROs')
     return report
@@ -209,8 +187,6 @@ def assemble(components, assets, target, manifest, reference=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--retroarch-zip', type=Path, default=os.environ.get('RETROARCH_ZIP'))
-    parser.add_argument('--local-reference', type=Path,
-                        help='Import the two external loaders and notices from a verified local 0.5.4 ZIP')
     args = parser.parse_args()
     version = (ROOT / 'VERSION').read_text().strip()
     manifest = json.loads(LOCK.read_text())
@@ -218,28 +194,22 @@ def main():
     components = DIST / (prefix + '-components.zip')
     target = DIST / (prefix + '-SD.zip')
     sums = DIST / 'SHA256SUMS'
-    dest = DIST
-    if args.local_reference:
-        dest = DIST / 'local-test'
-        dest.mkdir(exist_ok=True)
-        target = dest / (prefix + '-SD-LOCAL.zip')
     entry = file_hash(components) + '  ' + components.name
     check(entry in sums.read_text().splitlines(), 'Component ZIP failed SHA256 check')
     assets = resources(manifest['retroarch'], args.retroarch_zip)
     with tempfile.TemporaryDirectory(dir=DIST) as tmp:
         package = Path(tmp) / target.name
-        report = assemble(components, assets, package, manifest, args.local_reference)
+        report = assemble(components, assets, package, manifest)
         check(file_hash(components) + '  ' + components.name == entry, 'Components changed during packaging')
         checksum = Path(tmp) / 'SHA256SUMS'
         report.update(zip_sha256=file_hash(package), components_sha256=entry.split()[0],
                       retroarch_sha256=manifest['retroarch']['sha256'])
-        checksum.write_text(('' if args.local_reference else entry + '\n') +
-                            report['zip_sha256'] + '  ' + target.name + '\n')
+        checksum.write_text(entry + '\n' + report['zip_sha256'] + '  ' + target.name + '\n')
         audit = Path(tmp) / 'validation.json'
         audit.write_text(json.dumps(report, indent=2) + '\n')
         package.replace(target)
-        checksum.replace(dest / 'SHA256SUMS')
-        audit.replace(dest / 'validation.json')
+        checksum.replace(DIST / 'SHA256SUMS')
+        audit.replace(DIST / 'validation.json')
     print(target)
 
 
