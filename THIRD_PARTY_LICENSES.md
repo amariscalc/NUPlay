@@ -102,3 +102,13 @@ Individual credits and terms in the collections continue to apply.
 See licenses/sd/ and licenses/sources.json inside the NUPlay folder.
 The license source links identify the texts used, not the revision of
 every file in the release. The archive SHA256 pins the resource bundle.
+
+## 0.5.4 binary distribution review
+
+Aurora links Gambatte, gpSP, FCEUmm, Genesis Plus GX, Snes9x2010 and Yabause
+into NUPlay.nro. The GPL and non-commercial terms in this combination remain
+unresolved. PSX, PSP, PS2 and the RetroArch executables are separate.
+The two optional local loaders are external inputs, not products of the
+source build. Their exact corresponding sources have not been verified.
+Do not treat the local package as cleared for public redistribution.
+See docs/build/validation-status.md in the repository for the review.

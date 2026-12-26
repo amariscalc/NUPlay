@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import struct
 import tempfile
 import urllib.request
 import zipfile
@@ -92,7 +93,63 @@ def resource_entries(archive):
     print('RetroArch', counts)
 
 
-def assemble(components, assets, target, manifest):
+LOADERS = ('switch/GAMES/.nx2/nx2-game.nro', APP + 'switch1/nuplay-switch1.nro')
+def loader_notices(names):
+    selected = []
+    for folder, count in [('licenses', 2), ('switch1', 1)]:
+        prefix = APP + folder + '/'
+        matches = []
+        for name in names:
+            if not name.startswith(prefix):
+                continue
+            base = name[len(prefix):]
+            if ('/' not in base and base.lower().endswith('.txt') and
+                    any(marker in base.lower() for marker in ('license', 'copying', 'notice'))):
+                matches.append(name)
+        check(len(matches) == count, f'Check reference notices in {prefix}: {matches}')
+        selected.extend(matches)
+    return sorted(selected)
+
+
+REFERENCE_COUNTS = dict(assets=7243, database=151, info=358)
+
+
+def verify_nro(z, name):
+    info = z.getinfo(name)
+    check(not stat.S_ISLNK(info.external_attr >> 16), name)
+    with z.open(info) as f:
+        h = f.read(128)
+    check(len(h) == 128 and h[16:20] == b'NRO0', 'Invalid NRO: ' + name)
+    size = struct.unpack_from('<I', h, 24)[0]
+    check(128 <= size <= info.file_size, 'Invalid NRO size: ' + name)
+    end = 0
+    for i in range(3):
+        offset, length = struct.unpack_from('<II', h, 32 + 8*i)
+        check(end <= offset <= offset + length <= size, 'Invalid segment: ' + name)
+        end = offset + length
+    check(struct.unpack_from('<I', h, 36)[0] >= 128, 'Missing text: ' + name)
+
+
+def import_local(reference, add):
+    sha = file_hash(reference)
+    check(sha + '  ' + reference.name in (reference.parent / 'SHA256SUMS').read_text().splitlines(),
+          'Reference ZIP failed SHA256 check')
+    with zipfile.ZipFile(reference) as z:
+        names = z.namelist()
+        for name in (*LOADERS, *loader_notices(names)):
+            check(names.count(name) == 1, 'Expected one reference entry: ' + name)
+            info = z.getinfo(name)
+            check(not stat.S_ISLNK(info.external_attr >> 16) and info.file_size > 0, name)
+            if name in LOADERS:
+                verify_nro(z, name)
+            with z.open(name) as stream:
+                add(name, stream)
+    check(file_hash(reference) == sha, 'Reference changed during import')
+    return sha
+
+
+def assemble(components, assets, target, manifest, reference=None):
+    report = {}
     hashes = {}
     seen = set()
     with zipfile.ZipFile(target, 'x', zipfile.ZIP_DEFLATED, compresslevel=5) as out:
@@ -109,12 +166,11 @@ def assemble(components, assets, target, manifest):
             check(len(z.infolist()) == len(COMPONENTS) and set(z.namelist()) == COMPONENTS,
                   'Expected exactly the six Aurora components')
             for name in sorted(COMPONENTS):
-                with z.open(name) as stream:
-                    h = stream.read(32)
-                check(h[16:20] == b'NRO0' and 128 <= int.from_bytes(h[24:28], 'little')
-                      <= z.getinfo(name).file_size, 'Invalid NRO: ' + name)
+                verify_nro(z, name)
                 with z.open(name) as stream:
                     add(name, stream)
+        if reference:
+            report['reference_sha256'] = import_local(reference, add)
         with zipfile.ZipFile(assets) as z:
             for info, name in resource_entries(z):
                 with z.open(info) as stream:
@@ -139,12 +195,22 @@ def assemble(components, assets, target, manifest):
         for name, sha in hashes.items():
             with z.open(name) as stream:
                 check(digest(stream) == sha, 'ZIP mismatch: ' + name)
-    print('Verified', len(hashes), 'files')
+    expected = COMPONENTS | (set(LOADERS) if reference else set())
+    check({n for n in hashes if n.lower().endswith('.nro')} == expected, 'Unexpected NRO set')
+    counts = {d: sum(n.startswith(RA + d + '/') for n in hashes) for d in FOLDERS}
+    if reference:
+        check(counts == REFERENCE_COUNTS, f'Resource totals differ from 0.5.4: {counts}')
+    report.update(resources=counts, files=len(hashes), nro_sha256={n: hashes[n] for n in sorted(expected)},
+                  runtime_tested=False, redistribution_reviewed=False)
+    print('Verified', len(hashes), 'files and', len(expected), 'NROs')
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--retroarch-zip', type=Path, default=os.environ.get('RETROARCH_ZIP'))
+    parser.add_argument('--local-reference', type=Path,
+                        help='Import the two external loaders and notices from a verified local 0.5.4 ZIP')
     args = parser.parse_args()
     version = (ROOT / 'VERSION').read_text().strip()
     manifest = json.loads(LOCK.read_text())
@@ -152,22 +218,33 @@ def main():
     components = DIST / (prefix + '-components.zip')
     target = DIST / (prefix + '-SD.zip')
     sums = DIST / 'SHA256SUMS'
+    dest = DIST
+    if args.local_reference:
+        dest = DIST / 'local-test'
+        dest.mkdir(exist_ok=True)
+        target = dest / (prefix + '-SD-LOCAL.zip')
     entry = file_hash(components) + '  ' + components.name
     check(entry in sums.read_text().splitlines(), 'Component ZIP failed SHA256 check')
     assets = resources(manifest['retroarch'], args.retroarch_zip)
     with tempfile.TemporaryDirectory(dir=DIST) as tmp:
         package = Path(tmp) / target.name
-        assemble(components, assets, package, manifest)
+        report = assemble(components, assets, package, manifest, args.local_reference)
         check(file_hash(components) + '  ' + components.name == entry, 'Components changed during packaging')
         checksum = Path(tmp) / 'SHA256SUMS'
-        checksum.write_text(entry + '\n' + file_hash(package) + '  ' + target.name + '\n')
+        report.update(zip_sha256=file_hash(package), components_sha256=entry.split()[0],
+                      retroarch_sha256=manifest['retroarch']['sha256'])
+        checksum.write_text(('' if args.local_reference else entry + '\n') +
+                            report['zip_sha256'] + '  ' + target.name + '\n')
+        audit = Path(tmp) / 'validation.json'
+        audit.write_text(json.dumps(report, indent=2) + '\n')
         package.replace(target)
-        checksum.replace(sums)
+        checksum.replace(dest / 'SHA256SUMS')
+        audit.replace(dest / 'validation.json')
     print(target)
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         raise SystemExit(f'SD package failed: {error}')

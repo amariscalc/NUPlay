@@ -126,6 +126,24 @@ Dreamcast follows [retroarch-s2 switch2-v0.5.4](https://github.com/NerdsMcGee/re
 
 The PSP build caches SDL3 and FFmpeg in Docker. The PS2 build downloads and checks OunceVK 20261117.1 unless you set `OUNCEVK_DIR` to an unpacked copy. The console test used a local copy. The combined command still needs validation with a fresh checkout.
 
+### Local eight-NRO test
+
+Keep a trusted 0.5.4 reference ZIP and its matching SHA256SUMS in the same
+directory. After building the six components, run:
+
+```bash
+python3 scripts/package-sd.py --local-reference /path/to/NUPlay-Aurora-0.5.4-PRUEBA-LOCAL.zip
+(cd dist/local-test && sha256sum -c SHA256SUMS && cat validation.json)
+```
+
+This optional mode copies only the two external loader binaries and three
+license notices from the reference. The six compiled binaries and pinned
+RetroArch data remain the inputs for everything else. The local archive
+stays under `dist/local-test/` and does not replace the regular SD ZIP.
+It requires the original resource counts. Check the report before testing
+on a backed-up card. See [the distribution review](docs/build/validation-status.md)
+before sharing any binaries.
+
 ## Troubleshooting
 
 | Symptom | What to check |

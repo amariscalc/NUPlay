@@ -1,4 +1,14 @@
-# Third-party notices
+# Upstream attribution and historical build notes
+
+**Aurora 0.5.4 correction.** The material below preserves earlier credits and
+license terms. Its build commands, file layout, loader revisions and claims
+about separate executables describe older versions. For the current binary
+layout and unresolved distribution issues see docs/build/validation-status.md
+and THIRD_PARTY_LICENSES.md in the source repository. In particular, six cores
+are now linked into Aurora and RetroArch and Flycast are built from source.
+The two external loaders are optional local inputs with unverified provenance.
+
+## Historical notices
 
 ## nx2-flow's game loader (Olmectron, MIT)
 https://github.com/Olmectron/nx2-flow, pinned commit 189e85fd9cc8c291eff2ad361f9a30c3c6bb7ca6 (release 0.2.6, loader 0.1.7).
