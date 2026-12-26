@@ -1,0 +1,33 @@
+# One emulator: NUPlay's front end (retro.c) with one core's library. make -f Makefile.emu NAME=gb CORE=... LRC=... SYS=GB ...
+include $(DEVKITPRO)/libounce/switch2_rules
+ARCH := $(SWITCH2_CPU) -mtp=soft -fPIE
+P2 := $(DEVKITPRO)/portlibs/switch2
+OUT := build-emu/out
+CFLAGS := $(ARCH) -O2 -Wall -Wextra -Wno-format-truncation
+CPPFLAGS += -I$(LIBNX)/include -I$(LRC)/include -Isource/v29 -DCORE_COMMIT='"$(COMMIT)"'
+LDFLAGS := $(ARCH) -specs=$(LIBNX)/switch.specs -L$(LIBNX)/lib
+ifneq ($(NAME),psx)
+CPPFLAGS += -DNUPLAY_SYS='"$(SYS)"' -DNUPLAY_SYS_NAME='"$(SYSNAME)"' -DNUPLAY_CORE_NAME='"$(CORENAME)"'
+LRCA := $(OUT)/$(NAME)-lrc.a
+endif
+ifeq ($(NAME)$(KAIHEN),psx1)
+CPPFLAGS += -Ibuild-emu/kinc -DNUPLAY_KAIHEN_JIT
+KLIBS := -L$(P2)/lib -lkaihen
+endif
+.RECIPEPREFIX := >
+.DEFAULT_GOAL := $(OUT)/nuplay-$(NAME).nro
+# libretro-common, from the core's own copy: a core built for libnx expects its front end to give it (PCSX-ReARMed has it inside).
+# All of it but crt/ (a C library of its own, for bare machines); what doesn't build for the console is left out, and the
+# library only gives the program what it uses. The linker says if something needed is missing.
+$(OUT)/$(NAME)-lrc.a:
+>rm -rf $(OUT)/$(NAME)-lrc && mkdir -p $(OUT)/$(NAME)-lrc
+>for f in $$(find $(LRC) -name '*.c' ! -name '*cdrom*' ! -path '*/crt/*' ! -path '*/include/*' | sort); do \
+>  o=$(OUT)/$(NAME)-lrc/$$(echo $$f | tr / _).o; $(CC) $(CFLAGS) -D__SWITCH__ -DSWITCH -DHAVE_LIBNX -I$(LRC)/include -I$(LIBNX)/include -c $$f -o $$o 2>/dev/null || rm -f $$o; done
+>$(AR) rcs $@ $(OUT)/$(NAME)-lrc/*.o
+$(OUT)/nuplay-$(NAME).elf: source/v29/retro.c source/v29/font.h $(CORE) $(LRCA)
+>$(CC) $(CPPFLAGS) $(CFLAGS) -c source/v29/retro.c -o $(OUT)/$(NAME)-retro.o
+>$(CXX) $(LDFLAGS) -o $@ $(OUT)/$(NAME)-retro.o -Wl,--start-group $(CORE) $(LRCA) -Wl,--end-group $(KLIBS) -lnx -lm
+$(OUT)/nuplay-$(NAME).nacp:
+>nacptool --create "NUPlay $(SYS)" "amariscalc" "0.40.4" $@
+$(OUT)/nuplay-$(NAME).nro: $(OUT)/nuplay-$(NAME).elf $(OUT)/nuplay-$(NAME).nacp
+>elf2nro $< $@ --nacp=$(OUT)/nuplay-$(NAME).nacp --icon=$(or $(wildcard source/v29/emu-icons/$(NAME).jpg),source/v29/icon.jpg)

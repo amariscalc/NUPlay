@@ -1,0 +1,22 @@
+#pragma once
+
+#define retro_deinit np_nes_retro_deinit
+#define retro_get_memory_data np_nes_retro_get_memory_data
+#define retro_get_memory_size np_nes_retro_get_memory_size
+#define retro_get_system_av_info np_nes_retro_get_system_av_info
+#define retro_get_system_info np_nes_retro_get_system_info
+#define retro_init np_nes_retro_init
+#define retro_load_game np_nes_retro_load_game
+#define retro_reset np_nes_retro_reset
+#define retro_run np_nes_retro_run
+#define retro_serialize np_nes_retro_serialize
+#define retro_serialize_size np_nes_retro_serialize_size
+#define retro_set_audio_sample np_nes_retro_set_audio_sample
+#define retro_set_audio_sample_batch np_nes_retro_set_audio_sample_batch
+#define retro_set_controller_port_device np_nes_retro_set_controller_port_device
+#define retro_set_environment np_nes_retro_set_environment
+#define retro_set_input_poll np_nes_retro_set_input_poll
+#define retro_set_input_state np_nes_retro_set_input_state
+#define retro_set_video_refresh np_nes_retro_set_video_refresh
+#define retro_unload_game np_nes_retro_unload_game
+#define retro_unserialize np_nes_retro_unserialize

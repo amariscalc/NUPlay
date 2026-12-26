@@ -1,0 +1,14 @@
+{
+    "flycast": {
+        "repository": "https://github.com/flyinghead/flycast.git",
+        "commit": "fbe185a064750d94dea8d6a81657a1a89b49d1a9",
+        "patch": "patches/flycast.patch",
+        "patch_sha256": "74bafb42655beef8cc07d1337990dc32a5e2949ee83c0bef170dcd78a8ec28a1"
+    },
+    "retroarch": {
+        "repository": "https://github.com/NerdsMcGee/retroarch-s2",
+        "version": "switch2-v0.5.4",
+        "release": "https://github.com/NerdsMcGee/retroarch-s2/releases/tag/switch2-v0.5.4",
+        "local_zip_sha256": "2099f0acae313cf1665bff342f8bf6b578c64eb331358e9af76afb5c47db0129"
+    }
+}

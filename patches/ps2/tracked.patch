@@ -1,0 +1,65 @@
+--- a/source/main.cpp	2026-12-18 13:49:18.751048800 +0100
++++ b/source/main.cpp	2026-12-18 13:53:23.583982600 +0100
+@@ -57,12 +57,16 @@
+ /* ---------------- Constants (as in sw2nes.js) ---------------- */
+ // ROM folder: sdmc:/roms/nes by default (the shared roms/<system> layout that
+ // RetroArch users and frontends use); any folder can be chosen in Settings.
+-static const char* DEFAULT_ROM_DIR = "sdmc:/roms/ps2";
++static const char* DEFAULT_ROM_DIR = "sdmc:/switch/GAMES/emulators/PS2";  // (NUPlay: its PlayStation 2 folder)
+ static std::string romDir = DEFAULT_ROM_DIR;
+-static const char* DEFAULT_BIOS_DIR = "sdmc:/bios/ps2";
++static const char* DEFAULT_BIOS_DIR = "sdmc:/switch/GAMES/emulators/PS2/bios";
+ static std::string biosDir = DEFAULT_BIOS_DIR;  // where the PS2 BIOS dump is (Settings -> BIOS folder)
+ static bool pickForBios = false;  // the folder picker is choosing the BIOS folder, not the ROM folder
+-static const char* DATA_DIR = "sdmc:/switch/sw2ps2";
++static const char* DATA_DIR = "sdmc:/switch/NUPlay/emulators/ps2";  // (NUPlay: its own, not an SW2PS2 installed apart)
++// NUPlay: started by it with a game ("<nro>" "<game>" "home=<folder>" "menu=<NUPlay.nro>"): Quit game ends the program,
++// and the program ending opens NUPlay again.
++static std::string nuplayMenu;
++static bool nuplayGame = false;
+ static double NES_RATE = 59.94;  // the running game's frame rate (59.94 NTSC, 50 PAL)
+ // Npad button bits (the same values the JS app uses).
+ enum { B_A = 1, B_B = 2, B_X = 4, B_Y = 8, B_L = 64, B_R = 128, B_PLUS = 1024, B_MINUS = 2048,
+@@ -1921,7 +1925,7 @@
+       opt("Slot", [] { vector<string> a; for (int n = 1; n <= SLOT_COUNT; n++) a.push_back(slotLabel(n)); return a; },
+           [] { return stateSlot - 1; }, [](int v) { stateSlot = v + 1; }),
+       act("Reset", [] { C->reset(0); closeMenu(); showToast("Reset"); }),
+-      act("Quit game", [] { quitGame(); }),
++      act("Quit game", [] { quitGame(); if (nuplayGame) quitApp = true; }),
+       opt("Run-ahead", [] { return RUN_AHEADS; }, [] { return runAhead; }, [](int v) { runAhead = v; }, saveSettings),
+       opt("Stats", [] { return STATS_LEVELS; }, [] { return statsLevel; }, [](int v) { statsLevel = v; }, [] { resetGraph(); saveSettings(); }),
+       opt("Widescreen", [] { return OFF_ON; }, [] { return contains(widescreenGames, running->name) ? 1 : 0; },
+@@ -4221,6 +4225,22 @@
+     }
+   }
+ 
++  {  // NUPlay: its game, its folders, and where to go back to
++    string game;
++    for (int i = 1; i < argc; i++) {
++      const string a = argv[i] ? argv[i] : "";
++      if (a.rfind("menu=", 0) == 0) nuplayMenu = a.substr(5);
++      else if (a.rfind("home=", 0) == 0) { romDir = a.substr(5); biosDir = romDir + "/bios"; }
++      else if (game.empty() && !a.empty()) game = a;
++    }
++    const size_t slash = game.rfind('/');
++    if (!nuplayMenu.empty() && !autoTest && !running && slash != string::npos && exists(game)) {
++      Rom r; r.dir = game.substr(0, slash); r.name = game.substr(slash + 1);
++      record("NUPlay: started for %s", r.name.c_str());
++      nuplayGame = true;
++      startGame(r);
++    }
++  }
+   gfx::setHighRefresh(displayMode == 1);
+ 
+   while (appletMainLoop() && !quitApp) {
+@@ -4644,6 +4664,10 @@
+ #endif
+   gfx::shutdown();
+   record("exit");
++  if (!nuplayMenu.empty() && envHasNextLoad()) {  // NUPlay: back to it
++    const Result nrc = envSetNextLoad(nuplayMenu.c_str(), ("\"" + nuplayMenu + "\"").c_str());
++    record("NUPlay: back to %s: %08x", nuplayMenu.c_str(), (unsigned)nrc);
++  }
+   if (logFile) fclose(logFile);
+   romfsExit();
+   if (sw2ax_exit_trace) sw2ax_exit_trace("main: returning");

@@ -1,0 +1,22 @@
+#pragma once
+
+#define retro_deinit np_psp_retro_deinit
+#define retro_get_memory_data np_psp_retro_get_memory_data
+#define retro_get_memory_size np_psp_retro_get_memory_size
+#define retro_get_system_av_info np_psp_retro_get_system_av_info
+#define retro_get_system_info np_psp_retro_get_system_info
+#define retro_init np_psp_retro_init
+#define retro_load_game np_psp_retro_load_game
+#define retro_reset np_psp_retro_reset
+#define retro_run np_psp_retro_run
+#define retro_serialize np_psp_retro_serialize
+#define retro_serialize_size np_psp_retro_serialize_size
+#define retro_set_audio_sample np_psp_retro_set_audio_sample
+#define retro_set_audio_sample_batch np_psp_retro_set_audio_sample_batch
+#define retro_set_controller_port_device np_psp_retro_set_controller_port_device
+#define retro_set_environment np_psp_retro_set_environment
+#define retro_set_input_poll np_psp_retro_set_input_poll
+#define retro_set_input_state np_psp_retro_set_input_state
+#define retro_set_video_refresh np_psp_retro_set_video_refresh
+#define retro_unload_game np_psp_retro_unload_game
+#define retro_unserialize np_psp_retro_unserialize

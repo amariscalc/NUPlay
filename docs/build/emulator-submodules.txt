@@ -1,0 +1,59 @@
+===== OunceSX2 =====
+ 3b897ed6a79c910aa3f13693f17b80afb802b3b5 switch/externals/libusbhsfs (v0.2.10-1-g3b897ed)
+===== pcsx_rearmed =====
+-a2697389e76744cfa0c56c13a172845c45ede719 frontend/libpicofe
+===== ppsspp-nx2 =====
+ 9776332f720c854ef26f325a0cf9e32c02115a9c assets/debugger (9776332)
+ be392bf6949adeeabad5082aa79d12aacbda781f ext/OpenXR-SDK (be392bf)
+ f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7 ext/SPIRV-Cross (f11ba9f)
+ 02abf18fd161a1639d9f93c48c4c46638c7c6d15 ext/aemu_postoffice (02abf18)
+ 62adab4ef30da765f5cf22a451eb08a59c54dc8b ext/armips (heads/master)
+ 3f1c185ab414e764c694b8171d1c4d8c5c437517 ext/armips/ext/filesystem (heads/master)
+ fd4ffc1632db7b4e763bd28ffa6fc9d761cf3587 ext/cpu_features (fd4ffc1)
+ 963aa9f3e5ce81a4682c6ca3d136cddda614db33 ext/discord-rpc (heads/master)
+ 063ed27f481f0bcd3962fd468e1546739d7d285a ext/freetype (heads/master)
+-395ccad2c1e0daae535c4d20bb0a3f2424648e17 ext/freetype/subprojects/dlg
+ 50e0708ec3a5c16020c4f845c654b80b8edb80bd ext/glslang (50e0708)
+-8e71ddf1370719d814fb795666ac747ac9f77149 ext/libadrenotools
+ 47d794151b2b64f6aba60304e6480f4f5a2bc24b ext/libchdr (47d7941)
+ 7648485f14e8e5ee45e8e39b1eb4d3206dbd405a ext/lua (7648485)
+ 27d13ca9beeb5541f5fbf11959dced03dac39972 ext/miniupnp (27d13ca)
+ 478dbb8f7ed11c3d9b20b3986a8ee2283f483ef7 ext/nanosvg (478dbb8)
+-b115f47593969fd67a21e9f63640ffef749b5067 ext/oboe
+ 73063f5002612c6bf64fe24f851cd5cc0d83eef9 ext/rapidjson (73063f5)
+-0a439623f75c029912728d80cb7f1b8b48739ca4 ext/rapidjson/thirdparty/gtest
+ eea6461f172d37d36b0d56568f13a505e0a9fd86 ext/rcheevos (eea6461)
+ f8745da6ff1ad1e7bab384bd1f9d742439278e99 ext/zstd (f8745da)
+-c794e9c51ac407f5fb1d7cd2ccad29eaef301361 frametests
+ 4ed412f88fedd38750c898f75178b4f7d15274fb libretro/libretro-common (4ed412f)
+-ab2245ec6fe733b7a0c9214b75538983455d3fdd pspautotests
+===== flycast =====
+ e06d9f6c59833fc7bb7f2a33c960614489811ef8 core/deps/DreamPicoPort-API (v1.0.3)
+ 000e06eb241927db0f34e6867637d39b849ab989 core/deps/DreamPicoPort-API/ext/libusb-cmake (v1.0.29-0-2-g000e06e)
+ 00d4f1c2c4ad2dc95d26b18743541f57b1dca56d core/deps/SDL (release-2.32.0-122-g00d4f1c2c)
+ 2110a918e720688f3cb2118302fd153db8745ace core/deps/Spout (remotes/origin/fix-shlwapi)
+ 53ec412a78b246c84cedcb4a2a5b92852704d61d core/deps/Syphon (heads/main)
+ b5c8f996196ba4aa6d8f97e52b5d3b6e70f7e4e2 core/deps/Vulkan-Headers (v1.4.341)
+ 1d8f600fd424278486eade7ed3e877c99f0846b1 core/deps/VulkanMemoryAllocator (v2.1.0-982-g1d8f600)
+ d3402006e84efb6114ff93e4f2b8508412ed80d5 core/deps/asio (asio-1-32-0-1-gd3402006)
+ 1ab24bcc817ebe629bf77daa53529d02361cb1e9 core/deps/breakpad (1ab24bcc)
+ c62c34d37cd90b75187a1212e13ce4145bafbdd7 core/deps/discord-rpc (v3.1.0-70-gc62c34d)
+ 8261c1ddf43f10de00fd8c9a67811d1486b2c784 core/deps/discord-rpc/thirdparty/rapidjson (v1.1.0-689-g8261c1dd)
+ ba96d0b1161f540656efdaed035b3c062b60e006 core/deps/discord-rpc/thirdparty/rapidjson/thirdparty/gtest (release-1.8.0-1003-gba96d0b1)
+ 0a0221a1347e2f1e07c395263540026e9a0aa7c7 core/deps/freetype (VER-2-14-3)
+ 395ccad2c1e0daae535c4d20bb0a3f2424648e17 core/deps/freetype/subprojects/dlg (v0.2.2-50-g395ccad)
+ 4ac9952e6a5b3e0846003cb156b4a664178b7549 core/deps/gamesdk (heads/main)
+ fc9889c889561c5882e83819dcaffef5ed45529b core/deps/glslang (11.1.0-1230-gfc9889c8)
+ e39786088138f2749d64e9e90e0f9902daa77c40 core/deps/googletest (release-1.8.0-3482-ge3978608)
+ 8fae8ce254dfc1344527e05301e43f37dea2df80 core/deps/libadrenotools (v1.0-18-g8fae8ce)
+ aa3975893d83ef1bc84c321ec60c65fbf1287887 core/deps/libadrenotools/lib/linkernsbypass (heads/master)
+ 5f82799f2c8cad1e9cd26d39a0f8d36369a5534b core/deps/libchdr (heads/master)
+ 77daa8befd828046169adbb012d8de928bfdcdd4 core/deps/libjuice (v1.6.0)
+ 5d21e35633a1f87ed08af115b07d3386096f792b core/deps/luabridge (0.2.2b-344-g5d21e35)
+ 58f3f1005cffce8a9d005d0361d3471cd9947501 core/deps/luabridge/third_party/gtest (release-1.8.0-1292-g58f3f100)
+ a81bb9f87d4105b84b682685d3bfbb5beca371d1 core/deps/oboe (1.5.1-669-ga81bb9f8)
+ 3106e6d3d274b63c59976cb07dda94a292ab45ca core/deps/rcheevos (v11.6.0)
+ 41572a67f96013691685a38f0032f3c97aa34f79 core/deps/tinygettext (heads/master)
+ 9a51e13802d930feb7261ba8876940659b258cb7 core/deps/tinygettext/external/tinycmmc (v0.1.0-12-g9a51e13)
+ 1b11fd301531e6df35a6107c1e8665b1e77a2d8e core/deps/websocketpp (0.8.2-1-g1b11fd3)
+ 0d67fd1530016b7c56f3cd74b3fca920f4c3e2b4 core/deps/xbyak (v3.71-1460-g0d67fd1)

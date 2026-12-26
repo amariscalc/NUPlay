@@ -1,0 +1,42 @@
+# Build artifacts
+/build/
+/build-emu/
+/dist-*/
+/releases/
+*.o
+*.a
+*.elf
+*.nro
+*.nso
+*.map
+
+# Temporary files
+*.log
+*.bak
+*.bak-*
+*.pre-*
+*.tmp
+*.original
+__pycache__/
+*.pyc
+
+# Local backups
+/backups/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Local credentials
+.env
+.env.*
+*.pem
+*.key
+
+/dist/
+*.keys
+ftp-password.txt

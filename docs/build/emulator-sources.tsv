@@ -1,0 +1,14 @@
+DIRECTORY	COMMIT	REPOSITORY
+gambatte-libretro	b14881d382d251c75dcf465ccc9e0f1e1bb39ca9	https://github.com/libretro/gambatte-libretro.git
+gpsp	5819380c2ffb0900219d700a382ee68c464ebb99	https://github.com/libretro/gpsp.git
+libretro-fceumm	fb919fb6fa881aaa6279b765d480220579e5c606	https://github.com/libretro/libretro-fceumm.git
+snes9x2010	82904a95e9bab2c3e63395e4b9ece8fdca8b785d	https://github.com/libretro/snes9x2010.git
+Genesis-Plus-GX	51348f65738b0c75f4b8b4488fbc67645e3769af	https://github.com/libretro/Genesis-Plus-GX.git
+yabause	8926b0c6c347f8c5c755911ddb0ac695420ffbf8	https://github.com/libretro/yabause.git
+pcsx_rearmed	830e0d7cc37e0437efca0298a1de2664ce007586	https://github.com/libretro/pcsx_rearmed.git
+stb-nx2	21866938dc8288aec83f31bb02e655a0d3847cd7	https://github.com/nothings/stb.git
+zstd-v1.5.7	f8745da6ff1ad1e7bab384bd1f9d742439278e99	https://github.com/facebook/zstd.git
+ppsspp-nx2	40a70550387d2d37b0eaa3834f7b2d48b843db68	https://github.com/davidkalil10/ppsspp-nx2.git
+OunceSX2	a60ba8e9037c4776425cc971910d32053d00a005	https://github.com/nyathea/OunceSX2.git
+SW2PS2	da39153a1dafba0e03bf75a365233e3c687ce9ff	https://github.com/Rodpad/SW2PS2.git
+flycast	fbe185a064750d94dea8d6a81657a1a89b49d1a9	https://github.com/flyinghead/flycast.git

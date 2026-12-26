@@ -1,0 +1,167 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d1176a0..4fd6f48 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -772,7 +772,7 @@ if(USE_LIBNX)
+ 	file(GLOB_RECURSE SWITCH_LSFG_SOURCES CONFIGURE_DEPENDS
+ 		"${CMAKE_CURRENT_SOURCE_DIR}/ext/lsfg-vk/lsfg-vk-common/src/*.cpp"
+ 		"${CMAKE_CURRENT_SOURCE_DIR}/ext/lsfg-vk/lsfg-vk-backend/src/*.cpp")
+-	add_library(SwitchLsfgBackend STATIC
++	add_library(SwitchLsfgBackend OBJECT
+ 		Common/GPU/Vulkan/lsfg/lsfg_bridge.cpp
+ 		${SWITCH_LSFG_SOURCES})
+ 	set_target_properties(SwitchLsfgBackend PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+@@ -1772,7 +1772,7 @@ if(NOT ANDROID)
+ 	file(INSTALL assets/flash0 DESTINATION assets)
+ endif()
+ 
+-if(USE_LIBNX)
++if(USE_LIBNX AND NOT LIBRETRO)
+ 	file(GLOB_RECURSE SWITCH_ROMFS_FILES CONFIGURE_DEPENDS
+ 		RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+ 		"${CMAKE_CURRENT_SOURCE_DIR}/assets/*"
+@@ -1790,7 +1790,7 @@ if(USE_LIBNX)
+ 		target_link_libraries(${TargetBin} kaihen nx)
+ 		nx_generate_nacp(
+ 			OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/PPSSPP-switch2.nacp"
+-			NAME "PPSSPP"
++			NAME "NUPlay PSP"
+ 			AUTHOR "PPSSPP / NaGaa95 / David Kalil Braga"
+ 			VERSION "${PPSSPP_SWITCH_RELEASE_VERSION}"
+ 		)
+diff --git a/Common/CodeBlock.h b/Common/CodeBlock.h
+index d0a3903..92437cd 100644
+--- a/Common/CodeBlock.h
++++ b/Common/CodeBlock.h
+@@ -12,7 +12,11 @@
+ 
+ #if PPSSPP_PLATFORM(SWITCH)
+ #include <cstdio>
++#if defined(__SWITCH2__)
++#include "Common/nuplay_switch.h"
++#else
+ #include <switch.h>
++#endif
+ #ifdef __SWITCH2__
+ #include <kaihen.h>
+ #endif
+diff --git a/Common/CommonTypes.h b/Common/CommonTypes.h
+index 8b24bde..f51cab9 100644
+--- a/Common/CommonTypes.h
++++ b/Common/CommonTypes.h
+@@ -47,7 +47,11 @@ typedef signed __int64 s64;
+ #define Waitable _Waitable
+ #define ThreadContext _ThreadContext
+ #define BreakReason _BreakReason
++#if defined(__SWITCH2__)
++#include "nuplay_switch.h"
++#else
+ #include <switch.h>
++#endif
+ // Cleanup
+ #undef Event
+ #undef Framebuffer
+diff --git a/Common/MemoryUtil.h b/Common/MemoryUtil.h
+index 478d022..a5ef143 100644
+--- a/Common/MemoryUtil.h
++++ b/Common/MemoryUtil.h
+@@ -21,7 +21,11 @@
+ #ifndef __SWITCH__
+ #include <sys/mman.h>
+ #else
++#if defined(__SWITCH2__)
++#include "Common/nuplay_switch.h"
++#else
+ #include <switch.h>
++#endif
+ #endif // !__SWITCH__
+ #endif
+ #include <stdint.h>
+diff --git a/Common/Net/SocketCompat.h b/Common/Net/SocketCompat.h
+index c402485..f190687 100644
+--- a/Common/Net/SocketCompat.h
++++ b/Common/Net/SocketCompat.h
+@@ -42,7 +42,11 @@
+ #define Waitable _Waitable
+ #define ThreadContext _ThreadContext
+ #define BreakReason _BreakReason
++#if defined(__SWITCH2__)
++#include "Common/nuplay_switch.h"
++#else
+ #include <switch.h>
++#endif
+ #undef Event
+ #undef Framebuffer
+ #undef Waitable
+diff --git a/SDL/SDLMain.cpp b/SDL/SDLMain.cpp
+index 31f03bd..2dab510 100644
+--- a/SDL/SDLMain.cpp
++++ b/SDL/SDLMain.cpp
+@@ -1,3 +1,4 @@
++#include <cstring>
+ 
+ #include <cstdlib>
+ #include <unistd.h>
+@@ -2277,6 +2278,25 @@ void UpdateSDLCursor() {
+ #endif
+ int main(int argc, char *argv[]) {
+ 	TimeInit();
++#ifdef __SWITCH2__
++	// NUPlay: started by it with a game ("<nro>" "<game>" "home=<folder>" "menu=<NUPlay.nro>"): the game without
++	// "sdmc:", the pause menu's Exit ends the program, and the program ending opens NUPlay again.
++	static std::string nuplayMenu;
++	{
++		int w = 1;
++		for (int i = 1; i < argc; i++) {
++			if (!strncmp(argv[i], "menu=", 5)) nuplayMenu = argv[i] + 5;
++			else if (!strncmp(argv[i], "home=", 5)) continue;
++			else argv[w++] = !strncmp(argv[i], "sdmc:/", 6) ? argv[i] + 5 : argv[i];
++		}
++		argc = w;
++	}
++	if (!nuplayMenu.empty()) {
++		atexit([] {
++			if (envHasNextLoad()) envSetNextLoad(nuplayMenu.c_str(), ("\"" + nuplayMenu + "\"").c_str());
++		});
++	}
++#endif
+ 
+ #if PPSSPP_PLATFORM(SWITCH)
+ 	std::string restartHandoff = SwitchTakeRestartHandoff();
+@@ -2292,6 +2312,10 @@ int main(int argc, char *argv[]) {
+ 		// Continue with launch.
+ 		break;
+ 	}
++#ifdef __SWITCH2__
++	if (!nuplayMenu.empty() && !cmdLineOptions.bootFilenames.empty())
++		cmdLineOptions.pauseMenuExit = true;  // (NUPlay: leaving the game ends the program)
++#endif
+ 
+ #if PPSSPP_PLATFORM(SWITCH)
+ 	if (!restartHandoff.empty()) {
+diff --git a/SDL/SwitchLauncher.cpp b/SDL/SwitchLauncher.cpp
+index e4ae4b8..68b2b26 100644
+--- a/SDL/SwitchLauncher.cpp
++++ b/SDL/SwitchLauncher.cpp
+@@ -502,7 +502,7 @@ class Launcher {
+ 	std::mutex progressMutex_;
+ 	std::string progress_;
+ 	std::unique_ptr<SwitchUpdateTask> updateTask_;
+-	bool updateAtBoot_ = true;
++	bool updateAtBoot_ = false;  // (NUPlay: its program is NUPlay's build)
+ 	bool updateAvailable_ = false;
+ 	bool showRegions_ = true;
+ 	std::array<SDL_FRect, 3> tabRects_{};
+diff --git a/libretro/CMakeLists.txt b/libretro/CMakeLists.txt
+index 7cbbb6b..191ed99 100644
+--- a/libretro/CMakeLists.txt
++++ b/libretro/CMakeLists.txt
+@@ -28,7 +28,7 @@ set(LIBRETRO_SRCS ${LIBRETRO_SRCS}
+ 
+ include_directories(libretro)
+ 
+-add_library(ppsspp_libretro SHARED ${LIBRETRO_SRCS})
++add_library(ppsspp_libretro STATIC ${LIBRETRO_SRCS})
+ set(LIBRARY_OUTPUT_PATH "${CMAKE_BINARY_DIR}")
+ set_target_properties(ppsspp_libretro PROPERTIES PREFIX "")
+ if(ANDROID)

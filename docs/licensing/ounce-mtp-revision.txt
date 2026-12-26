@@ -1,0 +1,5 @@
+Project: ounce-mtp
+Upstream: https://github.com/asuasu/ounce-mtp
+Local dependency revision: 6fe1f96e54b4a60f2942947b208ae1596b3103f9
+Working tree: clean
+License verification: pending

@@ -1,0 +1,131 @@
+================================
+DEPENDENCIA: third_party/Genesis-Plus-GX
+51348f65738b0c75f4b8b4488fbc67645e3769af
+origin	https://github.com/libretro/Genesis-Plus-GX.git (fetch)
+origin	https://github.com/libretro/Genesis-Plus-GX.git (push)
+third_party/Genesis-Plus-GX/LICENSE.txt
+================================
+DEPENDENCIA: third_party/OunceSX2
+a60ba8e9037c4776425cc971910d32053d00a005
+origin	https://github.com/nyathea/OunceSX2.git (fetch)
+origin	https://github.com/nyathea/OunceSX2.git (push)
+third_party/OunceSX2/COPYING.GPLv3
+================================
+DEPENDENCIA: third_party/SW2PS2
+da39153a1dafba0e03bf75a365233e3c687ce9ff
+origin	https://github.com/Rodpad/SW2PS2.git (fetch)
+origin	https://github.com/Rodpad/SW2PS2.git (push)
+third_party/SW2PS2/LICENSE
+================================
+DEPENDENCIA: third_party/ext-build
+================================
+DEPENDENCIA: third_party/gambatte-libretro
+b14881d382d251c75dcf465ccc9e0f1e1bb39ca9
+origin	https://github.com/libretro/gambatte-libretro.git (fetch)
+origin	https://github.com/libretro/gambatte-libretro.git (push)
+third_party/gambatte-libretro/COPYING
+================================
+DEPENDENCIA: third_party/gpsp
+5819380c2ffb0900219d700a382ee68c464ebb99
+origin	https://github.com/libretro/gpsp.git (fetch)
+origin	https://github.com/libretro/gpsp.git (push)
+third_party/gpsp/COPYING
+================================
+DEPENDENCIA: third_party/libretro-fceumm
+fb919fb6fa881aaa6279b765d480220579e5c606
+origin	https://github.com/libretro/libretro-fceumm.git (fetch)
+origin	https://github.com/libretro/libretro-fceumm.git (push)
+third_party/libretro-fceumm/Copying
+================================
+DEPENDENCIA: third_party/nx2-flow-0.9.1
+0ed2574d29201d25871f5cb5e028d317a158c180
+origin	https://github.com/Olmectron/nx2-flow.git (fetch)
+origin	https://github.com/Olmectron/nx2-flow.git (push)
+third_party/nx2-flow-0.9.1/loader/LICENSE
+third_party/nx2-flow-0.9.1/menu/LICENSE
+================================
+DEPENDENCIA: third_party/nx2-flow-audit
+0ed2574d29201d25871f5cb5e028d317a158c180
+origin	https://github.com/Olmectron/nx2-flow.git (fetch)
+origin	https://github.com/Olmectron/nx2-flow.git (push)
+D  .github/workflows/ci.yml
+D  .gitignore
+D  README.md
+D  docs/help-with-an-ai.md
+D  docs/images/boxes.png
+D  docs/images/cards.png
+D  docs/images/cartridges.png
+D  docs/images/channels.png
+D  docs/images/coverflow.png
+D  docs/images/details.png
+D  docs/images/folder-open.png
+D  docs/images/glass.png
+D  docs/images/pastel.png
+D  docs/images/pointer.png
+D  docs/images/styles-screen.png
+D  docs/images/styles.gif
+D  docs/images/super.png
+D  docs/images/thumbs/boxes.jpg
+D  docs/images/thumbs/cards.jpg
+D  docs/images/thumbs/cartridges.jpg
+================================
+DEPENDENCIA: third_party/nx2-flow-aurora-0.5.1
+0ed2574d29201d25871f5cb5e028d317a158c180
+origin	https://github.com/Olmectron/nx2-flow.git (fetch)
+origin	https://github.com/Olmectron/nx2-flow.git (push)
+third_party/nx2-flow-aurora-0.5.1/loader/LICENSE
+third_party/nx2-flow-aurora-0.5.1/menu/LICENSE
+================================
+DEPENDENCIA: third_party/nx2-flow-s1
+31751b73660212e32d2559f2358077d3b5b545f7
+origin	https://github.com/Olmectron/nx2-flow.git (fetch)
+origin	https://github.com/Olmectron/nx2-flow.git (push)
+third_party/nx2-flow-s1/loader/LICENSE
+third_party/nx2-flow-s1/menu/LICENSE
+================================
+DEPENDENCIA: third_party/ounce-mtp
+6fe1f96e54b4a60f2942947b208ae1596b3103f9
+origin	https://github.com/asuasu/ounce-mtp.git (fetch)
+origin	https://github.com/asuasu/ounce-mtp.git (push)
+================================
+DEPENDENCIA: third_party/pcsx_rearmed
+830e0d7cc37e0437efca0298a1de2664ce007586
+origin	https://github.com/libretro/pcsx_rearmed.git (fetch)
+origin	https://github.com/libretro/pcsx_rearmed.git (push)
+third_party/pcsx_rearmed/COPYING
+================================
+DEPENDENCIA: third_party/ppsspp-nx2
+40a70550387d2d37b0eaa3834f7b2d48b843db68
+origin	https://github.com/davidkalil10/ppsspp-nx2.git (fetch)
+origin	https://github.com/davidkalil10/ppsspp-nx2.git (push)
+third_party/ppsspp-nx2/LICENSE.TXT
+================================
+DEPENDENCIA: third_party/retroarch-s2-release
+================================
+DEPENDENCIA: third_party/snes9x2010
+82904a95e9bab2c3e63395e4b9ece8fdca8b785d
+origin	https://github.com/libretro/snes9x2010.git (fetch)
+origin	https://github.com/libretro/snes9x2010.git (push)
+third_party/snes9x2010/LICENSE.txt
+================================
+DEPENDENCIA: third_party/stb-nx2
+21866938dc8288aec83f31bb02e655a0d3847cd7
+origin	https://github.com/nothings/stb.git (fetch)
+origin	https://github.com/nothings/stb.git (push)
+third_party/stb-nx2/LICENSE
+================================
+DEPENDENCIA: third_party/yabause
+8926b0c6c347f8c5c755911ddb0ac695420ffbf8
+origin	https://github.com/libretro/yabause.git (fetch)
+origin	https://github.com/libretro/yabause.git (push)
+third_party/yabause/mini18n/COPYING
+third_party/yabause/yabause/COPYING
+third_party/yabause/yabauseut/COPYING
+================================
+DEPENDENCIA: third_party/zstd-v1.5.7
+f8745da6ff1ad1e7bab384bd1f9d742439278e99
+origin	https://github.com/facebook/zstd.git (fetch)
+origin	https://github.com/facebook/zstd.git (push)
+third_party/zstd-v1.5.7/build/LICENSE
+third_party/zstd-v1.5.7/COPYING
+third_party/zstd-v1.5.7/LICENSE
