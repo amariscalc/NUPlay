@@ -1,7 +1,7 @@
 <p align="center"><img src="images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.4</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="../README.md">English</a> &nbsp; · &nbsp; <a href="#primeros-pasos">Primeros pasos</a> &nbsp; · &nbsp; <a href="#emuladores">Emuladores</a> &nbsp; · &nbsp; <a href="#controles">Controles</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="#transferencias">Transferencias</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Primeros pasos
 
 1. [Compila Aurora](#compilar) o utiliza un paquete para la SD de confianza. Haz una copia de la tarjeta y las partidas antes de actualizar.
-2. Extrae **`NUPlay-Aurora-0.5.4-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
+2. Extrae **`NUPlay-Aurora-0.5.5-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
 3. Abre Aurora desde **hbmenu** en un entorno homebrew compatible con Switch 2. Al iniciar por primera vez se crean las carpetas de cada sistema.
 4. Añade tus juegos y portadas. En **Emulators**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
 
@@ -110,8 +110,8 @@ Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintético
 
 | Archivo | Contenido |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.4-SD.zip`** | Estructura para la tarjeta con nueve NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
-| `NUPlay-Aurora-0.5.4-components.zip` | Seis ejecutables compilados para desarrolladores |
+| **`NUPlay-Aurora-0.5.5-SD.zip`** | Estructura para la tarjeta con nueve NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
+| `NUPlay-Aurora-0.5.5-components.zip` | Seis ejecutables compilados para desarrolladores |
 | `SHA256SUMS` | Sumas de comprobación de ambos ZIP |
 | `validation.json` | Recuento de archivos y recursos, y hashes de cada ejecutable |
 
@@ -141,4 +141,4 @@ Gracias a los equipos de los emuladores y a quienes contribuyen a libounce, ounc
 
 [The Unlicense](../LICENSE) cubre las aportaciones originales de NUPlay. Se mantienen las [licencias de terceros](../THIRD_PARTY_LICENSES.md). La [revisión de redistribución de binarios](build/validation-status.md) sigue pendiente. Las pruebas de empaquetado no acreditan compatibilidad en consola ni permisos de distribución.
 
-Proyecto homebrew independiente de [@amariscalc](https://github.com/amariscalc). Utiliza solo contenido autorizado. No se incluyen juegos, firmware propietario, BIOS ni claves.
+Proyecto homebrew independiente de [@amariscalc](https://github.com/amariscalc) y [@Riky_Xerez](https://github.com/RikyXerez). Utiliza solo contenido autorizado. No se incluyen juegos, firmware propietario, BIOS ni claves.

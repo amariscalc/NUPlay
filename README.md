@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.4</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Quick start
 
 1. [Build Aurora](#build) or start with a trusted SD package. Back up your card and saves before updating.
-2. Extract **`NUPlay-Aurora-0.5.4-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+2. Extract **`NUPlay-Aurora-0.5.5-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
 3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
 4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
 
@@ -110,8 +110,8 @@ The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.4-SD.zip`** | Full card layout with nine NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.5.4-components.zip` | Six build outputs for developers |
+| **`NUPlay-Aurora-0.5.5-SD.zip`** | Full card layout with nine NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.5.5-components.zip` | Six build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 
@@ -141,4 +141,4 @@ Thanks to the emulator teams above and the contributors to libounce, ounce-devki
 
 [The Unlicense](LICENSE) covers original NUPlay contributions. [Third-party terms](THIRD_PARTY_LICENSES.md) still apply. The [binary redistribution review](docs/build/validation-status.md) remains open. Package checks alone cannot confirm hardware compatibility or redistribution rights.
 
-Independent homebrew by [@amariscalc](https://github.com/amariscalc). Use only content you have permission to use. Games, proprietary firmware, BIOS files and keys are not supplied.
+Independent homebrew by [@amariscalc](https://github.com/amariscalc) and [@Riky_Xerez](https://github.com/RikyXerez). Use only content you have permission to use. Games, proprietary firmware, BIOS files and keys are not supplied.

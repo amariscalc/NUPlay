@@ -3,7 +3,7 @@
 ## Project licensing
 
 NUPlay Aurora is an independent homebrew project maintained
-by @amariscalc and distributed free of charge.
+by @amariscalc and @Riky_Xerez and distributed free of charge.
 
 The Unlicense applies exclusively to original NUPlay Aurora
 contributions for which the project has the necessary rights.
@@ -75,10 +75,13 @@ authors and contributors.
 NUPlay Aurora is not an official release of, affiliated
 with, or endorsed by the upstream projects listed above.
 
-## Maintainer
+## Maintainers
 
 @amariscalc
 https://github.com/amariscalc
+
+@Riky_Xerez
+https://github.com/RikyXerez
 
 
 ## Aurora SD resources
