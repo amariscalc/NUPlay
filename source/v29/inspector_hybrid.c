@@ -497,7 +497,7 @@ static int index_try=-1;
 #define TRANSFER_TAB 8
 static Ftp xfer;static int xfer_net,xfer_rescan;static double xfer_drawn;static char xfer_ip[40]="";
 static int xfer_mode=0; /* 0 = FTP, 1 = MTP-USB */
-static int xfer_row;    /* what has the focus: the FTP / USB choice (0), or the button under it (1) */
+static int xfer_row;    /* what has the focus: the FTP / USB choice (0), or the buttons under it (1: start or stop, 2: cancel the copy) */
 /* Settings: its rows, top to bottom */
 enum {SET_LANG,SET_LAYOUT,SET_MOTION,SET_GPU,SET_N};
 #define SET_Y 176
@@ -859,8 +859,9 @@ static Thread mtp_thread_handle;
 static void mtp_refresh(void){
  mtp_have = 1;  /* integrado: no hay NRO externo */
 }
-/* asked every 250 ms while a transfer waits for the computer: stopping MTP or leaving NUPlay cancels it */
-static bool mtp_cancelled(void){return !mtp_running;}
+static volatile int mtp_cancel,mtp_dropped; /* the copy under way is to be dropped; the last one was */
+/* asked before each piece of a transfer, and every 250 ms while it waits: cancelling the copy, stopping MTP or leaving NUPlay ends it */
+static bool mtp_cancelled(void){return !mtp_running||mtp_cancel;}
 static void mtp_thread(void *arg){
  (void)arg;
  if(!mtpInit()){mtpExit();mtp_error=MAKERESULT(Module_Libnx,LibnxError_OutOfMemory);mtp_state=MTP_FAILED;mtp_running=0;return;}
@@ -895,11 +896,15 @@ static void mtp_thread(void *arg){
   unsigned code=got>=12?mtpCommandBuffer()[6]|mtpCommandBuffer()[7]<<8:0;
   /* GetObject, SendObject, GetPartialObject(64) */
   int copy=code==0x1009||code==0x100D||code==0x101B||code==0x95C1;
-  if(copy)mtp_op=1;
+  mtp_cancel=0;if(copy){mtp_dropped=0;mtp_op=1;}
   if(!mtpHandle(mtpCommandBuffer(),got))mtpReset();
   if(copy){mtp_copies++;mtp_op=0;}
   /* DeleteObject, SendObjectInfo, SendObject, MoveObject, SetObjectPropValue (rename), SendObjectPropList */
   if(code==0x100B||code==0x100C||code==0x100D||code==0x1019||code==0x9804||code==0x9808)mtp_writes++;
+  if(mtp_cancel&&mtp_running){  /* the computer may still be sending the file: USB is registered again, and it starts afresh */
+   mtp_cancel=0;mtp_dropped=1;mtpReset();usbMtpExit();mtp_state=MTP_WAITING;svcSleepThread(500000000LL);
+   rc=usbMtpInit();mtp_error=rc;mtp_link=last=usbMtpState();
+  }
  }
  if(posted)usbMtpReadCancel();
  usbMtpExit();mtpExit();mtp_state=MTP_OFF;
@@ -923,6 +928,8 @@ static int mtp_line_drawn,mtp_stale;static unsigned mtp_copies_seen,mtp_writes_s
 static int mtp_line(void){return mtp_state==MTP_CONNECTED?(mtp_op||now()-mtp_copy_at<1.5?3:2):mtp_state==MTP_WAITING?1:0;}
 static int mtp_percent(const MtpProgress *p){return p->total?(int)(100.*p->done/p->total):-1;}
 static void draw_bar(int x,int y,int w,int h,double part,uint32_t color){rect(x,y,w,h,LINE,255);rect(x,y,(int)(w*fmin(fmax(part,0),1)),h,color,255);}
+/* the partial file is removed from the card (mtp.c) */
+static void mtp_cancel_copy(void){if(mtp_op){mtp_cancel=1;dirty=1;}}
 static void draw_mtp_line(void){
  int s=mtp_line();mtp_line_drawn=s;if(!s)return;
  if(s<3){text(54,448,155,s==2?T("USB  connected"):T("USB  waiting"),0,s==2?GREEN:MUTED);return;}
@@ -936,7 +943,7 @@ static void draw_mtp_copy(void){
  MtpProgress p;mtpGetProgress(&p);if(!p.name[0])return;
  int part=mtp_percent(&p);char v[320],done[40],total[40],left[60]="";uint32_t color=p.failed?RED:p.active?CYAN:GREEN;
  panel(266,412,964,132,14,0);
- text(290,422,600,p.failed?T("The copy was interrupted"):p.toDevice?(p.active?T("Copying to the console"):T("Copied to the console")):p.active?T("Copying to the computer"):T("Copied to the computer"),0,color);
+ text(290,422,600,p.failed?T(mtp_dropped?"The copy was cancelled":"The copy was interrupted"):p.toDevice?(p.active?T("Copying to the console"):T("Copied to the console")):p.active?T("Copying to the computer"):T("Copied to the computer"),0,color);
  if(p.received){snprintf(v,sizeof(v),T("%u file%s received"),p.received,p.received==1?"":"s");text(1208-textwidth(v,0),422,300,v,0,MUTED);}
  text(290,446,918,p.name,1,WHITE);
  draw_bar(290,488,918,12,part>=0?part/100.:p.active?0:1,color);
@@ -988,7 +995,9 @@ static void draw_transfer(void){
    text(290,268,900,T("Status: not running"),1,MUTED);
    text(290,300,900,T("Press A to show the SD card on a computer."),0,MUTED);
   }
-  panel(290,336,220,42,12,content_focus&&xfer_row);
+  if(xfer_row==2&&mtp_line()!=3)xfer_row=1;
+  if(mtp_line()==3){panel(530,336,250,42,12,content_focus&&xfer_row==2);text(546,mid(336,42,1),220,T("Y  Cancel copy"),1,WHITE);}
+  panel(290,336,220,42,12,content_focus&&xfer_row==1);
   text(306,mid(336,42,1),190,on?T("A  Stop MTP"):T("A  Start MTP"),1,WHITE);
  }
 }
@@ -1056,7 +1065,7 @@ static void bar_for(const char **lab,uint64_t *btn){
  else if(tab==0)BAR(T("A Open"),A,T("- Play"),M,T("Y Refresh"),Y,"R Switch 1",R,T("+ Exit"),P);
  else if(tab==SWITCH1_TAB)BAR(ns1_have?T("A Play"):"",ns1_have?A:0,ns1_wait?T("X Put back"):"",ns1_wait?X:0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
  else if(tab==5)BAR(T("A Change"),A,T("X Motion"),X,T("Y GPU"),Y,T("B Games"),B,T("+ Exit"),P);
- else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(mtp_running?T("A Stop MTP"):T("A Start MTP")):"",xfer_mode==1&&mtp_have?A:0,T("X FTP / MTP"),X,"",0,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(xfer_row==2?T("A Cancel copy"):mtp_running?T("A Stop MTP"):T("A Start MTP")):"",xfer_mode==1&&mtp_have?A:0,T("X FTP / MTP"),X,xfer_mode==1&&mtp_line()==3?T("Y Cancel copy"):"",xfer_mode==1&&mtp_line()==3?Y:0,T("B Games"),B,T("+ Exit"),P);
  else if(tab==EMU_TAB)BAR(!emu_list.n?"":emu_top?T("A Games"):T("A Play"),emu_list.n?A:0,T("L/R System"),0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
  else if((tab==2||tab==3)&&detail)BAR(can_play?T("A Play video"):"",can_play?A:0,T("- Play game"),M,"",0,T("B Close"),B,T("+ Exit"),P);
  else if(tab==2||tab==3)BAR(T("A Details"),A,T("- Play"),M,T("Y Read contents"),Y,T("B Games"),B,T("+ Exit"),P);
@@ -1493,6 +1502,7 @@ static uint64_t touch_action(int x,int y){
     xfer_row=1;
     return HidNpadButton_A;
    }
+   if(xfer_mode==1&&mtp_line()==3&&y>=336&&y<378&&x>=530&&x<780)return HidNpadButton_Y;
   }
   if(game_tab_index(tab)>=0&&!detail){
    if(x>=1024&&y>=124&&y<182)return HidNpadButton_Minus;
@@ -1584,7 +1594,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
   if((k&HidNpadButton_Minus)&&tab!=SWITCH1_TAB&&selected>=0&&selected<narch&&!busy&&!detail){if(!gt){open_game();draw();present();}if(run_launch())break;dirty=1;previous=padGetButtons(&app_pad);continue;}
   if(k&HidNpadButton_B){if(detail){detail=0;can_play=0;}else if(gt||tab==5||tab==TRANSFER_TAB||tab==EMU_TAB||tab==SWITCH1_TAB){change_tab(0);content_focus=1;}else content_focus=0;dirty=1;k&=~HidNpadButton_A;}
   if(k&(HidNpadButton_L|HidNpadButton_R)){int d=(k&HidNpadButton_R)?1:-1;if(tab==EMU_TAB){emu_system(d);content_focus=1;}else if(gt&&!detail){change_tab(game_tabs[(game_tab_index(tab)+5+d)%5]);content_focus=1;}else if(!gt){change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);content_focus=1;}}
-  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(tab==TRANSFER_TAB){}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;refresh_archives();content_focus=focus;}}
+  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(tab==TRANSFER_TAB){if(xfer_mode==1)mtp_cancel_copy();}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;refresh_archives();content_focus=focus;}}
   if((k&(up|down))&&(k&(left|right)))k&=~(left|right);  /* a stick held diagonally moves one way */
   if(!detail&&(k&directions)){
    if(!content_focus){if(k&(up|down)){int d=(k&down)?1:-1;change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);}else if(k&right)content_focus=1;}
@@ -1606,7 +1616,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
     else if(ns1_count){ns1_pos=(k&(left|right))?clampi(ns1_pos+((k&right)?1:-1),0,ns1_count-1):grid_step(ns1_pos,ns1_count,4,(k&down)?1:-1);ns1_status[0]=0;}}
    else if(tab==5){if(k&left)content_focus=0;else if(k&(up|down))set_pos=clampi(set_pos+((k&down)?1:-1),0,SET_N-1);}
    else if(tab==TRANSFER_TAB){
-    if(xfer_row){if(k&up)xfer_row=0;else if(k&left)content_focus=0;}
+    if(xfer_row){if(k&up)xfer_row=0;else if(k&left){if(xfer_row==2)xfer_row=1;else content_focus=0;}else if((k&right)&&mtp_line()==3)xfer_row=2;}
     else if(k&left){if(xfer_mode)xfer_mode=0;else content_focus=0;}
     else if((k&right)&&!xfer_mode){xfer_mode=1;mtp_refresh();}
     else if((k&down)&&xfer_mode)xfer_row=1;}
@@ -1623,7 +1633,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
     if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),T("Language: %s (from the next start)"),next[0]?T(game_langs[li].name):T("the console's"));}
     else snprintf(state,sizeof(state),"The language could not be written to the game's game.cfg");
     run_refresh();dirty=1;}}
-  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(mtp_running)mtp_stop_integrated();else mtp_launch();dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
+  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
 #ifdef NX2_MEDIA
  if(tab==3&&can_play){video_player();previous=padGetButtons(&app_pad);}else
 #endif
