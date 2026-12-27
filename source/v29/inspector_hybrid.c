@@ -836,55 +836,65 @@ static void draw_run(void){  /* the Log tab: the loader's last run */
  for(int i=0;i<LOG_ROWS&&run_off+i<run_tail.count;i++)text(286,310+i*26,926,run_tail.line[run_off+i],0,run_view==0?RED:MUTED);
  if(!run_tail.count)text(286,330,920,"Nothing recorded yet. After a game runs, the loader writes log.txt, and crash.txt if it ended badly.",0,MUTED);
 }
-/* MTP inside Transfer: hand off to ounce-mtp.nro (asuasu/ounce-mtp) */
-#define MTP_NRO SD_PREFIX "/switch/ounce-mtp/ounce-mtp.nro"
-static int mtp_have;
-static char mtp_status[200];
+/* MTP inside Transfer: the ounce-mtp responder (asuasu/ounce-mtp) in its own thread. The loop follows its main.c */
+enum {MTP_OFF,MTP_WAITING,MTP_CONNECTED,MTP_FAILED};
+static int mtp_have,mtp_open,mtp_drawn=-1;       /* mtp_open: the thread exists and must be joined */
+static volatile int mtp_running,mtp_state,mtp_seen; /* mtp_seen: a computer connected, so files may have changed */
+static volatile uint32_t mtp_error;
+static Thread mtp_thread_handle;
 static void mtp_refresh(void){
  mtp_have = 1;  /* integrado: no hay NRO externo */
 }
-/* MTP integrado: ejecuta el bucle de ounce-mtp en un hilo aparte */
-static volatile int mtp_running = 0;
+/* asked every 250 ms while a transfer waits for the computer: leaving the screen cancels it */
+static bool mtp_cancelled(void){return !mtp_running;}
 static void mtp_thread(void *arg){
  (void)arg;
- if(!mtpInit()) { snprintf(mtp_status,sizeof(mtp_status),"mtpInit failed"); mtp_running=0; return; }
- if(R_FAILED(usbMtpInit())) { snprintf(mtp_status,sizeof(mtp_status),"usbMtpInit failed"); mtpExit(); mtp_running=0; return; }
- mtp_running = 1;
+ if(!mtpInit()){mtpExit();mtp_error=MAKERESULT(Module_Libnx,LibnxError_OutOfMemory);mtp_state=MTP_FAILED;mtp_running=0;return;}
+ usbMtpSetWaitHook(mtp_cancelled);
+ Result rc=usbMtpInit();
+ if(R_FAILED(rc)){mtpExit();mtp_error=rc;mtp_state=MTP_FAILED;mtp_running=0;return;}
+ int last=usbMtpState(),posted=0;u32 urb=0;
  while(mtp_running){
-  u32 got = 0;
-  Result rc = usbMtpRead(mtpCommandBuffer(), MTP_CHUNK, &got);
-  if(R_FAILED(rc)){ mtpReset(); continue; }
-  if(got) mtpHandle(mtpCommandBuffer(), got);
+  /* after the cable is pulled out usb:ds cannot enumerate again until the device is registered again */
+  int st=usbMtpState();
+  if(st<0||(st==UsbState_Detached&&last!=UsbState_Detached)){
+   posted=0;mtpReset();usbMtpExit();mtp_state=MTP_WAITING;
+   if(R_FAILED(usbMtpInit()))svcSleepThread(500000000LL);
+   last=usbMtpState();continue;
+  }
+  last=st;
+  if(!usbMtpConfigured()){
+   if(posted){usbMtpReadCancel();posted=0;}
+   if(mtp_state==MTP_CONNECTED)mtpReset();
+   mtp_state=MTP_WAITING;svcSleepThread(50000000LL);continue;
+  }
+  mtp_state=MTP_CONNECTED;mtp_seen=1;
+  if(!posted){
+   /* one packet: a command always fits in one, and the buffer is a single page */
+   if(R_FAILED(usbMtpReadPost(mtpCommandBuffer(),usbMtpPacketSize(),&urb))){svcSleepThread(50000000LL);continue;}
+   posted=1;
+  }
+  u32 got=0;rc=0;
+  if(!usbMtpReadPoll(urb,50000000ULL,&rc,&got))continue;
+  posted=0;
+  if(R_SUCCEEDED(rc)&&!mtpHandle(mtpCommandBuffer(),got))mtpReset();
  }
- usbMtpExit();
- mtpExit();
+ if(posted)usbMtpReadCancel();
+ usbMtpExit();mtpExit();mtp_state=MTP_OFF;
 }
-static Thread mtp_thread_handle;
-
-
-static int mtp_launch(void){
- if(mtp_running) return 1;
- mtp_running = 1;
- Result rc = threadCreate(&mtp_thread_handle, mtp_thread, NULL, NULL, 0x10000, 0x2C, -2);
- if(R_FAILED(rc)){
-  mtp_running = 0;
-  snprintf(mtp_status,sizeof(mtp_status),"threadCreate failed: %08X",(unsigned)rc);
-  dirty=1;return 0;
- }
- rc = threadStart(&mtp_thread_handle);
- if(R_FAILED(rc)){
-  mtp_running = 0;
-  threadClose(&mtp_thread_handle);
-  snprintf(mtp_status,sizeof(mtp_status),"threadStart failed: %08X",(unsigned)rc);
-  dirty=1;return 0;
- }
- snprintf(mtp_status,sizeof(mtp_status),"MTP server running (USB)");
- dirty=1;return 1;
-}
+/* waits for the thread, so USB is released before it is started again or NUPlay exits */
 static void mtp_stop_integrated(void){
- if(!mtp_running) return;
- mtp_running = 0;
- usbMtpReadCancel();
+ if(!mtp_open)return;
+ mtp_running=0;threadWaitForExit(&mtp_thread_handle);threadClose(&mtp_thread_handle);mtp_open=0;dirty=1;
+}
+static int mtp_launch(void){
+ if(mtp_running)return 1;
+ mtp_stop_integrated();  /* one that ended by itself */
+ dirty=1;mtp_error=0;mtp_state=MTP_WAITING;mtp_running=1;
+ Result rc=threadCreate(&mtp_thread_handle,mtp_thread,NULL,NULL,0x10000,0x2C,-2);
+ if(R_SUCCEEDED(rc)){rc=threadStart(&mtp_thread_handle);if(R_FAILED(rc))threadClose(&mtp_thread_handle);}
+ if(R_FAILED(rc)){mtp_running=0;mtp_error=rc;mtp_state=MTP_FAILED;return 0;}
+ mtp_open=1;return 1;
 }
 static void draw_transfer(void){
  char v[320];aurora_heading(274,125,"Transfer",ACCENT);
@@ -907,16 +917,22 @@ static void draw_transfer(void){
   mtp_refresh();
   aurora_card(266,206,964,150,mtp_have,ACCENT);
   text(290,222,900,"USB / MTP connection",1,WHITE);
-  if(mtp_running){
-   text(290,258,900,"Status: running",1,GREEN);
-   text(290,288,900,"MTP server active on USB.",0,MUTED);
-  } else {
+  int st=mtp_state,on=st==MTP_WAITING||st==MTP_CONNECTED;mtp_drawn=st;
+  if(st==MTP_CONNECTED){
+   text(290,258,900,"Status: connected to the computer",1,GREEN);
+   text(290,288,900,"Open \"Nintendo Switch 2\" on the computer. Leaving this screen stops the transfer.",0,MUTED);
+  }else if(on){
+   text(290,258,900,"Status: waiting for the computer",1,CYAN);
+   text(290,288,900,"Connect the console with a USB data cable.",0,MUTED);
+  }else if(st==MTP_FAILED){
+   snprintf(v,sizeof(v),"Status: USB could not start (%08X)",(unsigned)mtp_error);text(290,258,900,v,1,RED);
+   text(290,288,900,"Press A to try again.",0,MUTED);
+  }else{
    text(290,258,900,"Status: not running",1,MUTED);
-   text(290,288,900,"Press A to start the integrated MTP server.",0,MUTED);
-   panel(290,318,220,32,12,1);
-   text(306,324,180,"A  Start MTP",1,WHITE);
+   text(290,288,900,"Press A to show the SD card on a computer.",0,MUTED);
   }
-  if(mtp_status[0]) text(274,370,950,mtp_status,1,CYAN);
+  panel(290,318,220,32,12,1);
+  text(306,324,180,on?"A  Stop MTP":"A  Start MTP",1,WHITE);
  }
 }
 /* Emulators: the systems (their icons, L/R), the chosen one's games with their covers, and what it has (its emulator, a BIOS) */
@@ -982,7 +998,7 @@ static void bar_for(const char **lab,uint64_t *btn){
  else if(tab==0)BAR("A Open",A,"- Play",M,"Y Refresh",Y,"R Switch 1",R,"+ Exit",P);
  else if(tab==SWITCH1_TAB)BAR(ns1_have?"A Play":"",ns1_have?A:0,ns1_wait?"X Put back":"",ns1_wait?X:0,"Y Refresh",Y,"B Games",B,"+ Exit",P);
  else if(tab==5)BAR("A Layout",A,"X Motion",X,"Y GPU",Y,"B Games",B,"+ Exit",P);
- else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?"A Start MTP":"",xfer_mode==1&&mtp_have?A:0,"X FTP / MTP",X,"",0,"B Games",B,"+ Exit",P);
+ else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(mtp_running?"A Stop MTP":"A Start MTP"):"",xfer_mode==1&&mtp_have?A:0,"X FTP / MTP",X,"",0,"B Games",B,"+ Exit",P);
  else if(tab==EMU_TAB)BAR(emu_list.n?"A Play":"",emu_list.n?A:0,"L/R System",0,"Y Refresh",Y,"B Games",B,"+ Exit",P);
  else if((tab==2||tab==3)&&detail)BAR(can_play?"A Play video":"",can_play?A:0,"- Play game",M,"",0,"B Close",B,"+ Exit",P);
  else if(tab==2||tab==3)BAR("A Details",A,"- Play",M,"Y Read contents",Y,"B Games",B,"+ Exit",P);
@@ -1300,7 +1316,8 @@ static void boot_note(void){
 }
 static void xfer_start(void);static void xfer_stop(void);static void refresh_archives(void);
 static void change_tab(int t){int was_game=game_tab_index(tab)>=0;if(tab!=t)transition=now();if(tab==TRANSFER_TAB&&t!=TRANSFER_TAB)xfer_stop();if(t==TRANSFER_TAB&&tab!=TRANSFER_TAB){tab=t;xfer_start();}tab=t;detail=0;can_play=0;content_focus=0;listpos=0;dirty=1;if(xfer_rescan&&t!=TRANSFER_TAB){int target=t;xfer_rescan=0;refresh_archives();if(tab!=target)change_tab(target);return;}if(t==6)hb_refresh();if(t==EMU_TAB)emu_refresh();if(t==SWITCH1_TAB)ns1_refresh_ui();
- if(t==TRANSFER_TAB){mtp_refresh();}else{mtp_stop_integrated();}if(t==7||(game_tab_index(t)>=0&&!was_game)){if(!was_game)run_msg[0]=0;run_refresh();}}
+ if(t==TRANSFER_TAB)mtp_refresh();
+ if(t==7||(game_tab_index(t)>=0&&!was_game)){if(!was_game)run_msg[0]=0;run_refresh();}}
 /* ns1: hand-off (test_switch1.py) */
 /* A Switch game: NUPlay Switch 1 started with its file or its unpacked folder (the first time it unpacks the game beside its file,
  * then starts it through kaiHEN's LayeredFS), and NUPlay to come back to; with no game, to put back what the last start moved.
@@ -1355,12 +1372,14 @@ static void xfer_start(void){
  xfer_drawn=0;dirty=1;
 }
 static void xfer_stop(void){
+ mtp_stop_integrated();
  if(xfer.on)ftp_stop(&xfer);
 #ifndef HOST_TEST
  if(xfer_net)socketExit();
 #endif
  xfer_net=0;
- xfer_rescan = xfer.received > 0 ? 1 : 0;  /* v0.41: only rescan when files were received */
+ xfer_rescan = xfer.received > 0 || mtp_seen;  /* v0.41: only rescan when files may have been received */
+ mtp_seen=0;
 }
 static void select_archive(int ix){
  if(ix<0||ix>=narch||ix==selected)return;
@@ -1379,7 +1398,7 @@ static uint64_t touch_action(int x,int y){
     if(x>=444&&x<604){xfer_mode=1;mtp_refresh();dirty=1;return 0;}
    }
    if(xfer_mode==1&&mtp_have&&y>=318&&y<350&&x>=290&&x<510){
-    mtp_launch();dirty=1;return 0;
+    return HidNpadButton_A;
    }
   }
   if(game_tab_index(tab)>=0&&!detail){
@@ -1501,7 +1520,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
     if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),"Language: %s (from the next start)",next[0]?game_langs[li].name:"the console's");}
     else snprintf(state,sizeof(state),"The language could not be written to the game's game.cfg");
     run_refresh();dirty=1;}}
-  else if(k&HidNpadButton_A){if(!content_focus&&!gt){content_focus=1;dirty=1;}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_launch())break;dirty=1;}else if(tab==5){grid=!grid;prefs_save();dirty=1;}else if(tab==2||tab==3){if(detail){
+  else if(k&HidNpadButton_A){if(tab==TRANSFER_TAB&&xfer_mode==1){content_focus=1;if(mtp_running)mtp_stop_integrated();else mtp_launch();dirty=1;}else if(!content_focus&&!gt){content_focus=1;dirty=1;}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_launch())break;dirty=1;}else if(tab==5){grid=!grid;prefs_save();dirty=1;}else if(tab==2||tab==3){if(detail){
 #ifdef NX2_MEDIA
  if(tab==3&&can_play){video_player();previous=padGetButtons(&app_pad);}else
 #endif
@@ -1509,6 +1528,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
   /* Files and Media need the game's contents: read once when one of them is opened */
   if((tab==2||tab==3)&&!index_ok&&!busy&&index_try!=selected){index_try=selected;operation(0);previous=padGetButtons(&app_pad);}
   if(tab==TRANSFER_TAB&&xfer.on){ftp_poll(&xfer,xfer.busy?0.04:0.004);if(now()-xfer_drawn>0.25){dirty=1;xfer_drawn=now();}}
+  if(tab==TRANSFER_TAB&&xfer_mode==1&&mtp_state!=mtp_drawn)dirty=1;
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
 
 #ifdef NX2_GPU
