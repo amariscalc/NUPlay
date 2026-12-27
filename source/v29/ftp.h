@@ -23,6 +23,10 @@
 #ifndef FTP_PORT
 #define FTP_PORT 5000
 #endif
+#ifndef FTP_USUAL_PORT
+#define FTP_SHELL_PORT 1337 /* ounceshell's, which people already have saved in their client */
+#define FTP_USUAL_PORT 21   /* the one FTP clients assume when no port is given */
+#endif
 #define FTP_BUF (4u << 20)
 #define FTP_CONNS 4
 typedef struct {     /* one connection of a client's */
@@ -165,7 +169,7 @@ static __attribute__((unused)) int ftp_start(Ftp *s,const char *root,int port){
   snprintf(s->status,sizeof(s->status),T("The port %d could not be opened (%s)"),port,strerror(errno));ftp_close(&s->lfd);free(s->buf);s->buf=NULL;return 0;}
  ftp_nonblock(s->lfd,1);s->on=1;snprintf(s->status,sizeof(s->status),"Waiting for a computer");return 1;
 }
-static __attribute__((unused)) void ftp_stop(Ftp *s){for(int i=0;i<FTP_CONNS;i++)if(s->c[i].cfd>=0)ftp_conn_gone(s,&s->c[i],"NUPlay's Transfer closed");ftp_close(&s->lfd);free(s->buf);s->buf=NULL;s->on=0;s->cfd=-1;s->clients=0;}
+static __attribute__((unused)) void ftp_stop(Ftp *s){for(int i=0;i<FTP_CONNS;i++)if(s->c[i].cfd>=0)ftp_conn_gone(s,&s->c[i],"NUPlay's server stopped");ftp_close(&s->lfd);free(s->buf);s->buf=NULL;s->on=0;s->cfd=-1;s->clients=0;}
 /* One connection's turn: its data connection, its data, then one command if a whole line is in. 1 when it is receiving a file. */
 static int ftp_conn_step(Ftp *s,FtpConn *c,double until){
  if(c->dfd<0&&c->pfd>=0&&c->want){int d=accept(c->pfd,NULL,NULL);if(d>=0){c->dfd=d;ftp_close(&c->pfd);int sz=1<<20;setsockopt(d,SOL_SOCKET,SO_RCVBUF,&sz,sizeof(sz));ftp_nonblock(d,1);c->busy=1;}}

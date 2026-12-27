@@ -44,7 +44,7 @@ def transform(c):
   c=once(c,'art_draw_wh(cv->px,cv->w,cv->h,bx+(box-dw)/2,by+(box-dh)/2,dw,dh,8);','(void)dw;(void)dh;auCase(cv,bx,by,box,box,i==emu_pos);')
  c=once(c,'static int present(void){',(root/'mouse.h').read_text()+'\nstatic int present(void){')
  c=once(c,'input_log("ready",0,0,0);','input_log("ready",0,0,0);auMouseStart();')
- c=once(c,'if(tab==TRANSFER_TAB)xfer_stop();','if(auMouseReady)hidFinalizeNmouse();\n if(tab==TRANSFER_TAB)xfer_stop();')
+ c=once(c,'mtp_stop_integrated();\n#ifdef NX2_GPU','if(auMouseReady)hidFinalizeNmouse();\n mtp_stop_integrated();\n#ifdef NX2_GPU')
  c=once(c,'int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}',"""int x,y;int click=auMousePoll(&k);
   if(click&&game_tab_index(tab)>=0&&auMX>=1024&&auMX<1230&&auMY>=184&&auMY<218)k|=HidNpadButton_StickR;
   else if(click)k|=touch_action(auMX,auMY);

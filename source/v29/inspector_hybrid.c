@@ -931,6 +931,7 @@ static void draw_bar(int x,int y,int w,int h,double part,uint32_t color){rect(x,
 /* the partial file is removed from the card (mtp.c) */
 static void mtp_cancel_copy(void){if(mtp_op){mtp_cancel=1;dirty=1;}}
 static void draw_mtp_line(void){
+ if(xfer.on)text(54,424,155,xfer.busy?T("Wi-Fi  receiving"):xfer.cfd>=0?T("Wi-Fi  connected"):T("Wi-Fi  waiting"),0,xfer.busy?CYAN:xfer.cfd>=0?GREEN:MUTED);
  int s=mtp_line();mtp_line_drawn=s;if(!s)return;
  if(s<3){text(54,448,155,s==2?T("USB  connected"):T("USB  waiting"),0,s==2?GREEN:MUTED);return;}
  MtpProgress p;mtpGetProgress(&p);int part=mtp_percent(&p);char v[64];
@@ -964,11 +965,16 @@ static void draw_transfer(void){
   if(on)rect(x+12,208,136,2,ACCENT,255);}
  if(xfer_mode==0){
   aurora_card(266,224,964,176,0,ACCENT);
-  if(xfer.on){snprintf(v,sizeof(v),"ftp://%s:%d",xfer_ip,xfer.port);text(290,232,900,v,2,CYAN);
-   text(290,286,900,T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode."),0,WHITE);
-   text(290,314,900,T("Games go to /switch/GAMES/. A send that breaks is finished by sending the same file again."),0,MUTED);
-   text(290,342,900,T(xfer.status),0,xfer.cfd>=0?GREEN:MUTED);}
-  else text(290,248,900,xfer.status[0]?T(xfer.status):T("Not started"),1,RED);
+  if(xfer.on){if(xfer.port==FTP_USUAL_PORT)snprintf(v,sizeof(v),"ftp://%s",xfer_ip);else snprintf(v,sizeof(v),"ftp://%s:%d",xfer_ip,xfer.port);text(290,229,900,v,2,CYAN);
+   text(290,278,900,T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode."),0,WHITE);
+   text(290,302,900,T("Games go to /switch/GAMES/. A send that breaks is finished by sending the same file again."),0,MUTED);
+   text(530,mid(336,42,0),680,T(xfer.status),0,xfer.cfd>=0?GREEN:MUTED);}
+  else{
+   text(290,234,900,T("Wi-Fi / FTP server"),1,WHITE);
+   text(290,268,900,xfer.status[0]?T(xfer.status):T("Status: not running"),1,xfer.status[0]?RED:MUTED);
+   text(290,300,900,T("Press A to receive .nup games from a computer on the same network."),0,MUTED);}
+  panel(290,336,220,42,12,content_focus&&xfer_row==1);
+  text(306,mid(336,42,1),190,xfer.on?T("A  Stop FTP"):T("A  Start FTP"),1,WHITE);
   if(xfer.busy&&xfer.want==3){char more[40]="";if(xfer.more)snprintf(more,sizeof(more),T(" (and %d more)"),xfer.more);snprintf(v,sizeof(v),T("Receiving %.140s%s   %.0f MB   %.1f MB/s"),xfer.name,more,(double)xfer.done/1e6,xfer.speed/1e6);text(274,412,950,v,1,WHITE);}
   else if(xfer.received){snprintf(v,sizeof(v),T("%d game%s received: they are in Games when you leave this screen"),xfer.received,xfer.received==1?"":"s");text(274,412,950,v,1,GREEN);}
   for(int i=0;i<xfer.nlog;i++)text(274,452+i*24,950,xfer.log[i],0,MUTED);
@@ -1065,7 +1071,7 @@ static void bar_for(const char **lab,uint64_t *btn){
  else if(tab==0)BAR(T("A Open"),A,T("- Play"),M,T("Y Refresh"),Y,"R Switch 1",R,T("+ Exit"),P);
  else if(tab==SWITCH1_TAB)BAR(ns1_have?T("A Play"):"",ns1_have?A:0,ns1_wait?T("X Put back"):"",ns1_wait?X:0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
  else if(tab==5)BAR(T("A Change"),A,T("X Animations"),X,T("Y GPU"),Y,T("B Games"),B,T("+ Exit"),P);
- else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(xfer_row==2?T("A Cancel copy"):mtp_running?T("A Stop MTP"):T("A Start MTP")):"",xfer_mode==1&&mtp_have?A:0,T("X FTP / MTP"),X,xfer_mode==1&&mtp_line()==3?T("Y Cancel copy"):"",xfer_mode==1&&mtp_line()==3?Y:0,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==TRANSFER_TAB)BAR(!xfer_mode?(xfer.on?T("A Stop FTP"):T("A Start FTP")):mtp_have?(xfer_row==2?T("A Cancel copy"):mtp_running?T("A Stop MTP"):T("A Start MTP")):"",!xfer_mode||mtp_have?A:0,T("X FTP / MTP"),X,xfer_mode==1&&mtp_line()==3?T("Y Cancel copy"):"",xfer_mode==1&&mtp_line()==3?Y:0,T("B Games"),B,T("+ Exit"),P);
  else if(tab==EMU_TAB)BAR(!emu_list.n?"":emu_top?T("A Games"):T("A Play"),emu_list.n?A:0,T("L/R System"),0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
  else if((tab==2||tab==3)&&detail)BAR(can_play?T("A Play video"):"",can_play?A:0,T("- Play game"),M,"",0,T("B Close"),B,T("+ Exit"),P);
  else if(tab==2||tab==3)BAR(T("A Details"),A,T("- Play"),M,T("Y Read contents"),Y,T("B Games"),B,T("+ Exit"),P);
@@ -1227,6 +1233,7 @@ static int touch_press(int *x,int *y){
  return fresh;
 }
 static int present(void);
+static void xfer_stop(void);
 #include "intro.h"
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
 static void hb_refresh(void){hb_scan(ROOT "/homebrew",&hb);hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d application(s) / homebrew folder",hb.count);dirty=1;}
@@ -1312,6 +1319,9 @@ static int integrated_gb_launch(const EmuSystem *s, char *game)
         home,
         NULL
     };
+
+    /* the emulator runs in here, where nothing would answer the computer */
+    xfer_stop();
 
     int previous_gpu = using_gpu;
 
@@ -1413,7 +1423,7 @@ static void boot_note(void){
  else snprintf(state,sizeof(state),T("Last port launched: %.40s (no crash.txt since)"),s);
 }
 static void xfer_start(void);static void xfer_stop(void);static void refresh_archives(void);
-static void change_tab(int t){int was_game=game_tab_index(tab)>=0;if(tab!=t)transition=now();if(tab==TRANSFER_TAB&&t!=TRANSFER_TAB)xfer_stop();if(t==TRANSFER_TAB&&tab!=TRANSFER_TAB){tab=t;xfer_start();}tab=t;detail=0;can_play=0;content_focus=0;listpos=0;dirty=1;if(xfer_rescan&&t!=TRANSFER_TAB&&game_tab_index(t)<0){int target=t;xfer_rescan=0;refresh_archives();if(tab!=target)change_tab(target);return;}if(t==6)hb_refresh();if(t==EMU_TAB){emu_top=0;emu_refresh();}if(t==TRANSFER_TAB)xfer_row=0;if(t==SWITCH1_TAB)ns1_refresh_ui();
+static void change_tab(int t){int was_game=game_tab_index(tab)>=0;if(tab!=t)transition=now();tab=t;detail=0;can_play=0;content_focus=0;listpos=0;dirty=1;if(xfer_rescan&&t!=TRANSFER_TAB&&game_tab_index(t)<0){int target=t;xfer_rescan=0;refresh_archives();if(tab!=target)change_tab(target);return;}if(t==6)hb_refresh();if(t==EMU_TAB){emu_top=0;emu_refresh();}if(t==TRANSFER_TAB)xfer_row=0;if(t==SWITCH1_TAB)ns1_refresh_ui();
  if(t==TRANSFER_TAB)mtp_refresh();
  if(t==7||(game_tab_index(t)>=0&&!was_game)){if(!was_game)run_msg[0]=0;run_refresh();}}
 /* ns1: hand-off (test_switch1.py) */
@@ -1455,7 +1465,9 @@ static void open_game(void){if(selected<0||selected>=narch)return;change_tab(1);
 #ifndef HOST_TEST
 long gethostid(void);  /* (libnx: the console's address on its network) */
 #endif
+/* the FTP server: started and stopped by its button in Transfer, and on meanwhile in the rest of NUPlay */
 static void xfer_start(void){
+ xfer_stop();
  memset(&xfer,0,sizeof(xfer));xfer.lfd=xfer.cfd=-1;xfer_net=0;xfer_ip[0]=0;
 #ifndef HOST_TEST
  xfer_net=R_SUCCEEDED(socketInitializeDefault());
@@ -1464,9 +1476,12 @@ static void xfer_start(void){
  xfer_net=1;snprintf(xfer_ip,sizeof(xfer_ip),"127.0.0.1");
 #endif
  if(!xfer_net){snprintf(xfer.status,sizeof(xfer.status),"No network here (is the console on Wi-Fi?)");return;}
- if(!strcmp(xfer_ip,"127.0.0.1")||!strcmp(xfer_ip,"0.0.0.0")){snprintf(xfer.status,sizeof(xfer.status),"The console is not on a network: connect it to Wi-Fi first");}
+ if(!strcmp(xfer_ip,"127.0.0.1")||!strcmp(xfer_ip,"0.0.0.0")){xfer_stop();snprintf(xfer.status,sizeof(xfer.status),"The console is not on a network: connect it to Wi-Fi first");dirty=1;return;}
  mkdir(ARCHIVES,0777);
- if(ftp_start(&xfer,ARCHIVES,FTP_PORT))input_log("transfer: ftp listening",0,FTP_PORT,0);else input_log("transfer: ftp failed",0,FTP_PORT,0);
+ /* (the console, or another homebrew, may have a port taken: then the next one, which the screen shows) */
+ int up=ftp_start(&xfer,ARCHIVES,FTP_USUAL_PORT)||ftp_start(&xfer,ARCHIVES,FTP_SHELL_PORT)||ftp_start(&xfer,ARCHIVES,FTP_PORT);
+ input_log(up?"transfer: ftp listening":"transfer: ftp failed",0,xfer.port,0);
+ if(!up){int port=xfer.port;char why[200];snprintf(why,sizeof(why),"%s",xfer.status);xfer_stop();xfer.port=port;snprintf(xfer.status,sizeof(xfer.status),"%s",why);}
  xfer_drawn=0;dirty=1;
 }
 static void xfer_stop(void){
@@ -1474,8 +1489,7 @@ static void xfer_stop(void){
 #ifndef HOST_TEST
  if(xfer_net)socketExit();
 #endif
- xfer_net=0;
- if(xfer.received>0)xfer_rescan=1;  /* v0.41: only rescan when files were received */
+ xfer_net=0;xfer.busy=0;xfer.status[0]=0;dirty=1;
 }
 static void select_archive(int ix){
  if(ix<0||ix>=narch||ix==selected)return;
@@ -1484,6 +1498,7 @@ static void select_archive(int ix){
 static void refresh_archives(void){rp_short[0]=rp_summary[0]=0;memset(&audit,0,sizeof(audit));char keep[sizeof(files[0])]={0};if(selected>=0&&selected<narch)memcpy(keep,files[selected],sizeof(keep));art_clear();narch=scan();selected=narch>0?0:-1;for(int i=0;keep[0]&&i<narch;i++){if(!strcmp(keep,files[i])){selected=i;break;}}package_base=package_update=package_dlc=package_other=0;nr=0;index_ok=verified=0;archive_size=dir_count=file_count=packages=cur_file=total_files=cur_done=cur_total=0;change_tab(0);state[0]=0;cover_load();}
 /* once the computer has been quiet for a moment, read again the list on screen; the others are read when they are opened */
 static void mtp_poll(void){
+ static int received;if(xfer.received!=received){if(xfer.received>received){mtp_write_at=now();mtp_stale=xfer_rescan=1;}received=xfer.received;}
  if(mtp_copies!=mtp_copies_seen){mtp_copies_seen=mtp_copies;mtp_copy_at=now();}
  if(mtp_writes!=mtp_writes_seen){mtp_writes_seen=mtp_writes;mtp_write_at=now();mtp_stale=xfer_rescan=1;}
  {static double drawn;int line=mtp_line();if(line!=mtp_line_drawn||(line==3&&now()-drawn>(tab==TRANSFER_TAB?0.3:1.0))){drawn=now();dirty=1;}}
@@ -1518,7 +1533,7 @@ static uint64_t touch_action(int x,int y){
     if(x>=274&&x<434){xfer_mode=xfer_row=0;dirty=1;return 0;}
     if(x>=444&&x<604){xfer_mode=1;xfer_row=0;mtp_refresh();dirty=1;return 0;}
    }
-   if(xfer_mode==1&&mtp_have&&y>=336&&y<378&&x>=290&&x<510){
+   if((!xfer_mode||mtp_have)&&y>=336&&y<378&&x>=290&&x<510){
     xfer_row=1;
     return HidNpadButton_A;
    }
@@ -1544,7 +1559,9 @@ static int present(void){
  if(using_gpu){float f=motion&&!busy?(float)fmin(1.,0.78+0.23*(now()-transition)/0.18):1.;return gpu_present(1,f);}
 #endif
  uint32_t stride=0;unsigned char *p=framebufferBegin(&fb,&stride);if(!p)return 0;if(stride<(unsigned)fb_width*4){framebufferEnd(&fb);return 0;}for(int y=0;y<fb_height;y++){if(fb_width==W)memcpy(p+(size_t)y*stride,screen+(size_t)y*W,W*4);else{uint32_t *dst=(uint32_t*)(p+(size_t)y*stride);float sy=(y+.5f)*H/fb_height-.5f;int iy=(int)sy,ny=iy+1<H?iy+1:iy;unsigned v=(unsigned)((sy-iy)*255);for(int x=0;x<fb_width;x++){float sx=(x+.5f)*W/fb_width-.5f;int ix=(int)sx,nx=ix+1<W?ix+1:ix;unsigned u=(unsigned)((sx-ix)*255);dst[x]=mix(mix(screen[iy*W+ix],screen[iy*W+nx],u),mix(screen[ny*W+ix],screen[ny*W+nx],u),v);}}}framebufferEnd(&fb);return 1;}
-static void ui_tick(void){if(busy&&now()-last_draw>.30){last_draw=now();draw();if(!present())cancelled=1;}}
+static void ui_tick(void){
+ {static double at;if(xfer.on&&now()-at>.05){ftp_poll(&xfer,.02);at=now();}}  /* (the server, during a long check) */
+ if(busy&&now()-last_draw>.30){last_draw=now();draw();if(!present())cancelled=1;}}
 #include "player.h"
 static void open_detail(void){
  Row *r=row_at(listpos);can_play=0;memset(&selected_info,0,sizeof(selected_info));if(!r)return;
@@ -1638,10 +1655,10 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
     else if(ns1_count){ns1_pos=(k&(left|right))?clampi(ns1_pos+((k&right)?1:-1),0,ns1_count-1):grid_step(ns1_pos,ns1_count,4,(k&down)?1:-1);ns1_status[0]=0;}}
    else if(tab==5){if(k&left)content_focus=0;else if(k&(up|down))set_pos=clampi(set_pos+((k&down)?1:-1),0,SET_N-1);}
    else if(tab==TRANSFER_TAB){
-    if(xfer_row){if(k&up)xfer_row=0;else if(k&left){if(xfer_row==2)xfer_row=1;else content_focus=0;}else if((k&right)&&mtp_line()==3)xfer_row=2;}
+    if(xfer_row){if(k&up)xfer_row=0;else if(k&left){if(xfer_row==2)xfer_row=1;else content_focus=0;}else if((k&right)&&xfer_mode&&mtp_line()==3)xfer_row=2;}
     else if(k&left){if(xfer_mode)xfer_mode=0;else content_focus=0;}
     else if((k&right)&&!xfer_mode){xfer_mode=1;mtp_refresh();}
-    else if((k&down)&&xfer_mode)xfer_row=1;}
+    else if(k&down)xfer_row=1;}
    dirty=1;input_log(content_focus?"nav content":"nav sidebar",k&directions,tab,listpos);
   }
   if((k&HidNpadButton_ZR)&&gt&&!busy){operation(2);previous=padGetButtons(&app_pad);}
@@ -1655,14 +1672,16 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
     if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),T("Language: %s (from the next start)"),next[0]?T(game_langs[li].name):T("the console's"));}
     else snprintf(state,sizeof(state),"The language could not be written to the game's game.cfg");
     run_refresh();dirty=1;}}
-  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
+  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();}else if(xfer.on)xfer_stop();else xfer_start();dirty=1;}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
 #ifdef NX2_MEDIA
  if(tab==3&&can_play){video_player();previous=padGetButtons(&app_pad);}else
 #endif
  {dirty=1;}}else if(index_ok)open_detail();}else if(gt){if(run_launch())break;dirty=1;}}
   /* Files and Media need the game's contents: read once when one of them is opened */
   if((tab==2||tab==3)&&!index_ok&&!busy&&index_try!=selected){index_try=selected;operation(0);previous=padGetButtons(&app_pad);}
-  if(tab==TRANSFER_TAB&&xfer.on){ftp_poll(&xfer,xfer.busy?0.04:0.004);if(now()-xfer_drawn>0.25){dirty=1;xfer_drawn=now();}}
+  if(xfer.on){  /* on the other screens it is drawn again only when its line in the sidebar changes */
+   static int drawn;ftp_poll(&xfer,xfer.busy?0.04:0.004);int line=xfer.busy?2:xfer.cfd>=0;
+   if(line!=drawn||(tab==TRANSFER_TAB&&now()-xfer_drawn>0.25)){drawn=line;dirty=1;xfer_drawn=now();}}
   mtp_poll();
   if(tab==TRANSFER_TAB&&xfer_mode==1&&(mtp_state!=mtp_drawn||mtp_link!=mtp_link_drawn))dirty=1;
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
@@ -1670,9 +1689,9 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
 #ifdef NX2_GPU
   else if(using_gpu&&motion&&now()-transition<0.23){float f=(float)fmin(1.,0.78+0.23*(now()-transition)/0.18);if(!gpu_present(0,f))break;}
 #endif
-  if(!(tab==TRANSFER_TAB&&xfer.busy))svcSleepThread(8000000LL);
+  if(!(xfer.on&&xfer.busy))svcSleepThread(8000000LL);
  }
- if(tab==TRANSFER_TAB)xfer_stop();
+ xfer_stop();
  mtp_stop_integrated();
 #ifdef NX2_GPU
  if(using_gpu)gpu_close();else
