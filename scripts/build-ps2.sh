@@ -30,6 +30,7 @@ patchfile=$PWD/patches/ouncesx2.patch
   cd "$ax/src"
   git apply --check "$patchfile"
   git apply "$patchfile"
+  git apply /src/patches/ps2/ouncesx2-gcc15.patch
   grep -F 'add_library(sw2-armsx2-libretro STATIC' CMakeLists.txt
 )
 echo "OK parche SW2PS2 sobre OunceSX2"

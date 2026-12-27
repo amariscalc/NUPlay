@@ -29,11 +29,30 @@ index d1176a0..4fd6f48 100644
  			AUTHOR "PPSSPP / NaGaa95 / David Kalil Braga"
  			VERSION "${PPSSPP_SWITCH_RELEASE_VERSION}"
  		)
+diff --git a/Common/Arm64Emitter.cpp b/Common/Arm64Emitter.cpp
+index 3579425..3f07e50 100644
+--- a/Common/Arm64Emitter.cpp
++++ b/Common/Arm64Emitter.cpp
+@@ -26,7 +26,14 @@
+ #if PPSSPP_PLATFORM(SWITCH)
+ #include <switch.h>
+ #ifdef __SWITCH2__
++// (NUPlay: kaihen.h is written for libounce's u64 and s64, not PPSSPP's)
++#pragma push_macro("u64")
++#pragma push_macro("s64")
++#undef u64
++#undef s64
+ #include <kaihen.h>
++#pragma pop_macro("s64")
++#pragma pop_macro("u64")
+ #include <algorithm>
+ #include <mutex>
+ #endif
 diff --git a/Common/CodeBlock.h b/Common/CodeBlock.h
-index d0a3903..92437cd 100644
+index d0a3903..70ca9c7 100644
 --- a/Common/CodeBlock.h
 +++ b/Common/CodeBlock.h
-@@ -12,7 +12,11 @@
+@@ -12,9 +12,20 @@
  
  #if PPSSPP_PLATFORM(SWITCH)
  #include <cstdio>
@@ -43,8 +62,17 @@ index d0a3903..92437cd 100644
  #include <switch.h>
 +#endif
  #ifdef __SWITCH2__
++// (NUPlay: kaihen.h is written for libounce's u64 and s64, not PPSSPP's)
++#pragma push_macro("u64")
++#pragma push_macro("s64")
++#undef u64
++#undef s64
  #include <kaihen.h>
++#pragma pop_macro("s64")
++#pragma pop_macro("u64")
  #endif
+ #endif // PPSSPP_PLATFORM(SWITCH)
+ 
 diff --git a/Common/CommonTypes.h b/Common/CommonTypes.h
 index 8b24bde..f51cab9 100644
 --- a/Common/CommonTypes.h
