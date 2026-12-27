@@ -6,17 +6,22 @@ static GLuint gp,gt,gv,gsky;static GLint ga,gu,genter,gshow,gveil,gring,glight;
 static double presented; /* when the last picture was shown */
 /* The picture: the northern lights (a small texture, worked out for each picture), darkened by `veil` so that the letters read well,
  * and over them the screen, premultiplied. `enter` brings in the content of a new section; the sidebar stays. `ring` is the frame
- * around the chosen cover: its centre and half its size, in 1280 x 720. */
+ * around the chosen cover: its centre and half its size, in 1280 x 720. The console's GPU may work with half precision, which ends
+ * at 65504 and gives black after it: no number here gets near that. */
+static const char gpu_corners[]=
+"precision highp float; attribute vec2 p,u; varying vec2 t,r; uniform vec4 ring;\n"
+"void main(){gl_Position=vec4(p,0.,1.); t=u; r=u*vec2(1280.,720.)-ring.xy;}\n";
 static const char gpu_picture[]=
-"precision highp float; varying vec2 t; uniform sampler2D img,sky; uniform float enter,show,veil,light; uniform vec4 ring;\n"
+"precision highp float; varying vec2 t,r; uniform sampler2D img,sky; uniform float enter,show,veil,light; uniform vec4 ring;\n"
 "void main(){\n"
 " vec3 s=mix(texture2D(sky,t).rgb,vec3(.0235,.0431,.0863),veil*(.12+.38*max(0.,1.-t.x/.3)));\n"
-" s=(s+(fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453)-.5)/255.)*show;\n"
+" vec2 g=mod(floor(gl_FragCoord.xy),64.);\n"  /* (a grain hides the steps of a dark gradient) */
+" s=(s+(fract(52.98*fract(dot(g,vec2(.06711,.00584))))-.5)/255.)*show;\n"
 " vec2 q=t; float a=1.;\n"
 " if(enter<1.&&t.x>.2188){q.x-=(1.-enter)*.0203; a=q.x>.2188?enter:0.;}\n"
 " vec4 c=texture2D(img,q)*a; float l=0.;\n"
 " if(light>0.){\n"
-"  vec2 p=abs(t*vec2(1280.,720.)-ring.xy)-ring.zw+21.; float d=length(max(p,0.))+min(max(p.x,p.y),0.)-21.;\n"
+"  vec2 p=min(abs(r)-ring.zw+21.,120.); float d=length(max(p,0.))+min(max(p.x,p.y),0.)-21.;\n"
 "  l=clamp((2.-abs(d+2.))*1.5+.5,0.,1.)*light*a;\n"
 "  if(d>0.)s+=vec3(.41,.89,1.)*.62*exp(-d*d/150.)*light*a;\n"
 " }\n"
@@ -44,7 +49,7 @@ static void gpu_close(void){if(gready){if(gt)g_glDeleteTextures(1,&gt);if(gsky)g
 static int gpu_init(NWindow *win){GLuint v=0,f=0;EGLint count=0;EGLConfig cfg;const EGLint attr[]={EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_NONE};const EGLint ctx[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};
  gd=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(gd==EGL_NO_DISPLAY||!eglInitialize(gd,NULL,NULL))goto fail;gi=1;if(!eglBindAPI(EGL_OPENGL_ES_API)||!eglChooseConfig(gd,attr,&cfg,1,&count)||!count)goto fail;
  gs=eglCreateWindowSurface(gd,cfg,(EGLNativeWindowType)win,NULL);if(gs==EGL_NO_SURFACE)goto fail;gc=eglCreateContext(gd,cfg,EGL_NO_CONTEXT,ctx);if(gc==EGL_NO_CONTEXT||!eglMakeCurrent(gd,gs,gs,gc))goto fail;gm=1;if(!gpu_functions())goto fail;gready=1;
- v=gpu_shader(GL_VERTEX_SHADER,"attribute vec2 p; attribute vec2 u; varying vec2 t; void main(){gl_Position=vec4(p,0.,1.);t=u;}");f=gpu_shader(GL_FRAGMENT_SHADER,gpu_picture);if(!v||!f)goto fail;
+ v=gpu_shader(GL_VERTEX_SHADER,gpu_corners);f=gpu_shader(GL_FRAGMENT_SHADER,gpu_picture);if(!v||!f)goto fail;
  gp=g_glCreateProgram();if(!gp)goto fail;g_glAttachShader(gp,v);g_glAttachShader(gp,f);g_glLinkProgram(gp);GLint linked=0;g_glGetProgramiv(gp,GL_LINK_STATUS,&linked);g_glDeleteShader(v);g_glDeleteShader(f);v=f=0;if(!linked)goto fail;
  ga=g_glGetAttribLocation(gp,"p");gu=g_glGetAttribLocation(gp,"u");genter=g_glGetUniformLocation(gp,"enter");gshow=g_glGetUniformLocation(gp,"show");gveil=g_glGetUniformLocation(gp,"veil");glight=g_glGetUniformLocation(gp,"light");gring=g_glGetUniformLocation(gp,"ring");GLint skyimg=g_glGetUniformLocation(gp,"sky");GLint image=g_glGetUniformLocation(gp,"img");if(ga<0||gu<0||genter<0||gshow<0||gveil<0||glight<0||gring<0||skyimg<0||image<0)goto fail;
  const float quad[]={-1,-1,0,1,1,-1,1,1,-1,1,0,0,1,1,1,0};g_glUseProgram(gp);g_glGenBuffers(1,&gv);g_glBindBuffer(GL_ARRAY_BUFFER,gv);g_glBufferData(GL_ARRAY_BUFFER,sizeof(quad),quad,GL_STATIC_DRAW);g_glVertexAttribPointer(ga,2,GL_FLOAT,GL_FALSE,16,(void*)0);g_glVertexAttribPointer(gu,2,GL_FLOAT,GL_FALSE,16,(void*)8);g_glEnableVertexAttribArray(ga);g_glEnableVertexAttribArray(gu);
