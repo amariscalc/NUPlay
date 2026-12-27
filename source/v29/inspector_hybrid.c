@@ -1201,8 +1201,23 @@ static void graphics_free(void){art_clear();free(screen);free(bg);free(cover);fo
 static Framebuffer fb;
 static int fb_width=W,fb_height=H;
 #include "gpu.h"
-static void prefs_load(void){FILE*f=fopen(ROOT "/settings.cfg","r");int a,b,c,d;if(f){int n=fscanf(f,"%d %d %d %d",&a,&b,&c,&d);if(n>=3){grid=!!a;motion=!!b;want_gpu=!!c;}if(n==4&&d>=0&&d<LANGS)ui_lang=d;fclose(f);}}
-static void prefs_save(void){FILE*f=fopen(ROOT "/settings.tmp","w");if(!f)return;int ok=fprintf(f,"%d %d %d %d\n",grid,motion,want_gpu,ui_lang)>0;int rc=fclose(f);if(ok&&rc==0)rename(ROOT "/settings.tmp",ROOT "/settings.cfg");}
+/* rename() does not replace a file on the console: the old one is removed first. A save cut in between leaves settings.tmp whole,
+ * and it is read instead. */
+static void input_log(const char *kind,uint64_t k,int x,int y);
+static void prefs_load(void){
+ FILE *f=fopen(ROOT "/settings.cfg","r");if(!f)f=fopen(ROOT "/settings.tmp","r");if(!f)return;
+ int a,b,c,d,e,n=fscanf(f,"%d %d %d %d %d",&a,&b,&c,&d,&e);
+ if(n>=3){grid=!!a;want_gpu=!!c;}
+ if(n==5)motion=!!b;  /* (older files: from before the opening, and changes to them were lost; animations start on) */
+ if(n>=4&&d>=0&&d<LANGS)ui_lang=d;
+ fclose(f);
+}
+static void prefs_save(void){
+ FILE *f=fopen(ROOT "/settings.tmp","w");int ok=0;
+ if(f){ok=fprintf(f,"%d %d %d %d 1\n",grid,motion,want_gpu,ui_lang)>0;if(fclose(f))ok=0;}
+ if(ok){remove(ROOT "/settings.cfg");ok=!rename(ROOT "/settings.tmp",ROOT "/settings.cfg");}
+ input_log(ok?"settings saved":"settings NOT saved",0,motion,ui_lang);
+}
 static FILE *inputfile;
 static int touch_press(int *x,int *y){
  HidTouchScreenState ts={0};
