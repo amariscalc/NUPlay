@@ -21,18 +21,10 @@ index 5b7d6a1..edc6713 100644
  )
  
 diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
-index 819793c..e63efdf 100644
+index 819793c..b403e2f 100644
 --- a/src/citra_switch/citra_switch.cpp
 +++ b/src/citra_switch/citra_switch.cpp
-@@ -44,6 +44,7 @@ extern unsigned int g_oaknut_horizon_jit_failures;
- u32 __nx_applet_type = AppletType_Application;
- #endif
- size_t __nx_heap_size = 0;
-+extern u32 __nx_applet_exit_mode; // libnx: 1 ends the process instead of returning to the loader.
- }
- 
- // The app's folder was sdmc:/switch/dekopon while this was Dekopon's port. It is
-@@ -473,19 +474,33 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
+@@ -473,19 +473,53 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
      return held;
  }
  
@@ -45,6 +37,26 @@ index 819793c..e63efdf 100644
 +    if (hook == AppletHookType_OnExitRequest) {
 +        s_close_requested = true;
 +    }
++}
++
++// The last thing that runs when the console closes the app, in the place of the return to the
++// loader. Like the loader when a program returns, it has kaiHEN's RO unmap the code made while
++// running (JIT): RO keeps a view of it that it cannot remove once the process is gone, and the
++// memory would stay taken for the next start of hbmenu.
++void NX_NORETURN CloseProcess(int) {
++    // The loader's own session: it is not closed here.
++    const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));
++    if (session != INVALID_HANDLE) {
++        Service ro;
++        serviceCreate(&ro, session);
++        ro.own_handle = 0;
++        const u64 pid = 0;
++        u64 count = 0;
++        serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count,
++                             .in_send_pid = true);
++    }
++    svcExitProcess();
++    __builtin_unreachable();
 +}
 +
 +// False when the game did not start: the reason is then in the library's notice.
@@ -68,7 +80,7 @@ index 819793c..e63efdf 100644
          while (appletMainLoop()) {
              // Blocks
              SwitchFrontend::PumpKeyboard();
-@@ -544,6 +559,9 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -544,6 +578,9 @@ void RunGame(PadState& pad, const std::string& rom) {
              }
  
              const bool menu_open = SwitchFrontend::IsQuickMenuOpen();
@@ -78,7 +90,7 @@ index 819793c..e63efdf 100644
  
              // GameShare prototype: a connected receiver plays too.
              SwitchFrontend::GameShare::MergeRemoteInput(state);
-@@ -600,9 +618,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -600,9 +637,25 @@ void RunGame(PadState& pad, const std::string& rom) {
                  using SwitchFrontend::ButtonMask;
                  using SwitchFrontend::GetMapping;
                  using SwitchFrontend::MappableControl;
@@ -107,7 +119,7 @@ index 819793c..e63efdf 100644
                  }
                  // The button bound to Toggle Touch Pointer (L3 by default) toggles pointer mode.
                  if ((input_pressed & ButtonMask(GetMapping(MappableControl::TogglePointer))) != 0) {
-@@ -631,6 +665,7 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -631,6 +684,7 @@ void RunGame(PadState& pad, const std::string& rom) {
                  "Artic connection failed. Please check the address and tool/server version");
          } else if (SwitchFrontend::LoadFailed()) {
              SwitchFrontend::SetMenuNotice("Couldn't launch. Please check keys/ROM");
@@ -115,7 +127,7 @@ index 819793c..e63efdf 100644
          } else if (rom.starts_with("articinio://") || rom.starts_with("articinin://")) {
              const auto installed = SwitchFrontend::GetSystemFileSetupState();
              const bool complete =
-@@ -647,11 +682,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -647,11 +701,25 @@ void RunGame(PadState& pad, const std::string& rom) {
      // Make sure a lingering overlay never survives into the next game or the library menu.
      SwitchFrontend::CloseQuickMenu();
      SwitchFrontend::DestroyWindow();
@@ -141,7 +153,7 @@ index 819793c..e63efdf 100644
      MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
      SWITCH2_BOOT_MARK("01 main entered");
      SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
-@@ -688,16 +737,26 @@ int main(int argc, char* argv[]) {
+@@ -688,16 +756,26 @@ int main(int argc, char* argv[]) {
      SwitchFrontend::InitializeInput();
      SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
  
@@ -170,7 +182,7 @@ index 819793c..e63efdf 100644
                  SwitchFrontend::GameShare::StopLobby(); // Before the sockets go.
                  break;
              }
-@@ -706,7 +765,10 @@ int main(int argc, char* argv[]) {
+@@ -706,7 +784,10 @@ int main(int argc, char* argv[]) {
  
          if (!rom.empty()) {
              SwitchFrontend::RecordLastGame(rom);
@@ -182,15 +194,15 @@ index 819793c..e63efdf 100644
          }
      }
  
-@@ -722,5 +784,13 @@ int main(int argc, char* argv[]) {
+@@ -722,5 +803,13 @@ int main(int argc, char* argv[]) {
      if (have_socket) {
          socketExit();
      }
 +    appletUnhook(&close_hook);
 +    if (s_close_requested) {
 +        // The console waits for this process to end: starting another program in it would leave
-+        // a black screen. libnx then ends it, instead of going back to the homebrew loader.
-+        __nx_applet_exit_mode = 1;
++        // a black screen. It then ends as hbmenu does: libnx closes everything first.
++        envSetExitFuncPtr(CloseProcess);
 +    } else if (from_nuplay) {
 +        envSetNextLoad(menu_nro.c_str(), ("\"" + menu_nro + "\"").c_str());
 +    }

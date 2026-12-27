@@ -1,10 +1,14 @@
 /* Closing from the HOME menu. appletMainLoop() says so only once and is true again afterwards, so whichever loop hears it (a menu, a
  * message, an emulator inside NUPlay) would keep it from the others; it is remembered here. And the program must end itself then:
- * going back to the loader, or to NUPlay through it, leaves a black screen that only turning the console off ends. */
+ * going back to the loader, or to NUPlay through it, leaves a black screen that only turning the console off ends.
+ *
+ * It ends as hbmenu does when it is closed: libounce closes everything, and then the process exits. But first it does what the
+ * loader does when a program returns to it: kaiHEN's RO unmaps the code that the emulator made while it ran (JIT). RO keeps a view
+ * of that code, which it can't remove once the process is gone: its memory would stay taken, and the next start of hbmenu, which
+ * wants all of it, could stay black. */
 #ifndef NUPLAY_CLOSING_H
 #define NUPLAY_CLOSING_H
 #include <switch.h>
-extern u32 __nx_applet_exit_mode;  /* (libounce's: 1 ends the program instead of returning to the loader) */
 static volatile bool closing_asked;
 static AppletHookCookie closing_hook;
 static void closing_seen(AppletHookType hook, void *param)
@@ -14,11 +18,27 @@ static void closing_seen(AppletHookType hook, void *param)
 }
 static void closing_watch(void) { appletHook(&closing_hook, closing_seen, NULL); }
 static bool app_running(void) { return appletMainLoop() && !closing_asked; }
+/* the very last thing that runs, in the place of the return to the loader */
+static void NX_NORETURN closing_exit(int result)
+{
+    (void)result;
+    const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));  /* the loader's own: it is not closed here */
+    if (session != INVALID_HANDLE) {
+        Service ro;
+        serviceCreate(&ro, session);
+        ro.own_handle = 0;
+        const u64 pid = 0;
+        u64 count = 0;
+        serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
+    }
+    svcExitProcess();
+    __builtin_unreachable();
+}
 /* once the loops have ended: true if the program is being closed, and so must not open another */
 static bool closing_end(void)
 {
     appletUnhook(&closing_hook);
-    if (closing_asked) __nx_applet_exit_mode = 1;
+    if (closing_asked) envSetExitFuncPtr(closing_exit);
     return closing_asked;
 }
 #endif
