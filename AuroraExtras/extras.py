@@ -9,7 +9,7 @@ def transform(c):
  const char *profiles[]={"Custom","Economy 30","Balanced 40","Smooth 60","Diagnostics","Default"};
  static char baseValues[32][128];static int baseFlags[32];
  const char *limits[]={"","30","40","60","",""};''')
- c=once(c,'text(755,118,460,files[selected],0,MUTED);','text(640,118,300,files[selected],0,MUTED);text(949,118,260,profiles[profile],0,CYAN);')
+ c=once(c,'text(755,118,460,files[selected],0,MUTED);','text(640,118,300,files[selected],0,MUTED);text(949,118,260,T(profiles[profile]),0,CYAN);')
  c=once(c,'Left / Right   Change     X   Default     A   Save     B   Cancel','L/R Profile    Left/Right Edit    X Reset    A Save    B Cancel')
  c=once(c,'if(k&HidNpadButton_Up)pos=(pos+AUN-1)%AUN;', '''if(k&(HidNpadButton_L|HidNpadButton_R)){
    if(!profile){memcpy(baseValues,auVal,sizeof auVal);memcpy(baseFlags,auChanged,sizeof auChanged);}

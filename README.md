@@ -61,22 +61,22 @@ Aurora accepts up to two additional systems. Copy `/switch/NUPlay/plugins/exampl
 
 ## Controls
 
-Use the D-pad, left stick or touch screen. The bottom bar shows the actions available on each screen. Joy-Con 2 mouse support is experimental.
+Use the D-pad, either stick or touch screen to move through the sidebar, the tabs and every screen. Going left past the first item returns to the sidebar. Aurora starts in Spanish: change it in **Ajustes** (Settings), first row. The bottom bar shows the actions available on each screen. Joy-Con 2 mouse support is experimental.
 
 | Where | Controls |
 | --- | --- |
 | Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Back · <kbd>+</kbd> Exit Aurora |
-| Emulators | <kbd>L</kbd> / <kbd>R</kbd> Change system · <kbd>A</kbd> Play |
+| Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
-| Settings | <kbd>A</kbd> Covers or list · <kbd>X</kbd> Transitions · <kbd>Y</kbd> Change renderer on next launch |
+| Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, transitions and renderer · <kbd>X</kbd> Transitions · <kbd>Y</kbd> Change renderer on next launch |
 
 ## Transfer
 
 > [!WARNING]
 > Opening **Transfer** starts FTP when networking is available. It accepts any credentials and sends traffic in plain text. Switching to USB can leave FTP running. Use a trusted network and leave **Transfer** when finished.
 
-- **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". USB stays on while you use the rest of Aurora and stops when you exit or start a game in another NRO. Wait for writes to finish before unplugging.
+- **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". USB stays on while you use the rest of Aurora and stops when you exit or start a game in another NRO. While a file is copied, Transfer shows its name, a progress bar, the speed and the time left, and the sidebar shows the percentage on the other screens. Wait for writes to finish before unplugging.
 - **Wi-Fi / FTP** — Use passive mode and the address shown on screen. The server receives `.nup` files in `/switch/GAMES/` on port `5000` by default.
 
 ## Build

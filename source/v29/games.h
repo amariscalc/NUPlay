@@ -102,7 +102,7 @@ static int game_info(const char *path,GameInfo *g){
  for(unsigned o=0;o<sizeof(order)/sizeof(*order);o++){int64_t f=g_find(&n,exefs,order[o]);if(f<0)continue;
   {const uint8_t *r=g_file(&n,(uint64_t)f);uint64_t t=g_le64(r+8)+(r[0x40]==1?g_le64(r+24):0);if(t>passing)passing=t;}
   uint8_t h[0x100];
-  if(!g_prefix(&n,(uint64_t)f,h,sizeof(h))||memcmp(h,"NSO0",4)){snprintf(g->why,sizeof(g->why),"%s: not a module this reads",order[o]);g_close(&n);return 0;}
+  if(!g_prefix(&n,(uint64_t)f,h,sizeof(h))||memcmp(h,"NSO0",4)){snprintf(g->why,sizeof(g->why),T("%s: not a module this reads"),order[o]);g_close(&n);return 0;}
   uint64_t end=(uint64_t)g_le32(h+0x34)+g_le32(h+0x38)+g_le32(h+0x3C);end=(end+0xFFF)&~0xFFFull;
   need+=(end+0x2FFFFF)&~0x1FFFFFull;g->modules++;}
  if(!g->modules){snprintf(g->why,sizeof(g->why),"no modules");g_close(&n);return 0;}

@@ -12,7 +12,7 @@
 1. [Compila Aurora](#compilar) o utiliza un paquete para la SD de confianza. Haz una copia de la tarjeta y las partidas antes de actualizar.
 2. Extrae **`NUPlay-Aurora-0.5.5-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
 3. Abre Aurora desde **hbmenu** en un entorno homebrew compatible con Switch 2. Al iniciar por primera vez se crean las carpetas de cada sistema.
-4. Añade tus juegos y portadas. En **Emulators**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
+4. Añade tus juegos y portadas. En **Emuladores**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
 
 ### Tu primera portada
 
@@ -61,22 +61,22 @@ Aurora admite hasta dos sistemas adicionales. Copia `/switch/NUPlay/plugins/exam
 
 ## Controles
 
-Utiliza la cruceta, el stick izquierdo o la pantalla táctil. La barra inferior muestra las acciones disponibles. El modo ratón de Joy-Con 2 es experimental.
+Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para moverte por la barra lateral, las pestañas y cada pantalla. A la izquierda del todo se vuelve a la barra lateral. La barra inferior muestra las acciones disponibles. El modo ratón de Joy-Con 2 es experimental.
 
 | Pantalla | Controles |
 | --- | --- |
 | Biblioteca | <kbd>A</kbd> Abrir o jugar · <kbd>Y</kbd> Actualizar · <kbd>B</kbd> Volver · <kbd>+</kbd> Salir de Aurora |
-| Emulators | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de sistema · <kbd>A</kbd> Jugar |
+| Emuladores | <kbd>L</kbd> / <kbd>R</kbd>, o arriba hasta la fila de sistemas, Cambiar de sistema · <kbd>A</kbd> Jugar |
 | Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
-| Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integrity** |
-| Settings | <kbd>A</kbd> Portadas o lista · <kbd>X</kbd> Transiciones · <kbd>Y</kbd> Cambiar el renderizador al reiniciar |
+| Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
+| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español o inglés), portadas o lista, transiciones y renderizador · <kbd>X</kbd> Transiciones · <kbd>Y</kbd> Renderizador al reiniciar |
 
 ## Transferencias
 
 > [!WARNING]
-> Al entrar en **Transfer**, Aurora inicia FTP si hay red. Acepta cualquier credencial y transmite sin cifrar. Al cambiar a USB, FTP puede seguir activo. Usa una red de confianza y sal de **Transfer** al terminar.
+> Al entrar en **Transferir**, Aurora inicia FTP si hay red. Acepta cualquier credencial y transmite sin cifrar. Al cambiar a USB, FTP puede seguir activo. Usa una red de confianza y sal de **Transferir** al terminar.
 
-- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Espera a que termine la escritura antes de desconectar.
+- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Mientras copia se ven el nombre del archivo, una barra de progreso, la velocidad y el tiempo que falta, y el porcentaje en la barra lateral de las demás pantallas. Espera a que termine la escritura antes de desconectar.
 - **Wi-Fi / FTP** — Usa el modo pasivo y la dirección que aparece en pantalla. El servidor recibe archivos `.nup` en `/switch/GAMES/` por el puerto `5000` de forma predeterminada.
 
 ## Compilar
@@ -135,7 +135,7 @@ python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
 
 ## Ayuda y créditos
 
-**¿Biblioteca vacía?** Revisa la carpeta y la extensión y pulsa <kbd>Y</kbd>. Si aparece **Not Installed**, comprueba que extrajiste el ZIP completo de la SD. Si falla la compilación, [abre una incidencia](https://github.com/amariscalc/NUPlay/issues) con el commit, el ID de la imagen Docker, la fase y el primer error relevante. Elimina los datos personales de los registros.
+**¿Biblioteca vacía?** Revisa la carpeta y la extensión y pulsa <kbd>Y</kbd>. Si aparece **No instalado**, comprueba que extrajiste el ZIP completo de la SD. Si falla la compilación, [abre una incidencia](https://github.com/amariscalc/NUPlay/issues) con el commit, el ID de la imagen Docker, la fase y el primer error relevante. Elimina los datos personales de los registros.
 
 Gracias a los equipos de los emuladores y a quienes contribuyen a libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow y NX2 Relink. Consulta las [revisiones de las fuentes](build/emulator-sources.tsv) y los [parches locales](../patches/).
 

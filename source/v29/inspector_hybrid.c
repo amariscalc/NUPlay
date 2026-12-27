@@ -75,6 +75,7 @@ static uint64_t le64(const uint8_t *p){return le32(p)|((uint64_t)le32(p+4)<<32);
 static int within(uint64_t off,uint64_t n,uint64_t size){return off<=size&&n<=size-off;}
 typedef struct {const uint8_t *dirs,*files,*children,*pool; uint64_t nd,nf,nc,np; uint8_t *seen;} Tree;
 static int valid_name(const Tree *t,const uint8_t *r){uint32_t o=le32(r),n=le32(r+4);if(!n||n>255||!within(o,n,t->np))return 0;if((n==1&&t->pool[o]=='.')||(n==2&&t->pool[o]=='.'&&t->pool[o+1]=='.'))return 0;for(uint32_t i=0;i<n;i++){unsigned ch=t->pool[o+i];if(ch<32||ch==127||ch=='/'||ch=='\\')return 0;}return 1;}
+#include "lang.h"
 #include "artwork.h"
 #include "mtp/mtp.h"
 #include "mtp/usb.h"
@@ -251,7 +252,7 @@ static int audit_exefs(FILE *f,const Tree *t){
    audit.modules++;rc=audit_segments(buf,size,(const char*)t->pool+le32(r),le32(r+4));free(buf);if(rc==-2)return -2;
    if(rc==1)audit.passed++;else if(rc==0)audit.failed++;else audit.partial++;
   }
-  report("rtld in this ExeFS: %s (the NUP loader does not use rtld; it replaces it)\n",rtld?"present":"not found");rp_report();
+  report("rtld in this ExeFS: %s (the NUP loader does not use rtld; it replaces it)\n",rtld?"present":T("not found"));rp_report();
  }
  report("Module audit: ExeFS=%u files=%u NSO=%u PASS=%u FAIL=%u UNCHECKED=%u other=%u\n",audit.dirs,audit.files,audit.modules,audit.passed,audit.failed,audit.partial,audit.other);
  report("Module integrity summary: %s (not a signature or execution check)\n",audit.failed?"FAIL":(!audit.dirs||!audit.modules||audit.partial)?"INCOMPLETE":"PASS");
@@ -374,7 +375,7 @@ static void ebml_scan(const uint8_t *p,size_t n,unsigned depth,MediaInfo *m){
 }
 static int file_details(const char *path,uint64_t ordinal,DetailInfo *info){
  memset(info,0,sizeof(*info));uint8_t *buf=malloc(DETAIL_CAP);size_t n=0;uint64_t size=0;
- if(!buf||!read_prefix(path,ordinal,buf,&n,&size)){snprintf(info->line[0],160,"Header unavailable or unsupported");free(buf);return 0;}
+ if(!buf||!read_prefix(path,ordinal,buf,&n,&size)){snprintf(info->line[0],160,T("Header unavailable or unsupported"));free(buf);return 0;}
  if(n>=256&&!memcmp(buf,"NSO0",4)){
   uint32_t flags=le32(buf+12);unsigned valid=1;const char *packing[3];
   static const char *segname[]={"text","rodata","data"};
@@ -395,22 +396,22 @@ static int file_details(const char *path,uint64_t ordinal,DetailInfo *info){
   snprintf(info->line[1],160,"Packing: text %s / rodata %s / data %s",packing[0],packing[1],packing[2]);
   snprintf(info->line[2],160,"Data %u bytes / BSS %u bytes",le32(buf+56),le32(buf+60));
   snprintf(info->line[3],160,"Text %u / rodata %u | dynsym %u bytes",le32(buf+24),le32(buf+40),le32(buf+156));
-  snprintf(info->line[4],160,"Header only; no segment decompression or execution.");
+  snprintf(info->line[4],160,T("Header only; no segment decompression or execution."));
   report("NSO build ID: ");for(unsigned i=0;i<32;i++)report("%02X",buf[64+i]);report("\nNSO ranges: %s\n",valid?"PASS":"INVALID");
  }else if(n>=4&&!memcmp(buf,"ZBIC",4)){
-  strcpy(info->line[0],"ZBIC signature detected");
-  snprintf(info->line[1],160,"File size: %" PRIu64 " bytes",size);
-  strcpy(info->line[4],"Identification only; decompression not implemented.");
+  strcpy(info->line[0],T("ZBIC signature detected"));
+  snprintf(info->line[1],160,T("File size: %" PRIu64 " bytes"),size);
+  strcpy(info->line[4],T("Identification only; decompression not implemented."));
  }else if(n>=4&&!memcmp(buf,"\x1a\x45\xdf\xa3",4)){
   MediaInfo m={0};m.scale=1000000;ebml_scan(buf,n,0,&m);
-  snprintf(info->line[0],160,"EBML container: %s",m.doc[0]?m.doc:"type not found");
-  snprintf(info->line[1],160,"Video: %s | Audio: %s",m.video[0]?m.video:"not found",m.audio[0]?m.audio:"not found");
-  if(m.w&&m.h)snprintf(info->line[2],160,"Video dimensions: %" PRIu64 " x %" PRIu64,m.w,m.h);else strcpy(info->line[2],"Video dimensions unavailable in header prefix");
-  double seconds=m.duration*(double)m.scale/1e9;if(seconds>0&&seconds<1e12)snprintf(info->line[3],160,"Declared duration: %.2f s",seconds);else strcpy(info->line[3],"Duration unavailable");
-  strcpy(info->line[4],"Metadata only; see Media for supported playback.");
+  snprintf(info->line[0],160,T("EBML container: %s"),m.doc[0]?m.doc:T("type not found"));
+  snprintf(info->line[1],160,T("Video: %s | Audio: %s"),m.video[0]?m.video:T("not found"),m.audio[0]?m.audio:T("not found"));
+  if(m.w&&m.h)snprintf(info->line[2],160,T("Video dimensions: %" PRIu64 " x %" PRIu64),m.w,m.h);else strcpy(info->line[2],T("Video dimensions unavailable in header prefix"));
+  double seconds=m.duration*(double)m.scale/1e9;if(seconds>0&&seconds<1e12)snprintf(info->line[3],160,T("Declared duration: %.2f s"),seconds);else strcpy(info->line[3],T("Duration unavailable"));
+  strcpy(info->line[4],T("Metadata only; see Media for supported playback."));
  }else{
-  snprintf(info->line[0],160,"%s",n>=8&&!memcmp(buf,"\x89PNG\r\n\x1a\n",8)?"PNG image":n>=3&&buf[0]==255&&buf[1]==216&&buf[2]==255?"JPEG image":n>=12&&!memcmp(buf,"RIFF",4)&&!memcmp(buf+8,"WAVE",4)?"WAV audio":"Unknown or unsupported format");
-  snprintf(info->line[1],160,"File size: %" PRIu64 " bytes",size);strcpy(info->line[4],"Header only; run Verify for complete SHA-256.");
+  snprintf(info->line[0],160,"%s",n>=8&&!memcmp(buf,"\x89PNG\r\n\x1a\n",8)?T("PNG image"):n>=3&&buf[0]==255&&buf[1]==216&&buf[2]==255?T("JPEG image"):n>=12&&!memcmp(buf,"RIFF",4)&&!memcmp(buf+8,"WAVE",4)?T("WAV audio"):T("Unknown or unsupported format"));
+  snprintf(info->line[1],160,T("File size: %" PRIu64 " bytes"),size);strcpy(info->line[4],T("Header only; run Verify for complete SHA-256."));
  }
  free(buf);return 1;
 }
@@ -496,6 +497,13 @@ static int index_try=-1;
 #define TRANSFER_TAB 8
 static Ftp xfer;static int xfer_net,xfer_rescan;static double xfer_drawn;static char xfer_ip[40]="";
 static int xfer_mode=0; /* 0 = FTP, 1 = MTP-USB */
+static int xfer_row;    /* what has the focus: the FTP / USB choice (0), or the button under it (1) */
+/* Settings: its rows, top to bottom */
+enum {SET_LANG,SET_LAYOUT,SET_MOTION,SET_GPU,SET_N};
+#define SET_Y 176
+#define SET_STEP 86
+#define SET_H 78
+static int set_pos;
 /* v0.35 Emulators (tab 9): the games of older consoles, each system in /switch/GAMES/emulators/<system>/, run by its emulator (emus.h) */
 #define EMU_TAB 9
 #define EMU_ROOT GAMES_DIR "/emulators"
@@ -516,7 +524,7 @@ static const EmuSystem emu_systems[]={
   "|cdi|gdi|chd|cue|m3u|",EMU_HIDE,"DC",EMU_ICON(dc),EMU_RETROARCH,0},
 };
 #define EMU_SYSTEMS ((int)(sizeof(emu_systems)/sizeof(*emu_systems)))
-static EmuList emu_list;static int emu_sys,emu_pos,emu_have;static char emu_msg[220],emu_nro[700];
+static EmuList emu_list;static int emu_sys,emu_pos,emu_have;static int emu_top; /* emu_top: the focus is on the row of systems */static char emu_msg[220],emu_nro[700];
 /* the covers: read when they are first shown (two a frame), fitted in EMU_COVER px, and dropped when the list is read again */
 #define EMU_COVER 200
 typedef struct {uint32_t *px;int w,h,tried;} EmuCover;
@@ -664,8 +672,8 @@ static void aurora_card(int x,int y,int w,int h,int active,uint32_t accent){
  else panel(x,y,w,h,14,active);
  if(active)rect(x+12,y+h-5,w-24,2,accent,255);
 }
-static void aurora_setting(int x,int y,int w,int h,uint32_t accent){
- panel(x,y,w,h,14,0);
+static void aurora_setting(int x,int y,int w,int h,int active,uint32_t accent){
+ panel(x,y,w,h,14,active);
  rect(x+7,y+16,3,h-32,accent,220);
 }
 static void fmt_size(char *o,size_t n,uint64_t v){if(v>=1000000000ULL)snprintf(o,n,"%.2f GB",v/1e9);else if(v>=1000000)snprintf(o,n,"%.2f MB",v/1e6);else if(v>=1000)snprintf(o,n,"%.1f KB",v/1e3);else snprintf(o,n,"%" PRIu64 " B",v);}
@@ -793,53 +801,53 @@ static int play_ready(void){return selected>=0&&selected<narch&&run_loader&&run_
 static void draw_game_header(void){
  char v[400],why[260];int have=selected>=0&&selected<narch,ready=play_ready();
  cover_draw(266,120,92);
- text(374,118,630,current_art&&current_art->title[0]?current_art->title:have?files[selected]:"No game",2,WHITE);
- char sz[40]="-",ver[40]="";if(current_art&&current_art->ok)fmt_size(sz,sizeof(sz),current_art->size);if(run_game_ok&&run_game.version)snprintf(ver,sizeof(ver),"  |  update %u",run_game.version>>16);
- snprintf(v,sizeof(v),"%s  |  %s%s",current_art&&current_art->display[0]?current_art->display:"Version not supplied",sz,ver);text(374,162,630,v,0,MUTED);
+ text(374,118,630,current_art&&current_art->title[0]?current_art->title:have?files[selected]:T("No game"),2,WHITE);
+ char sz[40]="-",ver[40]="";if(current_art&&current_art->ok)fmt_size(sz,sizeof(sz),current_art->size);if(run_game_ok&&run_game.version)snprintf(ver,sizeof(ver),T("  |  update %u"),run_game.version>>16);
+ snprintf(v,sizeof(v),"%s  |  %s%s",current_art&&current_art->display[0]?current_art->display:T("Version not supplied"),sz,ver);text(374,162,630,v,0,MUTED);
  const char *st="";uint32_t col=MUTED;
- if(run_msg[0]){st=run_msg;col=CYAN;}
+ if(run_msg[0]){st=T(run_msg);col=CYAN;}
  else if(!have)st="";
- else if(!run_loader){st="NUP loader missing: extract the NUPlay SD ZIP to the card again";col=RED;}
- else if(!run_game_ok){snprintf(why,sizeof(why),"Can't be played: %s",run_game.why[0]?run_game.why:"not read");st=why;col=RED;}
- else{st="Ready to play";col=GREEN;}
+ else if(!run_loader){st=T("NUP loader missing: extract the NUPlay SD ZIP to the card again");col=RED;}
+ else if(!run_game_ok){snprintf(why,sizeof(why),T("Can't be played: %s"),run_game.why[0]?T(run_game.why):T("not read"));st=why;col=RED;}
+ else{st=T("Ready to play");col=GREEN;}
  text(374,186,630,st,0,col);
- panel(1024,124,206,58,22,ready);text(1024+(206-textwidth("A  PLAY",2))/2,mid(124,58,2),180,"A  PLAY",2,ready?WHITE:MUTED);
- for(int i=0;i<5;i++){int x=266+i*152,on=game_tabs[i]==tab;panel(x,224,144,34,10,on);text(x+16,mid(224,34,1),124,game_tab_names[i],1,on?WHITE:MUTED);}
+ panel(1024,124,206,58,22,ready);text(1024+(206-textwidth(T("A  PLAY"),2))/2,mid(124,58,2),180,T("A  PLAY"),2,ready?WHITE:MUTED);
+ for(int i=0;i<5;i++){int x=266+i*152,on=game_tabs[i]==tab;panel(x,224,144,34,10,on&&content_focus);text(x+16,mid(224,34,1),124,T(game_tab_names[i]),1,on?WHITE:MUTED);if(on)rect(x+16,254,112,2,ACCENT,255);}
  rect(266,264,964,1,LINE,180);
 }
 static void draw_overview(void){
  char v[256],s[256];(void)s;
  fmt_size(v,sizeof(v),archive_size?archive_size:current_art?current_art->size:0);chip(274,274,150,v,WHITE);
- if(index_ok){snprintf(v,sizeof(v),"%" PRIu64 " file%s",file_count,file_count==1?"":"s");chip(434,274,145,v,WHITE);snprintf(v,sizeof(v),"%" PRIu64 " folder%s",dir_count,dir_count==1?"":"s");chip(589,274,132,v,WHITE);}
- else{chip(434,274,287,busy?"Reading contents...":"Y  Read contents",MUTED);}
- chip(731,274,305,index_ok?(verified?"Full SHA-256 verified":"Index verified"):"Index not verified",verified?GREEN:index_ok?CYAN:MUTED);
+ if(index_ok){snprintf(v,sizeof(v),T("%" PRIu64 " file%s"),file_count,file_count==1?"":"s");chip(434,274,145,v,WHITE);snprintf(v,sizeof(v),T("%" PRIu64 " folder%s"),dir_count,dir_count==1?"":"s");chip(589,274,132,v,WHITE);}
+ else{chip(434,274,287,busy?T("Reading contents..."):T("Y  Read contents"),MUTED);}
+ chip(731,274,305,index_ok?(verified?T("Full SHA-256 verified"):T("Index verified")):T("Index not verified"),verified?GREEN:index_ok?CYAN:MUTED);
  panel(266,324,964,120,14,0);
- if(run_game_ok){char ver[40]="the game";if(run_game.version)snprintf(ver,sizeof(ver),"update %u",run_game.version>>16);snprintf(v,sizeof(v),"Program  %s, %u module%s (about %" PRIu64 " MB)",ver,run_game.modules,run_game.modules==1?"":"s",run_game.modmb);}
- else snprintf(v,sizeof(v),"Program  %s",run_game.why[0]?run_game.why:"not read");
- run_row(334,v,run_game_ok?"found":"none",run_game_ok?GREEN:RED);
- if(run_old)snprintf(v,sizeof(v),"Folder  .nx2/%s: %" PRIu64 " MB of NUPlay 0.31's files, removed when you play",run_game.home_hex,(run_old+0xFFFFF)>>20);
- else snprintf(v,sizeof(v),"Folder  .nx2/%s%s",run_game_ok?run_game.home_hex:"-",run_saved?": saved data, log":"");
- run_row(368,v,run_saved?"saved data":"new",run_saved?GREEN:MUTED);
- if(run_cfg.from)snprintf(v,sizeof(v),"Settings  %s%s%s%s",run_cfg.mine[0]?"yours: ":"",run_cfg.mine,run_cfg.mine[0]&&run_cfg.known[0]?"  |  ":"",run_cfg.known[0]?"known: ":"");
- else snprintf(v,sizeof(v),"Settings  none (the loader decides)");
+ if(run_game_ok){char ver[40];snprintf(ver,sizeof(ver),"%s",T("the game"));if(run_game.version)snprintf(ver,sizeof(ver),T("update %u"),run_game.version>>16);snprintf(v,sizeof(v),T("Program  %s, %u module%s (about %" PRIu64 " MB)"),ver,run_game.modules,run_game.modules==1?"":"s",run_game.modmb);}
+ else snprintf(v,sizeof(v),T("Program  %s"),run_game.why[0]?T(run_game.why):T("not read"));
+ run_row(334,v,run_game_ok?T("found"):T("none"),run_game_ok?GREEN:RED);
+ if(run_old)snprintf(v,sizeof(v),T("Folder  .nx2/%s: %" PRIu64 " MB of NUPlay 0.31's files, removed on play"),run_game.home_hex,(run_old+0xFFFFF)>>20);
+ else snprintf(v,sizeof(v),T("Folder  .nx2/%s%s"),run_game_ok?run_game.home_hex:"-",run_saved?T(": saved data, log"):"");
+ run_row(368,v,run_saved?T("saved data"):T("new"),run_saved?GREEN:MUTED);
+ if(run_cfg.from)snprintf(v,sizeof(v),T("Settings  %s%s%s%s"),run_cfg.mine[0]?T("yours: "):"",run_cfg.mine,run_cfg.mine[0]&&run_cfg.known[0]?"  |  ":"",run_cfg.known[0]?T("known: "):"");
+ else snprintf(v,sizeof(v),"%s",T("Settings  none (the loader decides)"));
  if(run_cfg.known[0]){size_t n=strlen(v);snprintf(v+n,sizeof(v)-n,"%s",run_cfg.known);}
- run_row(402,v,run_cfg.from&1?"its own":run_cfg.from?"known":"default",run_cfg.from?CYAN:MUTED);
+ run_row(402,v,run_cfg.from&1?T("its own"):run_cfg.from?T("known"):T("default"),run_cfg.from?CYAN:MUTED);
  panel(266,456,474,84,14,0);panel(756,456,474,84,14,0);text(286,464,420,"ExeFS",1,WHITE);text(776,464,430,"RomFS",1,WHITE);
  unsigned a=0,b=0,m=0;for(unsigned i=0;i<nr;i++)if(!rows[i].dir){a+=rows[i].group==1;b+=rows[i].group==2;m+=media(rows[i].name);}
- if(index_ok){snprintf(v,sizeof(v),"%u file%s listed",a,a==1?"":"s");text(286,500,420,v,0,CYAN);snprintf(v,sizeof(v),"%u file%s listed  |  %u media",b,b==1?"":"s",m);text(776,500,430,v,0,CYAN);}
- else{text(286,500,420,"Y: read the contents",0,MUTED);text(776,500,430,"Y: read the contents",0,MUTED);}
- text(274,544,950,state,0,index_ok?(audit.failed?RED:verified?GREEN:(audit.modules&&audit.passed==audit.modules&&!audit.partial?GREEN:CYAN)):MUTED);
- if(index_ok){snprintf(v,sizeof(v),"Base %u | Updates %u | DLC %u | Other %u",package_base,package_update,package_dlc,package_other);text(274,567,950,v,0,MUTED);}
- if(current_art&&current_art->ok){snprintf(v,sizeof(v),"Title ID %016" PRIX64 "  |  Content version %u  |  %u package(s)",current_art->id,current_art->version,current_art->packages);text(274,590,950,v,0,MUTED);}
+ if(index_ok){snprintf(v,sizeof(v),T("%u file%s listed"),a,a==1?"":"s");text(286,500,420,v,0,CYAN);snprintf(v,sizeof(v),T("%u file%s listed  |  %u media"),b,b==1?"":"s",m);text(776,500,430,v,0,CYAN);}
+ else{text(286,500,420,T("Y: read the contents"),0,MUTED);text(776,500,430,T("Y: read the contents"),0,MUTED);}
+ text(274,544,950,T(state),0,index_ok?(audit.failed?RED:verified?GREEN:(audit.modules&&audit.passed==audit.modules&&!audit.partial?GREEN:CYAN)):MUTED);
+ if(index_ok){snprintf(v,sizeof(v),T("Base %u | Updates %u | DLC %u | Other %u"),package_base,package_update,package_dlc,package_other);text(274,567,950,v,0,MUTED);}
+ if(current_art&&current_art->ok){snprintf(v,sizeof(v),T("Title ID %016" PRIX64 "  |  Content version %u  |  %u package(s)"),current_art->id,current_art->version,current_art->packages);text(274,590,950,v,0,MUTED);}
  {char lang[16];game_lang_get(&run_cfg,lang,sizeof(lang));int li=game_lang_index(lang);
-  snprintf(v,sizeof(v),"Language  %s  (X: change)",lang[0]?(li>=0?game_langs[li].name:lang):"the console's");text(274,613,950,v,0,lang[0]?CYAN:MUTED);}
+  snprintf(v,sizeof(v),T("Language  %s  (X: change)"),lang[0]?(li>=0?T(game_langs[li].name):lang):T("the console's"));text(274,613,950,v,0,lang[0]?CYAN:MUTED);}
 }
 static void draw_run(void){  /* the Log tab: the loader's last run */
  char v[200];panel(266,274,964,362,14,0);
  const PortStatus *p=&run_port;char when[40]="";time_t t=p->crash?p->crash_time:p->log_time;if(p->crash||p->log){struct tm *tm=localtime(&t);if(tm)strftime(when,sizeof(when),"%Y-%m-%d %H:%M",tm);}
- snprintf(v,sizeof(v),"%s  (X: next file)  %s  %s",run_files[run_view],when,run_tail.size?"":"- empty or missing");text(286,282,920,v,0,WHITE);
+ snprintf(v,sizeof(v),T("%s  (X: next file)  %s  %s"),run_files[run_view],when,run_tail.size?"":T("- empty or missing"));text(286,282,920,v,0,WHITE);
  for(int i=0;i<LOG_ROWS&&run_off+i<run_tail.count;i++)text(286,310+i*26,926,run_tail.line[run_off+i],0,run_view==0?RED:MUTED);
- if(!run_tail.count)text(286,330,920,"Nothing recorded yet. After a game runs, the loader writes log.txt, and crash.txt if it ended badly.",0,MUTED);
+ if(!run_tail.count)text(286,330,920,T("Nothing recorded yet. After a game runs, the loader writes log.txt, and crash.txt if it ended badly."),0,MUTED);
 }
 /* MTP inside Transfer: the ounce-mtp responder (asuasu/ounce-mtp) in its own thread. The loop follows its main.c */
 enum {MTP_OFF,MTP_WAITING,MTP_CONNECTED,MTP_FAILED};
@@ -913,51 +921,75 @@ static int mtp_launch(void){
 /* USB stays on while the user moves around NUPlay: its line in the sidebar, and the game lists after changes from the computer */
 static int mtp_line_drawn,mtp_stale;static unsigned mtp_copies_seen,mtp_writes_seen;static double mtp_copy_at=-10,mtp_write_at;
 static int mtp_line(void){return mtp_state==MTP_CONNECTED?(mtp_op||now()-mtp_copy_at<1.5?3:2):mtp_state==MTP_WAITING?1:0;}
+static int mtp_percent(const MtpProgress *p){return p->total?(int)(100.*p->done/p->total):-1;}
+static void draw_bar(int x,int y,int w,int h,double part,uint32_t color){rect(x,y,w,h,LINE,255);rect(x,y,(int)(w*fmin(fmax(part,0),1)),h,color,255);}
 static void draw_mtp_line(void){
- static const char *const line[]={"","USB  waiting","USB  connected","USB  copying..."};
- int s=mtp_line();mtp_line_drawn=s;if(s)text(54,448,155,line[s],0,s==3?CYAN:s==2?GREEN:MUTED);
+ int s=mtp_line();mtp_line_drawn=s;if(!s)return;
+ if(s<3){text(54,448,155,s==2?T("USB  connected"):T("USB  waiting"),0,s==2?GREEN:MUTED);return;}
+ MtpProgress p;mtpGetProgress(&p);int part=mtp_percent(&p);char v[64];
+ if(part>=0){snprintf(v,sizeof(v),T("USB  copy: %d%%"),part);draw_bar(54,474,155,4,part/100.,CYAN);}
+ else snprintf(v,sizeof(v),"%s",T("USB  copying..."));
+ text(54,448,155,v,0,CYAN);
+}
+/* the file going over USB, or the last one: its name, a bar, and how much, how fast and how long */
+static void draw_mtp_copy(void){
+ MtpProgress p;mtpGetProgress(&p);if(!p.name[0])return;
+ int part=mtp_percent(&p);char v[320],done[40],total[40],left[60]="";uint32_t color=p.failed?RED:p.active?CYAN:GREEN;
+ panel(266,412,964,132,14,0);
+ text(290,422,600,p.failed?T("The copy was interrupted"):p.toDevice?(p.active?T("Copying to the console"):T("Copied to the console")):p.active?T("Copying to the computer"):T("Copied to the computer"),0,color);
+ if(p.received){snprintf(v,sizeof(v),T("%u file%s received"),p.received,p.received==1?"":"s");text(1208-textwidth(v,0),422,300,v,0,MUTED);}
+ text(290,446,918,p.name,1,WHITE);
+ draw_bar(290,488,918,12,part>=0?part/100.:p.active?0:1,color);
+ fmt_size(done,sizeof(done),p.done);fmt_size(total,sizeof(total),p.total);
+ if(!p.active||part<0)snprintf(v,sizeof(v),"%s   %.1f MB/s",done,p.speed/1e6);
+ else{
+  double secs=p.speed>0?(p.total-p.done)/p.speed:0;
+  if(secs>=90)snprintf(left,sizeof(left),T("%d min left"),(int)(secs/60+.5));else if(secs>=1)snprintf(left,sizeof(left),T("%d s left"),(int)(secs+.5));
+  snprintf(v,sizeof(v),"%d%%   %s / %s   %.1f MB/s   %s",part,done,total,p.speed/1e6,left);}
+ text(290,508,918,v,0,MUTED);
 }
 static void draw_transfer(void){
- char v[320];aurora_heading(274,125,"Transfer",ACCENT);
+ char v[320];aurora_heading(274,125,T("Transfer"),ACCENT);
  /* mode selector: FTP / MTP-USB */
- panel(274,176,160,36,10,xfer_mode==0);
- text(286,mid(176,36,1),140,"Wi-Fi / FTP",1,xfer_mode==0?WHITE:MUTED);
- panel(444,176,160,36,10,xfer_mode==1);
- text(456,mid(176,36,1),140,"USB / MTP",1,xfer_mode==1?WHITE:MUTED);
+ for(int i=0;i<2;i++){int x=274+i*170,on=xfer_mode==i;
+  panel(x,176,160,36,10,on&&content_focus&&!xfer_row);
+  text(x+12,mid(176,36,1),140,i?"USB / MTP":"Wi-Fi / FTP",1,on?WHITE:MUTED);
+  if(on)rect(x+12,208,136,2,ACCENT,255);}
  if(xfer_mode==0){
-  aurora_card(266,224,964,176,1,ACCENT);
+  aurora_card(266,224,964,176,0,ACCENT);
   if(xfer.on){snprintf(v,sizeof(v),"ftp://%s:%d",xfer_ip,xfer.port);text(290,232,900,v,2,CYAN);
-   text(290,286,900,"In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode.",0,WHITE);
-   text(290,314,900,"Games go to /switch/GAMES/. A send that breaks is finished by sending the same file again.",0,MUTED);
-   text(290,342,900,xfer.status,0,xfer.cfd>=0?GREEN:MUTED);}
-  else text(290,248,900,xfer.status[0]?xfer.status:"Not started",1,RED);
-  if(xfer.busy&&xfer.want==3){char more[40]="";if(xfer.more)snprintf(more,sizeof(more)," (and %d more)",xfer.more);snprintf(v,sizeof(v),"Receiving %.140s%s   %.0f MB   %.1f MB/s",xfer.name,more,(double)xfer.done/1e6,xfer.speed/1e6);text(274,412,950,v,1,WHITE);}
-  else if(xfer.received){snprintf(v,sizeof(v),"%d game%s received: they are in Games when you leave this screen",xfer.received,xfer.received==1?"":"s");text(274,412,950,v,1,GREEN);}
+   text(290,286,900,T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode."),0,WHITE);
+   text(290,314,900,T("Games go to /switch/GAMES/. A send that breaks is finished by sending the same file again."),0,MUTED);
+   text(290,342,900,T(xfer.status),0,xfer.cfd>=0?GREEN:MUTED);}
+  else text(290,248,900,xfer.status[0]?T(xfer.status):T("Not started"),1,RED);
+  if(xfer.busy&&xfer.want==3){char more[40]="";if(xfer.more)snprintf(more,sizeof(more),T(" (and %d more)"),xfer.more);snprintf(v,sizeof(v),T("Receiving %.140s%s   %.0f MB   %.1f MB/s"),xfer.name,more,(double)xfer.done/1e6,xfer.speed/1e6);text(274,412,950,v,1,WHITE);}
+  else if(xfer.received){snprintf(v,sizeof(v),T("%d game%s received: they are in Games when you leave this screen"),xfer.received,xfer.received==1?"":"s");text(274,412,950,v,1,GREEN);}
   for(int i=0;i<xfer.nlog;i++)text(274,452+i*24,950,xfer.log[i],0,MUTED);
  } else {
   mtp_refresh();
-  aurora_card(266,224,964,176,mtp_have,ACCENT);
-  text(290,234,900,"USB / MTP connection",1,WHITE);
+  aurora_card(266,224,964,176,0,ACCENT);
+  text(290,234,900,T("USB / MTP connection"),1,WHITE);
   int st=mtp_state,on=st==MTP_WAITING||st==MTP_CONNECTED,link=mtp_link;mtp_drawn=st;mtp_link_drawn=link;
   if(st==MTP_CONNECTED){
-   text(290,268,900,"Status: connected to the computer",1,GREEN);
-   text(290,300,900,"Open \"Nintendo Switch 2\" on the computer. USB stays on in the rest of NUPlay until you exit.",0,MUTED);
+   text(290,268,900,T("Status: connected to the computer"),1,GREEN);
+   text(290,300,900,T("Open \"Nintendo Switch 2\" on the computer. USB stays on in the rest of NUPlay until you exit."),0,MUTED);
+   draw_mtp_copy();
   }else if(on){
-   text(290,268,900,"Status: waiting for the computer",1,CYAN);
-   text(290,300,900,"Use the USB-C port on the bottom of the console and a USB data cable.",0,MUTED);
+   text(290,268,900,T("Status: waiting for the computer"),1,CYAN);
+   text(290,300,900,T("Use the USB-C port on the bottom of the console and a USB data cable."),0,MUTED);
    /* the raw usb:ds state (UsbState) tells a cable or port without data from a computer that does not set the device up */
-   if(mtp_error)snprintf(v,sizeof(v),"USB error %08X, trying again",(unsigned)mtp_error);
-   else snprintf(v,sizeof(v),"USB state %d (highest %d): %s",link,mtp_top,link<=UsbState_Detached?"no connection seen":link<=UsbState_Powered?"power only, no data from the computer":link==UsbState_Suspended?"suspended by the computer":"the computer is setting it up");
+   if(mtp_error)snprintf(v,sizeof(v),T("USB error %08X, trying again"),(unsigned)mtp_error);
+   else snprintf(v,sizeof(v),T("USB state %d (highest %d): %s"),link,mtp_top,link<=UsbState_Detached?T("no connection seen"):link<=UsbState_Powered?T("power only, no data from the computer"):link==UsbState_Suspended?T("suspended by the computer"):T("the computer is setting it up"));
    text(274,412,950,v,1,CYAN);
   }else if(st==MTP_FAILED){
-   snprintf(v,sizeof(v),"Status: USB could not start (%08X)",(unsigned)mtp_error);text(290,268,900,v,1,RED);
-   text(290,300,900,"Press A to try again.",0,MUTED);
+   snprintf(v,sizeof(v),T("Status: USB could not start (%08X)"),(unsigned)mtp_error);text(290,268,900,v,1,RED);
+   text(290,300,900,T("Press A to try again."),0,MUTED);
   }else{
-   text(290,268,900,"Status: not running",1,MUTED);
-   text(290,300,900,"Press A to show the SD card on a computer.",0,MUTED);
+   text(290,268,900,T("Status: not running"),1,MUTED);
+   text(290,300,900,T("Press A to show the SD card on a computer."),0,MUTED);
   }
-  panel(290,336,220,42,12,1);
-  text(306,mid(336,42,1),190,on?"A  Stop MTP":"A  Start MTP",1,WHITE);
+  panel(290,336,220,42,12,content_focus&&xfer_row);
+  text(306,mid(336,42,1),190,on?T("A  Stop MTP"):T("A  Start MTP"),1,WHITE);
  }
 }
 /* Emulators: the systems (their icons, L/R), the chosen one's games with their covers, and what it has (its emulator, a BIOS) */
@@ -979,20 +1011,20 @@ static void emu_icon_draw(int k,int x,int y,int size){
 }
 static void draw_emus(void){
  char v[400];const EmuSystem *s=&emu_systems[emu_sys];
- aurora_heading(274,116,"Emulators",C(181,162,255));
+ aurora_heading(274,116,T("Emulators"),C(181,162,255));
  snprintf(v,sizeof(v),"%s   %s/",s->name,sd_less(s->folder));text(560,124,680,v,0,MUTED);
  /* the systems: L / R, or a touch */
  for(int k=0;k<EMU_SYSTEMS;k++){int x=274+k*EMU_STEP;
-  panel(x-6,164,EMU_TILE+12,EMU_TILE+12,14,k==emu_sys);
-  emu_icon_draw(k,x,170,EMU_TILE);}
+  panel(x-6,164,EMU_TILE+12,EMU_TILE+12,14,k==emu_sys&&content_focus&&(emu_top||!emu_list.n));
+  emu_icon_draw(k,x,170,EMU_TILE);if(k==emu_sys)rect(x+4,229,EMU_TILE-8,3,ACCENT,255);}
  text(274+EMU_SYSTEMS*EMU_STEP+4,186,220,"L / R",0,MUTED);
  /* what it has */
  /* (no emulator's name on the screen: ready, or Not Installed) */
  int bios_missing=emu_have&&s->kind==EMU_OWN&&s->bios>0&&!emu_list.bios;
- if(s->kind!=EMU_OWN||!emu_have||s->bios<0)snprintf(v,sizeof(v),"%s   %d game%s",emu_have?"Emulator ready":"Not Installed",emu_list.n,emu_list.n==1?"":"s");
- else if(emu_list.bios)snprintf(v,sizeof(v),"Emulator ready   BIOS: %s   %d game%s",emu_list.bios_name,emu_list.n,emu_list.n==1?"":"s");
- else if(bios_missing)snprintf(v,sizeof(v),"Emulator ready   BIOS: missing (put yours in %s/bios/)   %d game%s",sd_less(s->folder),emu_list.n,emu_list.n==1?"":"s");
- else snprintf(v,sizeof(v),"Emulator ready   BIOS: the emulator's own   %d game%s",emu_list.n,emu_list.n==1?"":"s");
+ if(s->kind!=EMU_OWN||!emu_have||s->bios<0)snprintf(v,sizeof(v),T("%s   %d game%s"),emu_have?T("Emulator ready"):T("Not Installed"),emu_list.n,emu_list.n==1?"":"s");
+ else if(emu_list.bios)snprintf(v,sizeof(v),T("Emulator ready   BIOS: %s   %d game%s"),emu_list.bios_name,emu_list.n,emu_list.n==1?"":"s");
+ else if(bios_missing)snprintf(v,sizeof(v),T("Emulator ready   BIOS: missing (put yours in %s/bios/)   %d game%s"),sd_less(s->folder),emu_list.n,emu_list.n==1?"":"s");
+ else snprintf(v,sizeof(v),T("Emulator ready   BIOS: the emulator's own   %d game%s"),emu_list.n,emu_list.n==1?"":"s");
  panel(266,244,976,32,10,0);
  text(278,mid(244,32,0),950,v,0,emu_have&&!bios_missing?GREEN:RED);
  /* the games: covers, two a frame read */
@@ -1001,36 +1033,37 @@ static void draw_emus(void){
   EmuGame *g=&emu_list.g[i];EmuCover *cv=&emu_covers[i];
   if(!cv->tried&&g->cover[0]&&loads<2){emu_cover_load(i);loads++;}
   if(!cv->tried&&g->cover[0])dirty=1;
-  aurora_card(x,y,152,158,i==emu_pos&&content_focus,C(181,162,255));
+  aurora_card(x,y,152,158,i==emu_pos&&content_focus&&!emu_top,C(181,162,255));
   int bx=x+12,by=y+6;
   if(cv->px){int dw=box,dh=box;if(cv->w>cv->h)dh=box*cv->h/cv->w;else dw=box*cv->w/cv->h;art_draw_wh(cv->px,cv->w,cv->h,bx+(box-dw)/2,by+(box-dh)/2,dw,dh,8);}
   else{panel(bx+14,by+6,box-28,box-12,12,0);emu_icon_draw(emu_sys,bx+(box-56)/2,by+24,56);text(bx+(box-textwidth(g->ext,0))/2,by+88,box,g->ext,0,MUTED);}
   text(x+10,y+129,134,g->name,0,i==emu_pos?WHITE:MUTED);}
- if(!emu_list.n){text(274,300,950,"No games yet.",1,WHITE);
-  snprintf(v,sizeof(v),"Copy them to %s/ (a game in a folder of its own works too).",sd_less(s->folder));text(274,344,950,v,0,MUTED);
-  text(274,372,950,"Their covers: covers/<the game's name>.png or .jpg (the build script's --covers fetches them).",0,MUTED);
-  if(s->kind==EMU_OWN&&s->bios>=0){text(274,400,950,"A BIOS you have dumped from your console goes in its bios/ folder.",0,MUTED);
-  text(274,428,950,s->bios>0?"This emulator needs it: it has none of its own.":"Without one, the emulator uses its own (where it has one).",0,MUTED);}}
- if(!emu_have)text(274,608,950,"Not Installed",0,RED);
- else if(emu_msg[0])text(274,608,950,emu_msg,0,RED);
+ if(!emu_list.n){text(274,300,950,T("No games yet."),1,WHITE);
+  snprintf(v,sizeof(v),T("Copy them to %s/ (a game in a folder of its own works too)."),sd_less(s->folder));text(274,344,950,v,0,MUTED);
+  text(274,372,950,T("Their covers: covers/<the game's name>.png or .jpg (the build script's --covers fetches them)."),0,MUTED);
+  if(s->kind==EMU_OWN&&s->bios>=0){text(274,400,950,T("A BIOS you have dumped from your console goes in its bios/ folder."),0,MUTED);
+  text(274,428,950,s->bios>0?T("This emulator needs it: it has none of its own."):T("Without one, the emulator uses its own (where it has one)."),0,MUTED);}}
+ if(!emu_have)text(274,608,950,T("Not Installed"),0,RED);
+ else if(emu_msg[0])text(274,608,950,T(emu_msg),0,RED);
  else if(emu_list.n){EmuGame *g=&emu_list.g[emu_pos];snprintf(v,sizeof(v),"%s   (%s, %d / %d)",g->name,g->ext,emu_pos+1,emu_list.n);text(274,608,950,v,0,WHITE);}
 }
 /* the five buttons at the bottom, as drawn and as touched */
 static void bar_for(const char **lab,uint64_t *btn){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R=HidNpadButton_R;
 #define BAR(a,b,c,d,e,f,g,h,i,j) do{lab[0]=a;btn[0]=b;lab[1]=c;btn[1]=d;lab[2]=e;btn[2]=f;lab[3]=g;btn[3]=h;lab[4]=i;btn[4]=j;}while(0)
- if(busy)BAR("",0,"",0,"",0,"B Cancel",B,"+ Exit",P);
- else if(tab==0)BAR("A Open",A,"- Play",M,"Y Refresh",Y,"R Switch 1",R,"+ Exit",P);
- else if(tab==SWITCH1_TAB)BAR(ns1_have?"A Play":"",ns1_have?A:0,ns1_wait?"X Put back":"",ns1_wait?X:0,"Y Refresh",Y,"B Games",B,"+ Exit",P);
- else if(tab==5)BAR("A Layout",A,"X Motion",X,"Y GPU",Y,"B Games",B,"+ Exit",P);
- else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(mtp_running?"A Stop MTP":"A Start MTP"):"",xfer_mode==1&&mtp_have?A:0,"X FTP / MTP",X,"",0,"B Games",B,"+ Exit",P);
- else if(tab==EMU_TAB)BAR(emu_list.n?"A Play":"",emu_list.n?A:0,"L/R System",0,"Y Refresh",Y,"B Games",B,"+ Exit",P);
- else if((tab==2||tab==3)&&detail)BAR(can_play?"A Play video":"",can_play?A:0,"- Play game",M,"",0,"B Close",B,"+ Exit",P);
- else if(tab==2||tab==3)BAR("A Details",A,"- Play",M,"Y Read contents",Y,"B Games",B,"+ Exit",P);
- else if(tab==4)BAR("A Play",A,"X Verify SHA-256",X,"ZR Audit modules",ZR,"B Games",B,"+ Exit",P);
- else if(tab==7)BAR("A Play",A,"X Next file",X,"Y Refresh",Y,"B Games",B,"+ Exit",P);
- else if(tab==1)BAR("A Play",A,"X Language",X,"Y Read contents",Y,"B Games",B,"+ Exit",P);
- else BAR("A Play",A,"L/R Tabs",0,"Y Read contents",Y,"B Games",B,"+ Exit",P);
+ if(busy)BAR("",0,"",0,"",0,T("B Cancel"),B,T("+ Exit"),P);
+ else if(!content_focus)BAR(T("A Enter"),A,"",0,"",0,tab?T("B Games"):"",tab?B:0,T("+ Exit"),P);
+ else if(tab==0)BAR(T("A Open"),A,T("- Play"),M,T("Y Refresh"),Y,"R Switch 1",R,T("+ Exit"),P);
+ else if(tab==SWITCH1_TAB)BAR(ns1_have?T("A Play"):"",ns1_have?A:0,ns1_wait?T("X Put back"):"",ns1_wait?X:0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==5)BAR(T("A Change"),A,T("X Motion"),X,T("Y GPU"),Y,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(mtp_running?T("A Stop MTP"):T("A Start MTP")):"",xfer_mode==1&&mtp_have?A:0,T("X FTP / MTP"),X,"",0,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==EMU_TAB)BAR(!emu_list.n?"":emu_top?T("A Games"):T("A Play"),emu_list.n?A:0,T("L/R System"),0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
+ else if((tab==2||tab==3)&&detail)BAR(can_play?T("A Play video"):"",can_play?A:0,T("- Play game"),M,"",0,T("B Close"),B,T("+ Exit"),P);
+ else if(tab==2||tab==3)BAR(T("A Details"),A,T("- Play"),M,T("Y Read contents"),Y,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==4)BAR(T("A Play"),A,T("X Verify SHA-256"),X,T("ZR Audit modules"),ZR,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==7)BAR(T("A Play"),A,T("X Next file"),X,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==1)BAR(T("A Play"),A,T("X Language"),X,T("Y Read contents"),Y,T("B Games"),B,T("+ Exit"),P);
+ else BAR(T("A Play"),A,T("L/R Tabs"),0,T("Y Read contents"),Y,T("B Games"),B,T("+ Exit"),P);
 #undef BAR
 }
 static void draw(void){
@@ -1045,22 +1078,22 @@ static void draw(void){
  }
  text(92,17,220,"NUPlay",2,WHITE);
  text(92,59,200,"A U R O R A",0,CYAN);
- {const char *sections[]={"Switch 2","Switch 1","Emulators","Transfer","Settings"};
+ {const char *sections[]={"Switch 2","Switch 1",T("Emulators"),T("Transfer"),T("Settings")};
   int section=side_index(tab);
   if(section>=0&&section<5)text(316,mid(20,72,1),650,sections[section],1,MUTED);}
  chip(1104,37,132,"v" AURORA_VERSION,MUTED);
  panel(24,108,208,536,18,0);
- text(44,123,175,"LIBRARY",0,QUIET);
+ text(44,123,175,T("LIBRARY"),0,QUIET);
  rect(44,151,168,1,LINE,200);
- {int gt=game_tab_index(tab)>=0;const char *side[SIDE_N]={"Switch 2","Switch 1","Emulators","Transfer","Settings"};for(int i=0;i<SIDE_N;i++){int y=164+i*40,on=i==side_index(tab);if(on)panel(36,y,184,37,12,!content_focus);if(on)rect(40,y+6,3,25,ACCENT,255);text(54,mid(y,37,1),150,side[i],1,on?(content_focus?WHITE:ACCENT):NAV);}
+ {int gt=game_tab_index(tab)>=0;const char *side[SIDE_N]={"Switch 2","Switch 1",T("Emulators"),T("Transfer"),T("Settings")};for(int i=0;i<SIDE_N;i++){int y=164+i*40,on=i==side_index(tab);if(on)panel(36,y,184,37,12,!content_focus);if(on)rect(40,y+6,3,25,ACCENT,255);text(54,mid(y,37,1),150,side[i],1,on?(content_focus?WHITE:ACCENT):NAV);}
   if(gt){Artwork *ga=art_get(selected);text(54,376,155,ga&&ga->title[0]?ga->title:selected>=0&&selected<narch?files[selected]:"",0,CYAN);}}
  draw_mtp_line();
  rect(44,484,168,1,LINE,220);
- if(game_tab_index(tab)>=0){text(44,490,170,"L/R  Tabs",0,MUTED);text(44,512,170,"A  Play",0,CYAN);text(44,534,170,"B  Back to games",0,MUTED);}
- else if(tab==5){text(44,490,170,content_focus?"LEFT  Sidebar":"RIGHT  Settings",0,MUTED);text(44,512,170,"B  Back to games",0,MUTED);}
- else if(tab==EMU_TAB){text(44,490,170,content_focus?"LEFT  Sidebar":"RIGHT  Games",0,MUTED);text(44,512,170,"A  Play",0,CYAN);text(44,534,170,"L/R  System",0,MUTED);}
- else if(tab==TRANSFER_TAB){text(44,490,170,xfer_mode==1?"Copy files to the":"Send .nup files",0,MUTED);text(44,512,170,xfer_mode==1?"SD card by USB":"from a computer",0,MUTED);text(44,534,170,"B  Back to games",0,MUTED);}
- else{text(44,490,170,content_focus?"LEFT  Sidebar":"RIGHT  Games",0,MUTED);text(44,512,170,"A  Open the game",0,MUTED);text(44,534,170,"-  Play it",0,CYAN);}
+ if(game_tab_index(tab)>=0){text(44,490,170,T("L/R  Tabs"),0,MUTED);text(44,512,170,T("A  Play"),0,CYAN);text(44,534,170,T("B  Back to games"),0,MUTED);}
+ else if(tab==5){text(44,490,170,content_focus?T("LEFT  Sidebar"):T("RIGHT  Settings"),0,MUTED);text(44,512,170,T("B  Back to games"),0,MUTED);}
+ else if(tab==EMU_TAB){text(44,490,170,content_focus?T("LEFT  Sidebar"):T("RIGHT  Games"),0,MUTED);text(44,512,170,T("A  Play"),0,CYAN);text(44,534,170,T("L/R  System"),0,MUTED);}
+ else if(tab==TRANSFER_TAB){text(44,490,170,xfer_mode==1?T("Copy files to the"):T("Send .nup files"),0,MUTED);text(44,512,170,xfer_mode==1?T("SD card by USB"):T("from a computer"),0,MUTED);text(44,534,170,T("B  Back to games"),0,MUTED);}
+ else{text(44,490,170,content_focus?T("LEFT  Sidebar"):T("RIGHT  Games"),0,MUTED);text(44,512,170,T("A  Open the game"),0,MUTED);text(44,534,170,T("-  Play it"),0,CYAN);}
  text(44,564,175,"Aurora " AURORA_VERSION,0,CYAN);
  text(44,586,175,"@amariscalc",0,MUTED);
  text(44,608,175,"@Riky_Xerez",0,MUTED);
@@ -1068,7 +1101,7 @@ static void draw(void){
  char v[256],s[256];
  if(tab==0){
   aurora_heading(274,125,"Switch 2",ACCENT);
-  snprintf(v,sizeof(v),"%d game%s on the SD card  /  %s",narch<0?0:narch,narch==1?"":"s",grid?"Cover view":"List view");
+  snprintf(v,sizeof(v),T("%d game%s on the SD card  /  %s"),narch<0?0:narch,narch==1?"":"s",grid?T("Cover view"):T("List view"));
   text(274,174,920,v,0,MUTED);
   int base=selected<0?0:(selected/8)*8;
   for(int i=base;i<narch&&i<base+8;i++){
@@ -1076,53 +1109,63 @@ static void draw(void){
    const char *name=a&&a->title[0]?a->title:files[i];
    if(grid){
     int j=i-base,x=270+(j%4)*240,y=207+(j/4)*210;
-    aurora_card(x,y,230,199,i==selected,ACCENT);
+    aurora_card(x,y,230,199,i==selected&&content_focus,ACCENT);
     card_cover(a,x+6,y+6,218,137,"NUP",1);
     text(x+12,y+144,206,name,1,WHITE);
     if(a&&a->ok){fmt_size(v,sizeof(v),a->size);text(x+12,y+169,206,v,0,MUTED);}
    }else{
     int y=211+(i-base)*48;
-    aurora_card(270,y,960,44,i==selected,ACCENT);
+    aurora_card(270,y,960,44,i==selected&&content_focus,ACCENT);
     if(a&&a->art)art_draw_cover(a->pixels,THUMB,280,y+2,40,40,9);
     else{panel(280,y+2,40,40,9,0);text(280+(40-textwidth("NUP",0))/2,mid(y+2,40,0),40,"NUP",0,MUTED);}
     text(332,mid(y,42,1),700,name,1,WHITE);
-    text(1090,mid(y,42,0),120,i==selected?"A Open":"NUP",0,MUTED);
+    text(1090,mid(y,42,0),120,i==selected?T("A Open"):"NUP",0,MUTED);
    }
   }
-  if(narch<0)text(274,237,950,"Cannot open archives directory",1,RED);
-  else if(!narch)text(274,237,950,"No NUP archives found",1,MUTED);
+  if(narch<0)text(274,237,950,T("Cannot open archives directory"),1,RED);
+  else if(!narch)text(274,237,950,T("No NUP archives found"),1,MUTED);
  }
  else if(game_tab_index(tab)>=0){draw_game_header();
   if(tab==1)draw_overview();
   else if(tab==7)draw_run();
   else if(tab==2||tab==3){int count=count_visible();
-   if(!index_ok)text(274,290,920,busy?"Reading the game's contents...":"Y  Read the game's contents",1,MUTED);
-   else{snprintf(v,sizeof(v),"%d item%s%s",count,count==1?"":"s",nr==ROW_CAP?"  /  display limit reached":tab==3?"  /  A: technical details":"");text(274,270,910,v,0,MUTED);
-    int base=(listpos/LIST_ROWS)*LIST_ROWS;for(int i=base;i<count&&i<base+LIST_ROWS;i++){Row *r=row_at(i);if(!r)break;int y=294+(i-base)*56;aurora_card(270,y,960,50,i==listpos,ACCENT);int indent=tab==2?(int)r->depth*16:0;indent=clampi(indent,0,170);text(286+indent,mid(y,48,1),650-indent,r->name,1,WHITE);if(r->dir)strcpy(v,"FOLDER");else{fmt_size(s,sizeof(s),r->bytes);snprintf(v,sizeof(v),"%s  %.64s",r->codec?"ZSTD":"RAW",s);}text(1208-textwidth(v,0),mid(y,48,0),260,v,0,MUTED);}
-    if(count==0)text(274,320,920,"No matching files",1,MUTED);}
-   if(detail){Row *r=row_at(listpos);if(r){rect(316,218,870,384,C(1,5,14),255);panel(316,218,870,384,24,1);text(340,233,822,r->name,2,WHITE);fmt_size(v,sizeof(v),r->bytes);snprintf(s,sizeof(s),"%s  |  %s",r->dir?"Directory":r->codec?"Zstandard":"Raw",v);text(340,289,822,s,1,MUTED);for(int j=0;j<5;j++)text(340,337+j*39,822,selected_info.line[j],0,j==0?CYAN:WHITE);text(340,565,822,can_play?"A Play / B Close":"B Close details",0,CYAN);}}}
-  else{text(274,276,930,state,1,verified?GREEN:index_ok?CYAN:RED);panel(266,316,964,200,20,0);text(290,330,900,busy?"Checking SHA-256":"Full content verification",1,WHITE);snprintf(v,sizeof(v),"File %" PRIu64 " / %" PRIu64,cur_file,total_files);text(290,370,900,v,1,MUTED);double frac=total_files?((double)(cur_file?cur_file-1:0)+(cur_total?(double)cur_done/cur_total:0))/total_files:0;if(verified)frac=1;frac=fmin(fmax(frac,0),1);rect(290,420,912,12,SURFACE,255);rect(290,420,(int)(912*frac),12,CYAN,255);snprintf(v,sizeof(v),"%.0f%% by file count%s",100*frac,busy?"  |  B cancel":"");text(290,446,900,v,0,MUTED);text(274,540,950,"X  Verify every file (SHA-256)     ZR  Audit the modules (modules.log)",0,WHITE);}
+   if(!index_ok)text(274,290,920,busy?T("Reading the game's contents..."):T("Y  Read the game's contents"),1,MUTED);
+   else{snprintf(v,sizeof(v),T("%d item%s%s"),count,count==1?"":"s",nr==ROW_CAP?T("  /  display limit reached"):tab==3?T("  /  A: technical details"):"");text(274,270,910,v,0,MUTED);
+    int base=(listpos/LIST_ROWS)*LIST_ROWS;for(int i=base;i<count&&i<base+LIST_ROWS;i++){Row *r=row_at(i);if(!r)break;int y=294+(i-base)*56;aurora_card(270,y,960,50,i==listpos&&content_focus,ACCENT);int indent=tab==2?(int)r->depth*16:0;indent=clampi(indent,0,170);text(286+indent,mid(y,48,1),650-indent,r->name,1,WHITE);if(r->dir)strcpy(v,T("FOLDER"));else{fmt_size(s,sizeof(s),r->bytes);snprintf(v,sizeof(v),"%s  %.64s",r->codec?"ZSTD":"RAW",s);}text(1208-textwidth(v,0),mid(y,48,0),260,v,0,MUTED);}
+    if(count==0)text(274,320,920,T("No matching files"),1,MUTED);}
+   if(detail){Row *r=row_at(listpos);if(r){rect(316,218,870,384,C(1,5,14),255);panel(316,218,870,384,24,1);text(340,233,822,r->name,2,WHITE);fmt_size(v,sizeof(v),r->bytes);snprintf(s,sizeof(s),"%s  |  %s",r->dir?T("Directory"):r->codec?"Zstandard":"Raw",v);text(340,289,822,s,1,MUTED);for(int j=0;j<5;j++)text(340,337+j*39,822,selected_info.line[j],0,j==0?CYAN:WHITE);text(340,565,822,can_play?T("A Play / B Close"):T("B Close details"),0,CYAN);}}}
+  else{text(274,276,930,T(state),1,verified?GREEN:index_ok?CYAN:RED);panel(266,316,964,200,20,0);text(290,330,900,busy?T("Checking SHA-256"):T("Full content verification"),1,WHITE);snprintf(v,sizeof(v),T("File %" PRIu64 " / %" PRIu64),cur_file,total_files);text(290,370,900,v,1,MUTED);double frac=total_files?((double)(cur_file?cur_file-1:0)+(cur_total?(double)cur_done/cur_total:0))/total_files:0;if(verified)frac=1;frac=fmin(fmax(frac,0),1);rect(290,420,912,12,SURFACE,255);rect(290,420,(int)(912*frac),12,CYAN,255);snprintf(v,sizeof(v),T("%.0f%% by file count%s"),100*frac,busy?T("  |  B cancel"):"");text(290,446,900,v,0,MUTED);text(274,540,950,T("X  Verify every file (SHA-256)     ZR  Audit the modules (modules.log)"),0,WHITE);}
  }
- else if(tab==SWITCH1_TAB){aurora_heading(274,125,"Switch 1",C(255,154,137));int ready=0;for(int i=0;i<ns1_count;i++)ready+=ns1_ready[i];snprintf(v,sizeof(v),"%d game%s, %d unpacked  /  Cover view",ns1_count,ns1_count==1?"":"s",ready);text(274,174,420,v,0,MUTED);
-  if(ns1_status[0])text(700,174,530,ns1_status,0,CYAN);else if(!ns1_have)text(700,174,530,"Not Installed",0,RED);else if(ns1_wait)text(700,174,530,"The last game was not put back: press X",0,RED);
+ else if(tab==SWITCH1_TAB){aurora_heading(274,125,"Switch 1",C(255,154,137));int ready=0;for(int i=0;i<ns1_count;i++)ready+=ns1_ready[i];snprintf(v,sizeof(v),T("%d game%s, %d unpacked  /  Cover view"),ns1_count,ns1_count==1?"":"s",ready);text(274,174,420,v,0,MUTED);
+  if(ns1_status[0])text(700,174,530,T(ns1_status),0,CYAN);else if(!ns1_have)text(700,174,530,T("Not Installed"),0,RED);else if(ns1_wait)text(700,174,530,T("The last game was not put back: press X"),0,RED);
   int base=ns1_pos/8*8;
   for(int i=base;i<ns1_count&&i<base+8;i++){
    int j=i-base,x=270+(j%4)*240,y=207+(j/4)*210;
-   aurora_card(x,y,230,199,i==ns1_pos,C(255,154,137));
+   aurora_card(x,y,230,199,i==ns1_pos&&content_focus,C(255,154,137));
    Artwork *a=ns1_cover(i,base);
    card_cover(a,x+6,y+6,218,137,"Switch 1",1);
    ns1_title(i,s,sizeof(s));
    text(x+12,y+144,206,s,1,WHITE);
    const char *kind=ns1_kind(ns1_files[i]);
-   if(ns1_ready[i]&&!ns1_ends(ns1_files[i],".nuplay"))snprintf(s,sizeof(s),"%s - Ready",kind);
-   else snprintf(s,sizeof(s),"%s",ns1_ready[i]?"Ready":kind);
+   if(ns1_ready[i]&&!ns1_ends(ns1_files[i],".nuplay"))snprintf(s,sizeof(s),T("%s - Ready"),kind);
+   else snprintf(s,sizeof(s),"%s",ns1_ready[i]?T("Ready"):kind);
    text(x+12,y+169,206,s,0,ns1_ready[i]?GREEN:MUTED);
   }
-  if(!ns1_count){text(274,245,920,"No NSP / NSZ / XCI files found",1,MUTED);text(274,300,940,"Copy them to /switch/GAMES/Switch1/ (whole, or in parts: .001, .002...); your prod.keys to /switch/.",0,MUTED);}}
+  if(!ns1_count){text(274,245,920,T("No NSP / NSZ / XCI files found"),1,MUTED);text(274,300,940,T("Copy them to /switch/GAMES/Switch1/ (whole, or in parts: .001, .002...); your prod.keys to /switch/."),0,MUTED);}}
  else if(tab==TRANSFER_TAB)draw_transfer();
  else if(tab==EMU_TAB)draw_emus();
  else if(tab==6){aurora_heading(274,125,"Homebrew applications",GREEN);text(274,174,920,"Separate from archives / standard hbmenu launch",0,MUTED);int base=hbpos/7*7;for(int i=base;i<hb.count&&i<base+7;i++){int y=212+(i-base)*48;aurora_card(270,y,960,44,i==hbpos,GREEN);text(286,y+5,800,hb.names[i],1,WHITE);text(1120,y+8,100,"NRO",0,MUTED);}if(!hb.count)text(274,245,920,"No NROs in homebrew/",1,MUTED);text(274,570,920,hbstate,0,CYAN);text(274,600,920,"A Launch / Y Refresh / B Back",0,MUTED);}
- else if(tab==5){aurora_heading(274,125,"Settings",C(181,162,255));aurora_setting(274,207,956,92,ACCENT);text(295,220,900,grid?"A  Library: cover view":"A  Library: list view",1,WHITE);text(295,253,900,"Switch between layouts",0,MUTED);aurora_setting(274,310,956,92,C(181,162,255));text(295,323,900,motion?"X  Transitions: on":"X  Transitions: off",1,WHITE);text(295,356,900,"Applies to GPU presentation",0,MUTED);aurora_setting(274,413,956,92,GREEN);text(295,426,900,want_gpu?"Y  GPU on next start":"Y  Framebuffer on next start",1,WHITE);text(295,459,900,using_gpu?"Active: EGL / GLES":"Active: framebuffer",0,MUTED);panel(274,520,956,112,14,0);text(295,543,900,AURORA_NAME " " AURORA_VERSION "  /  Developers: " AURORA_AUTHOR,1,CYAN);text(295,584,900,"Third-party licenses: /switch/NUPlay/THIRD_PARTY_NOTICES.txt",0,MUTED);}
+ else if(tab==5){
+  aurora_heading(274,125,T("Settings"),C(181,162,255));
+  const uint32_t accents[SET_N]={C(255,154,137),ACCENT,C(181,162,255),GREEN};
+  const char *title[SET_N]={ui_lang==LANG_ES?"Idioma / Language: Español":"Idioma / Language: English",grid?T("Library: cover view"):T("Library: list view"),motion?T("Transitions: on"):T("Transitions: off"),want_gpu?T("GPU on next start"):T("Framebuffer on next start")};
+  const char *note[SET_N]={T("Press A to change the language"),T("Switch between layouts"),T("Applies to GPU presentation"),using_gpu?T("Active: EGL / GLES"):T("Active: framebuffer")};
+  for(int i=0;i<SET_N;i++){int y=SET_Y+i*SET_STEP;
+   aurora_setting(274,y,956,SET_H,content_focus&&i==set_pos,accents[i]);
+   text(295,y+9,900,title[i],1,WHITE);text(295,y+42,900,note[i],0,MUTED);}
+  panel(274,526,956,106,14,0);
+  snprintf(v,sizeof(v),"%s  /  %s: %s",AURORA_NAME " " AURORA_VERSION,T("Developers"),AURORA_AUTHOR);text(295,546,900,v,1,CYAN);
+  text(295,586,900,T("Third-party licenses: /switch/NUPlay/THIRD_PARTY_NOTICES.txt"),0,MUTED);}
  panel(24,660,1232,42,12,0);
  const char *actions[5];uint64_t btns[5];bar_for(actions,btns);
  for(int i=0;i<5;i++){int x=36+i*244;panel(x,664,232,34,9,i==0&&actions[i][0]);text(x+14,mid(664,34,0),206,actions[i],0,i==0?WHITE:MUTED);}
@@ -1146,8 +1189,8 @@ static void graphics_free(void){art_clear();free(screen);free(bg);free(cover);fo
 static Framebuffer fb;
 static int fb_width=W,fb_height=H;
 #include "gpu.h"
-static void prefs_load(void){FILE*f=fopen(ROOT "/settings.cfg","r");int a,b,c;if(f){if(fscanf(f,"%d %d %d",&a,&b,&c)==3){grid=!!a;motion=!!b;want_gpu=!!c;}fclose(f);}}
-static void prefs_save(void){FILE*f=fopen(ROOT "/settings.tmp","w");if(!f)return;int ok=fprintf(f,"%d %d %d\n",grid,motion,want_gpu)>0;int rc=fclose(f);if(ok&&rc==0)rename(ROOT "/settings.tmp",ROOT "/settings.cfg");}
+static void prefs_load(void){FILE*f=fopen(ROOT "/settings.cfg","r");int a,b,c,d;if(f){int n=fscanf(f,"%d %d %d %d",&a,&b,&c,&d);if(n>=3){grid=!!a;motion=!!b;want_gpu=!!c;}if(n==4&&d>=0&&d<LANGS)ui_lang=d;fclose(f);}}
+static void prefs_save(void){FILE*f=fopen(ROOT "/settings.tmp","w");if(!f)return;int ok=fprintf(f,"%d %d %d %d\n",grid,motion,want_gpu,ui_lang)>0;int rc=fclose(f);if(ok&&rc==0)rename(ROOT "/settings.tmp",ROOT "/settings.cfg");}
 static FILE *inputfile;
 static int touch_press(int *x,int *y){
  HidTouchScreenState ts={0};
@@ -1158,12 +1201,12 @@ static int touch_press(int *x,int *y){
 }
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
 static void hb_refresh(void){hb_scan(ROOT "/homebrew",&hb);hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d application(s) / homebrew folder",hb.count);dirty=1;}
-static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;if(!hb_path(path,sizeof(path),ROOT "/homebrew",hb.names[hbpos])||!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),"Next-load failed: %08X",(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
+static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;if(!hb_path(path,sizeof(path),ROOT "/homebrew",hb.names[hbpos])||!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
 
 /* A game of /switch/GAMES through the game loader: its folder's game.cfg brought up to date (gameconf.txt), what NUPlay 0.31 left
  * there removed, then the loader started with the NUP file, NUPlay to come back to, and the room its settings ask for. */
 static int run_launch_loader(void){
- if(!run_game_ok){snprintf(run_msg,sizeof(run_msg),"This NUP can't be run: %s",run_game.why);dirty=1;return 0;}
+ if(!run_game_ok){snprintf(run_msg,sizeof(run_msg),T("This NUP can't be run: %s"),T(run_game.why));dirty=1;return 0;}
  if(!envHasNextLoad()){snprintf(run_msg,sizeof(run_msg),"Current loader does not support next-load (start from hbmenu)");dirty=1;return 0;}
  mkdir(LOADER_DIR,0777);mkdir(run_home,0777);
  char argv[1200];GameCfg c;int cfg=game_cfg(run_home,run_game.home_hex,&c,1);uint64_t old=game_old_files(run_home,1);
@@ -1172,7 +1215,7 @@ static int run_launch_loader(void){
  if(!game_args(argv,sizeof(argv),LOADER_NRO,run_nup,ROOT "/NUPlay.nro",c.room)){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The launch line is too long (a shorter file name?)");dirty=1;return 0;}
  Result r=envSetNextLoad(LOADER_NRO,argv);
  if(rl){fprintf(rl,"  %s\n  envSetNextLoad rc=%08X\n",argv,(unsigned)r);fclose(rl);}
- if(R_FAILED(r)){snprintf(run_msg,sizeof(run_msg),"Next-load failed: %08X",(unsigned)r);dirty=1;return 0;}
+ if(R_FAILED(r)){snprintf(run_msg,sizeof(run_msg),T("Next-load failed: %08X"),(unsigned)r);dirty=1;return 0;}
  input_log("game loader handoff requested",0,selected,0);return 1;
 }
 static int run_launch(void){
@@ -1189,7 +1232,7 @@ static int run_launch(void){
  port_note_launch(ROOT "/last-port.txt",p);
  Result rc=envSetNextLoad(p->nro,p->nro);
  if(rl){fprintf(rl,"  envSetNextLoad rc=%08X\n",(unsigned)rc);fclose(rl);}
- if(R_FAILED(rc)){snprintf(run_msg,sizeof(run_msg),"Next-load failed: %08X",(unsigned)rc);dirty=1;return 0;}
+ if(R_FAILED(rc)){snprintf(run_msg,sizeof(run_msg),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}
  input_log("port handoff requested",0,selected,0);return 1;
 }
 /* An emulator's game: the emulator started with the game's file and NUPlay to come back to (run.log says what was asked) */
@@ -1303,7 +1346,7 @@ static int integrated_gb_launch(const EmuSystem *s, char *game)
     padInitializeAny(&app_pad);
 
     snprintf(emu_msg, sizeof(emu_msg),
-             "%s returned (%d)", s->name, rc);
+             T("%s returned (%d)"), s->name, rc);
 
     dirty = 1;
     return 0;
@@ -1328,7 +1371,7 @@ static int emu_launch(void){
  if(!ok){snprintf(emu_msg,sizeof(emu_msg),"The launch line is too long (a shorter file name?)");dirty=1;return 0;}
  Result r=envSetNextLoad(emu_nro,argv);
  FILE *rl=fopen(ROOT "/run.log","a");if(rl){time_t t=time(NULL);fprintf(rl,"[%lld] %s game=%s\n  %s\n  envSetNextLoad rc=%08X\n",(long long)t,s->name,emu_list.g[emu_pos].rel,argv,(unsigned)r);fclose(rl);}
- if(R_FAILED(r)){snprintf(emu_msg,sizeof(emu_msg),"Next-load failed: %08X",(unsigned)r);dirty=1;return 0;}
+ if(R_FAILED(r)){snprintf(emu_msg,sizeof(emu_msg),T("Next-load failed: %08X"),(unsigned)r);dirty=1;return 0;}
  FILE *b=fopen(ROOT "/back-to.txt","w");if(b){fprintf(b,"emulators %d %d\n",emu_sys,emu_pos);fclose(b);}  /* (NUPlay opens there again) */
  input_log("emulator handoff requested",0,emu_pos,0);return 1;
 }
@@ -1337,11 +1380,11 @@ static void boot_note(void){
  PortStatus p;port_status(ROOT "/ports.txt",a,&p);
  if(strcmp(p.slug,s)){snprintf(p.slug,sizeof(p.slug),"%s",s);snprintf(p.home,sizeof(p.home),SD_PREFIX "/" PORT_TOOL "/%s",s);}
  char cp[320];snprintf(cp,sizeof(cp),"%s/crash.txt",p.home);struct stat st;
- if(!stat(cp,&st)&&st.st_mtime>=when){snprintf(state,sizeof(state),"Last port run (%.40s) wrote crash.txt - see Run NUP",s);report("boot: crash.txt newer than last launch for %s\n",s);}
- else snprintf(state,sizeof(state),"Last port launched: %.40s (no crash.txt since)",s);
+ if(!stat(cp,&st)&&st.st_mtime>=when){snprintf(state,sizeof(state),T("Last port run (%.40s) wrote crash.txt - see Run NUP"),s);report("boot: crash.txt newer than last launch for %s\n",s);}
+ else snprintf(state,sizeof(state),T("Last port launched: %.40s (no crash.txt since)"),s);
 }
 static void xfer_start(void);static void xfer_stop(void);static void refresh_archives(void);
-static void change_tab(int t){int was_game=game_tab_index(tab)>=0;if(tab!=t)transition=now();if(tab==TRANSFER_TAB&&t!=TRANSFER_TAB)xfer_stop();if(t==TRANSFER_TAB&&tab!=TRANSFER_TAB){tab=t;xfer_start();}tab=t;detail=0;can_play=0;content_focus=0;listpos=0;dirty=1;if(xfer_rescan&&t!=TRANSFER_TAB&&game_tab_index(t)<0){int target=t;xfer_rescan=0;refresh_archives();if(tab!=target)change_tab(target);return;}if(t==6)hb_refresh();if(t==EMU_TAB)emu_refresh();if(t==SWITCH1_TAB)ns1_refresh_ui();
+static void change_tab(int t){int was_game=game_tab_index(tab)>=0;if(tab!=t)transition=now();if(tab==TRANSFER_TAB&&t!=TRANSFER_TAB)xfer_stop();if(t==TRANSFER_TAB&&tab!=TRANSFER_TAB){tab=t;xfer_start();}tab=t;detail=0;can_play=0;content_focus=0;listpos=0;dirty=1;if(xfer_rescan&&t!=TRANSFER_TAB&&game_tab_index(t)<0){int target=t;xfer_rescan=0;refresh_archives();if(tab!=target)change_tab(target);return;}if(t==6)hb_refresh();if(t==EMU_TAB){emu_top=0;emu_refresh();}if(t==TRANSFER_TAB)xfer_row=0;if(t==SWITCH1_TAB)ns1_refresh_ui();
  if(t==TRANSFER_TAB)mtp_refresh();
  if(t==7||(game_tab_index(t)>=0&&!was_game)){if(!was_game)run_msg[0]=0;run_refresh();}}
 /* ns1: hand-off (test_switch1.py) */
@@ -1362,7 +1405,7 @@ static int ns1_handoff(const char *play,char *msg,size_t cap){
  if(n<0||(size_t)n>=sizeof(argv)){snprintf(msg,cap,"The launch line is too long (a shorter file name?)");return 0;}
  Result r=envSetNextLoad(NS1_NRO,argv);
  FILE *rl=fopen(ROOT "/run.log","a");if(rl){time_t t=time(NULL);fprintf(rl,"[%lld] Switch 1 %s\n  %s\n  envSetNextLoad rc=%08X\n",(long long)t,play?play:"(put back)",argv,(unsigned)r);fclose(rl);}
- if(R_FAILED(r)){snprintf(msg,cap,"Next-load failed: %08X",(unsigned)r);return 0;}
+ if(R_FAILED(r)){snprintf(msg,cap,T("Next-load failed: %08X"),(unsigned)r);return 0;}
  return 1;
 }
 static int ns1_launch(int restore){
@@ -1414,7 +1457,7 @@ static void refresh_archives(void){rp_short[0]=rp_summary[0]=0;memset(&audit,0,s
 static void mtp_poll(void){
  if(mtp_copies!=mtp_copies_seen){mtp_copies_seen=mtp_copies;mtp_copy_at=now();}
  if(mtp_writes!=mtp_writes_seen){mtp_writes_seen=mtp_writes;mtp_write_at=now();mtp_stale=xfer_rescan=1;}
- if(mtp_line()!=mtp_line_drawn)dirty=1;
+ {static double drawn;int line=mtp_line();if(line!=mtp_line_drawn||(line==3&&now()-drawn>(tab==TRANSFER_TAB?0.3:1.0))){drawn=now();dirty=1;}}
  if(!mtp_stale||mtp_op||busy||detail||now()-mtp_write_at<1.5)return;
  mtp_stale=0;int focus=content_focus;
  if(tab==0){xfer_rescan=0;refresh_archives();}
@@ -1424,6 +1467,18 @@ static void mtp_poll(void){
  content_focus=focus;dirty=1;
 }
 static void open_game(void);
+/* one row up or down in a grid: the last row may be shorter, and the first and last stay where they are */
+static int grid_step(int pos,int count,int cols,int d){
+ if(d<0)return pos>=cols?pos-cols:pos;
+ return pos+cols<count?pos+cols:pos/cols<(count-1)/cols?count-1:pos;
+}
+static void setting_change(int row){
+ if(row==SET_LANG)ui_lang=(ui_lang+1)%LANGS;
+ else if(row==SET_LAYOUT)grid=!grid;
+ else if(row==SET_MOTION)motion=!motion;
+ else if(row==SET_GPU)want_gpu=!want_gpu;
+ prefs_save();dirty=1;
+}
 static uint64_t touch_action(int x,int y){
  if(y>=664&&y<698){int i=(x-36)/244;if(x<36||i<0||i>=5||x>=36+i*244+232)return 0;const char *l[5];uint64_t b[5];bar_for(l,b);return b[i];}
  if(x>=36&&x<220&&y>=164&&y<164+SIDE_N*40){int i=(y-164)/40;if((y-164)%40<37){change_tab(side_tabs[i]);content_focus=1;}return 0;}
@@ -1431,10 +1486,11 @@ static uint64_t touch_action(int x,int y){
   content_focus=1;dirty=1;
   if(tab==TRANSFER_TAB){
    if(y>=176&&y<212){
-    if(x>=274&&x<434){xfer_mode=0;dirty=1;return 0;}
-    if(x>=444&&x<604){xfer_mode=1;mtp_refresh();dirty=1;return 0;}
+    if(x>=274&&x<434){xfer_mode=xfer_row=0;dirty=1;return 0;}
+    if(x>=444&&x<604){xfer_mode=1;xfer_row=0;mtp_refresh();dirty=1;return 0;}
    }
    if(xfer_mode==1&&mtp_have&&y>=336&&y<378&&x>=290&&x<510){
+    xfer_row=1;
     return HidNpadButton_A;
    }
   }
@@ -1443,9 +1499,9 @@ static uint64_t touch_action(int x,int y){
    if(y>=224&&y<258){int i=(x-266)/152;if(i>=0&&i<5&&(x-266)%152<144)change_tab(game_tabs[i]);content_focus=1;return 0;}
   }
   if(tab==7&&y>=274&&y<636)return HidNpadButton_X;
-  if(tab==EMU_TAB&&y>=164&&y<240&&x>=268){int k=(x-268)/EMU_STEP;if(k<EMU_SYSTEMS&&k!=emu_sys){emu_system(k-emu_sys);content_focus=1;}return 0;}
-  if(tab==EMU_TAB&&y>=284&&y<284+164*EMU_ROWS&&x>=270&&x<270+160*EMU_COLS){int i=emu_pos/EMU_PAGE*EMU_PAGE+(y-284)/164*EMU_COLS+(x-270)/160;if(i<emu_list.n){content_focus=1;if(i==emu_pos)return HidNpadButton_A;emu_pos=i;dirty=1;}return 0;}
-  if(tab==5&&y>=207&&y<505){if(y<299)return HidNpadButton_A;if(y>=310&&y<402)return HidNpadButton_X;if(y>=413)return HidNpadButton_Y;}
+  if(tab==EMU_TAB&&y>=164&&y<240&&x>=268){int k=(x-268)/EMU_STEP;if(k<EMU_SYSTEMS){if(k!=emu_sys)emu_system(k-emu_sys);emu_top=1;}return 0;}
+  if(tab==EMU_TAB&&y>=284&&y<284+164*EMU_ROWS&&x>=270&&x<270+160*EMU_COLS){int i=emu_pos/EMU_PAGE*EMU_PAGE+(y-284)/164*EMU_COLS+(x-270)/160;if(i<emu_list.n){content_focus=1;emu_top=0;if(i==emu_pos)return HidNpadButton_A;emu_pos=i;dirty=1;}return 0;}
+  if(tab==5&&y>=SET_Y&&y<SET_Y+SET_N*SET_STEP&&(y-SET_Y)%SET_STEP<SET_H){set_pos=(y-SET_Y)/SET_STEP;return HidNpadButton_A;}
   if(tab==0&&grid&&y>=207&&y<617){int col=(x-270)/240,row=(y-207)/210;if(col<4&&row<2&&(x-270)%240<230&&(y-207)%210<199){int i=(selected<0?0:selected/8*8)+row*4+col;if(i<narch){select_archive(i);return HidNpadButton_A;}}}
   if(tab==0&&!grid&&y>=211&&y<595){int i=(selected<0?0:selected/8*8)+(y-211)/48;if((y-211)%48<44&&i<narch){select_archive(i);return HidNpadButton_A;}}
   if((tab==2||tab==3)&&detail){return (y>=535&&can_play)?HidNpadButton_A:0;}
@@ -1462,20 +1518,20 @@ static void ui_tick(void){if(busy&&now()-last_draw>.30){last_draw=now();draw();i
 #include "player.h"
 static void open_detail(void){
  Row *r=row_at(listpos);can_play=0;memset(&selected_info,0,sizeof(selected_info));if(!r)return;
- if(r->dir)strcpy(selected_info.line[0],"Directory entry");
- else if(!index_ok)strcpy(selected_info.line[0],"Open archive index first");
+ if(r->dir)strcpy(selected_info.line[0],T("Directory entry"));
+ else if(!index_ok)strcpy(selected_info.line[0],T("Open archive index first"));
  else if(selected>=0&&selected<narch){char p[600];int n=snprintf(p,sizeof(p),"%s/%s",ARCHIVES,files[selected]);if(n>0&&(size_t)n<sizeof(p))file_details(p,r->ordinal,&selected_info);}
  if(tab==3&&!r->dir&&strstr(selected_info.line[0],"webm")){
 #ifdef NX2_MEDIA
- if(!r->codec&&((strstr(selected_info.line[1],"V_VP9")&&avcodec_find_decoder(AV_CODEC_ID_VP9))||(strstr(selected_info.line[1],"V_VP8")&&avcodec_find_decoder(AV_CODEC_ID_VP8)))&&av_find_input_format("matroska")){can_play=1;strcpy(selected_info.line[4],"A: play video / B: close");}else strcpy(selected_info.line[4],"Playback unavailable: codec or storage unsupported");
+ if(!r->codec&&((strstr(selected_info.line[1],"V_VP9")&&avcodec_find_decoder(AV_CODEC_ID_VP9))||(strstr(selected_info.line[1],"V_VP8")&&avcodec_find_decoder(AV_CODEC_ID_VP8)))&&av_find_input_format("matroska")){can_play=1;strcpy(selected_info.line[4],T("A: play video / B: close"));}else strcpy(selected_info.line[4],T("Playback unavailable: codec or storage unsupported"));
 #else
- strcpy(selected_info.line[4],"Playback unavailable: FFmpeg missing in build");
+ strcpy(selected_info.line[4],T("Playback unavailable: FFmpeg missing in build"));
 #endif
  }
  input_log(can_play?"media playable":"details only",0,tab,listpos);
  detail=1;dirty=1;
 }
-static void operation(int deep){if(selected<0||selected>=narch)return;char path[600];int n=snprintf(path,sizeof(path),"%s/%s",ARCHIVES,files[selected]);if(n<0||(size_t)n>=sizeof(path))return;nr=0;package_base=package_update=package_dlc=package_other=0;archive_size=packages=dir_count=file_count=cur_file=cur_total=cur_done=total_files=0;index_ok=verified=detail=0;busy=1;tab=deep?4:game_tab_index(tab)>=0?tab:1;listpos=0;started=now();last_draw=0;strcpy(state,deep==2?"Module audit in progress - B cancel":deep==1?"Verification in progress":"Reading archive index");cover_load();logfile=fopen(deep==2?ROOT "/modules.log":ROOT "/loader.log","w");if(!logfile&&deep==2){busy=0;strcpy(state,"Cannot write modules.log");dirty=1;return;}report(AURORA_NAME " v" AURORA_VERSION "; %s\n",path);draw();present();int rc=inspect(path,deep);busy=0;index_ok=rc==1;verified=deep==1&&rc==1;if(rc==1&&deep==2&&!audit.dirs)strcpy(state,"No ExeFS directory found - see modules.log");else if(rc==1&&deep==2)snprintf(state,sizeof(state),"NSO %u | PASS %u | FAIL %u | UNCHECKED %u | modules.log",audit.modules,audit.passed,audit.failed,audit.partial);else if(rc==1)snprintf(state,sizeof(state),"%s  /  %.2f s",deep==1?"All file hashes passed":"Index and file bounds passed",now()-started);else{snprintf(state,sizeof(state),"%s",rc==-2?"Cancelled":deep==2?"Archive check failed - see modules.log":"Archive check failed - see loader.log");nr=0;}report("Result: %s\n",state);if(logfile){fclose(logfile);logfile=NULL;}dirty=1;}
+static void operation(int deep){if(selected<0||selected>=narch)return;char path[600];int n=snprintf(path,sizeof(path),"%s/%s",ARCHIVES,files[selected]);if(n<0||(size_t)n>=sizeof(path))return;nr=0;package_base=package_update=package_dlc=package_other=0;archive_size=packages=dir_count=file_count=cur_file=cur_total=cur_done=total_files=0;index_ok=verified=detail=0;busy=1;tab=deep?4:game_tab_index(tab)>=0?tab:1;listpos=0;started=now();last_draw=0;strcpy(state,deep==2?T("Module audit in progress - B cancel"):deep==1?T("Verification in progress"):T("Reading archive index"));cover_load();logfile=fopen(deep==2?ROOT "/modules.log":ROOT "/loader.log","w");if(!logfile&&deep==2){busy=0;strcpy(state,"Cannot write modules.log");dirty=1;return;}report(AURORA_NAME " v" AURORA_VERSION "; %s\n",path);draw();present();int rc=inspect(path,deep);busy=0;index_ok=rc==1;verified=deep==1&&rc==1;if(rc==1&&deep==2&&!audit.dirs)strcpy(state,"No ExeFS directory found - see modules.log");else if(rc==1&&deep==2)snprintf(state,sizeof(state),T("NSO %u | PASS %u | FAIL %u | UNCHECKED %u | modules.log"),audit.modules,audit.passed,audit.failed,audit.partial);else if(rc==1)snprintf(state,sizeof(state),"%s  /  %.2f s",deep==1?T("All file hashes passed"):T("Index and file bounds passed"),now()-started);else{snprintf(state,sizeof(state),"%s",rc==-2?T("Cancelled"):deep==2?T("Archive check failed - see modules.log"):T("Archive check failed - see loader.log"));nr=0;}report("Result: %s\n",state);if(logfile){fclose(logfile);logfile=NULL;}dirty=1;}
 int main(void){
  games_conf=ROOT "/gameconf.txt";
  nuplay_ensure_dir(SD_PREFIX "/switch");
@@ -1508,10 +1564,10 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
  input_log("ready",0,0,0);
  uint64_t previous=0,previous_dirs=0;
  double repeat_at=0;
- const uint64_t left=HidNpadButton_Left|HidNpadButton_StickLLeft;
- const uint64_t right=HidNpadButton_Right|HidNpadButton_StickLRight;
- const uint64_t up=HidNpadButton_Up|HidNpadButton_StickLUp;
- const uint64_t down=HidNpadButton_Down|HidNpadButton_StickLDown;
+ const uint64_t left=HidNpadButton_Left|HidNpadButton_StickLLeft|HidNpadButton_StickRLeft;
+ const uint64_t right=HidNpadButton_Right|HidNpadButton_StickLRight|HidNpadButton_StickRRight;
+ const uint64_t up=HidNpadButton_Up|HidNpadButton_StickLUp|HidNpadButton_StickRUp;
+ const uint64_t down=HidNpadButton_Down|HidNpadButton_StickLDown|HidNpadButton_StickRDown;
  const uint64_t directions=left|right|up|down;
  while(appletMainLoop()){
   padUpdate(&app_pad);uint64_t held=padGetButtons(&app_pad),k=held&~previous;previous=held;
@@ -1528,36 +1584,46 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
   if((k&HidNpadButton_Minus)&&tab!=SWITCH1_TAB&&selected>=0&&selected<narch&&!busy&&!detail){if(!gt){open_game();draw();present();}if(run_launch())break;dirty=1;previous=padGetButtons(&app_pad);continue;}
   if(k&HidNpadButton_B){if(detail){detail=0;can_play=0;}else if(gt||tab==5||tab==TRANSFER_TAB||tab==EMU_TAB||tab==SWITCH1_TAB){change_tab(0);content_focus=1;}else content_focus=0;dirty=1;k&=~HidNpadButton_A;}
   if(k&(HidNpadButton_L|HidNpadButton_R)){int d=(k&HidNpadButton_R)?1:-1;if(tab==EMU_TAB){emu_system(d);content_focus=1;}else if(gt&&!detail){change_tab(game_tabs[(game_tab_index(tab)+5+d)%5]);content_focus=1;}else if(!gt){change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);content_focus=1;}}
-  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(tab==TRANSFER_TAB){}else if(tab==7)run_refresh();else if(tab==5){want_gpu=!want_gpu;prefs_save();dirty=1;}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else refresh_archives();}
+  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(tab==TRANSFER_TAB){}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;refresh_archives();content_focus=focus;}}
+  if((k&(up|down))&&(k&(left|right)))k&=~(left|right);  /* a stick held diagonally moves one way */
   if(!detail&&(k&directions)){
    if(!content_focus){if(k&(up|down)){int d=(k&down)?1:-1;change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);}else if(k&right)content_focus=1;}
    else if(tab==0&&narch>0&&selected>=0){int cols=grid?4:1;
     if(k&left){if(!grid||selected%4==0)content_focus=0;else select_archive(selected-1);}
     else if(k&right){if(grid)select_archive(clampi(selected+1,0,narch-1));}
-    else if(k&up)select_archive(clampi(selected-cols,0,narch-1));
-    else if(k&down)select_archive(clampi(selected+cols,0,narch-1));}
+    else select_archive(grid_step(selected,narch,cols,(k&down)?1:-1));}
    else if(tab==0&&(k&left))content_focus=0;
-   else if(gt){if(k&(left|right)){int d=(k&right)?1:-1;change_tab(game_tabs[(game_tab_index(tab)+5+d)%5]);content_focus=1;}
+   else if(gt){if(k&(left|right)){int i=game_tab_index(tab)+((k&right)?1:-1);if(i<0)content_focus=0;else if(i<5){change_tab(game_tabs[i]);content_focus=1;}}
     else{int delta=(k&down)?1:-1;if(tab==7)run_scroll(delta);else if(tab==2||tab==3){int count=count_visible();if(count>0)listpos=clampi(listpos+delta,0,count-1);}}}
-   else if(tab==EMU_TAB){int col=emu_pos%EMU_COLS;
-    if((k&left)&&col==0)content_focus=0;
-    else if(emu_list.n){int d=(k&left)?-1:(k&right)?1:(k&up)?-EMU_COLS:(k&down)?EMU_COLS:0;if(d&&emu_pos+d>=0&&emu_pos+d<emu_list.n)emu_pos+=d;else if((k&down)&&emu_pos/EMU_COLS<(emu_list.n-1)/EMU_COLS)emu_pos=emu_list.n-1;}}
-   else if(tab==SWITCH1_TAB){if((k&left)&&ns1_pos%4==0)content_focus=0;else if(ns1_count){int d=(k&left)?-1:(k&right)?1:(k&up)?-4:(k&down)?4:0;ns1_pos=clampi(ns1_pos+d,0,ns1_count-1);ns1_status[0]=0;}}
-   else if((tab==5||tab==TRANSFER_TAB)&&(k&left))content_focus=0;
+   else if(tab==EMU_TAB){
+    if(emu_top||!emu_list.n){  /* the systems */
+     if(k&(left|right)){int i=emu_sys+((k&right)?1:-1);if(i<0)content_focus=0;else if(i<EMU_SYSTEMS){emu_system(i-emu_sys);emu_top=1;}}
+     else if((k&down)&&emu_list.n)emu_top=0;}
+    else if(k&(left|right)){if((k&left)&&emu_pos%EMU_COLS==0)content_focus=0;else emu_pos=clampi(emu_pos+((k&right)?1:-1),0,emu_list.n-1);}
+    else if((k&up)&&emu_pos<EMU_COLS)emu_top=1;
+    else emu_pos=grid_step(emu_pos,emu_list.n,EMU_COLS,(k&down)?1:-1);}
+   else if(tab==SWITCH1_TAB){if((k&left)&&ns1_pos%4==0)content_focus=0;
+    else if(ns1_count){ns1_pos=(k&(left|right))?clampi(ns1_pos+((k&right)?1:-1),0,ns1_count-1):grid_step(ns1_pos,ns1_count,4,(k&down)?1:-1);ns1_status[0]=0;}}
+   else if(tab==5){if(k&left)content_focus=0;else if(k&(up|down))set_pos=clampi(set_pos+((k&down)?1:-1),0,SET_N-1);}
+   else if(tab==TRANSFER_TAB){
+    if(xfer_row){if(k&up)xfer_row=0;else if(k&left)content_focus=0;}
+    else if(k&left){if(xfer_mode)xfer_mode=0;else content_focus=0;}
+    else if((k&right)&&!xfer_mode){xfer_mode=1;mtp_refresh();}
+    else if((k&down)&&xfer_mode)xfer_row=1;}
    dirty=1;input_log(content_focus?"nav content":"nav sidebar",k&directions,tab,listpos);
   }
   if((k&HidNpadButton_ZR)&&gt&&!busy){operation(2);previous=padGetButtons(&app_pad);}
   else if(k&HidNpadButton_X){if(tab==TRANSFER_TAB){
- xfer_mode=!xfer_mode;
+ xfer_mode=!xfer_mode;xfer_row=0;
  if(xfer_mode==1)mtp_refresh();
  dirty=1;
- }else if(tab==SWITCH1_TAB){if(ns1_wait&&ns1_launch(1))break;dirty=1;}else if(tab==7){run_view=(run_view+1)%3;run_load_view();dirty=1;}else if(tab==4){operation(1);previous=padGetButtons(&app_pad);}else if(tab==5){motion=!motion;prefs_save();dirty=1;}
+ }else if(tab==SWITCH1_TAB){if(ns1_wait&&ns1_launch(1))break;dirty=1;}else if(tab==7){run_view=(run_view+1)%3;run_load_view();dirty=1;}else if(tab==4){operation(1);previous=padGetButtons(&app_pad);}else if(tab==5){setting_change(SET_MOTION);}
    else if(tab==1&&run_game_ok){char lang[16];game_lang_get(&run_cfg,lang,sizeof(lang));const char *next=game_lang_next(lang,current_art?current_art->langs:0);
     mkdir(LOADER_DIR,0777);mkdir(run_home,0777);
-    if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),"Language: %s (from the next start)",next[0]?game_langs[li].name:"the console's");}
+    if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),T("Language: %s (from the next start)"),next[0]?T(game_langs[li].name):T("the console's"));}
     else snprintf(state,sizeof(state),"The language could not be written to the game's game.cfg");
     run_refresh();dirty=1;}}
-  else if(k&HidNpadButton_A){if(tab==TRANSFER_TAB&&xfer_mode==1){content_focus=1;if(mtp_running)mtp_stop_integrated();else mtp_launch();dirty=1;}else if(!content_focus&&!gt){content_focus=1;dirty=1;}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_launch())break;dirty=1;}else if(tab==5){grid=!grid;prefs_save();dirty=1;}else if(tab==2||tab==3){if(detail){
+  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(mtp_running)mtp_stop_integrated();else mtp_launch();dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
 #ifdef NX2_MEDIA
  if(tab==3&&can_play){video_player();previous=padGetButtons(&app_pad);}else
 #endif

@@ -17,7 +17,7 @@ static unsigned char ns1_ready[NS1_MAX];  /* its folder is there: it starts with
 static int ns1_count,ns1_pos;
 static int ns1_ends(const char *s,const char *end){size_t n=strlen(s),m=strlen(end);return n>=m&&!strcasecmp(s+n-m,end);}
 static const char *ns1_kind(const char *name){
- if(ns1_ends(name,".nuplay"))return "Unpacked";
+ if(ns1_ends(name,".nuplay"))return T("Unpacked");
  size_t n=strlen(name);
  if(n>4&&!strcmp(name+n-4,".001"))n-=4;
  if(n<=4)return NULL;

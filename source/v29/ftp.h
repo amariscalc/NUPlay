@@ -89,10 +89,10 @@ static void ftp_finish(Ftp *s,FtpConn *c){
  int64_t sz=ftp_size(part);unsigned char h[0x80];FILE *g=ok?fopen(part,"rb"):NULL;int whole=0;
  if(g){whole=fread(h,1,sizeof(h),g)==sizeof(h)&&!memcmp(h,"NUP\x01",4)&&sz>=0&&(uint64_t)sz==((uint64_t)h[64]|(uint64_t)h[65]<<8|(uint64_t)h[66]<<16|(uint64_t)h[67]<<24|(uint64_t)h[68]<<32|(uint64_t)h[69]<<40|(uint64_t)h[70]<<48|(uint64_t)h[71]<<56);fclose(g);}
  double secs=ftp_now()-c->t0;double mb=(double)(c->done)/1e6;
- if(!ok){ftp_reply(c,"451 Could not write to the card (full?)");ftp_note(s,"%s: could not be written (card full?)",c->name);}
- else if(!whole){ftp_reply(c,"226 Received; not a whole NUP yet: kept as %s.part (resume to finish it)",c->name);ftp_note(s,"%s: %.0f MB in, not whole yet (kept as .part)",c->name,(double)(sz>0?sz:0)/1e6);}
- else{remove(full);if(rename(part,full)){ftp_reply(c,"451 Received, but could not be named %s",c->name);ftp_note(s,"%s: received, could not be renamed",c->name);}
-  else{ftp_reply(c,"226 Received: %s is in the games folder",c->name);s->received++;ftp_note(s,"%s: %.0f MB in %.0f s (%.1f MB/s) - ready",c->name,(double)sz/1e6,secs,secs>0?mb/secs:0);}}
+ if(!ok){ftp_reply(c,"451 Could not write to the card (full?)");ftp_note(s,T("%s: could not be written (card full?)"),c->name);}
+ else if(!whole){ftp_reply(c,"226 Received; not a whole NUP yet: kept as %s.part (resume to finish it)",c->name);ftp_note(s,T("%s: %.0f MB in, not whole yet (kept as .part)"),c->name,(double)(sz>0?sz:0)/1e6);}
+ else{remove(full);if(rename(part,full)){ftp_reply(c,"451 Received, but could not be named %s",c->name);ftp_note(s,T("%s: received, could not be renamed"),c->name);}
+  else{ftp_reply(c,"226 Received: %s is in the games folder",c->name);s->received++;ftp_note(s,T("%s: %.0f MB in %.0f s (%.1f MB/s) - ready"),c->name,(double)sz/1e6,secs,secs>0?mb/secs:0);}}
 }
 static void ftp_command(Ftp *s,FtpConn *c,char *line){
  char *arg=strchr(line,' ');if(arg){*arg++=0;while(*arg==' ')arg++;}else arg=line+strlen(line);
@@ -130,7 +130,7 @@ static void ftp_command(Ftp *s,FtpConn *c,char *line){
  else if(!strcmp(line,"DELE")){if(!ftp_name(arg,name,sizeof(name),1)){ftp_reply(c,"550 Only .nup files");return;}
   if(ftp_taken(s,c,name)){ftp_reply(c,"450 It is being received");return;}
   int gone=0;ftp_path(s,p,sizeof(p),name,0);gone|=!remove(p);ftp_path(s,p,sizeof(p),name,1);gone|=!remove(p);
-  if(gone){ftp_reply(c,"250 Removed");ftp_note(s,"%s: removed",name);}else ftp_reply(c,"550 No such file");}
+  if(gone){ftp_reply(c,"250 Removed");ftp_note(s,T("%s: removed"),name);}else ftp_reply(c,"550 No such file");}
  else if(!strcmp(line,"STOR")||!strcmp(line,"APPE")){
   if(c->pfd<0&&c->dfd<0){ftp_reply(c,"425 Use PASV first");return;}
   if(!ftp_name(arg,name,sizeof(name),1)){ftp_reply(c,"553 Only .nup files go to the games folder");c->rest=0;return;}
@@ -145,14 +145,14 @@ static void ftp_command(Ftp *s,FtpConn *c,char *line){
   if(!c->f){ftp_reply(c,"553 Can't write %s",name);return;}
   setvbuf(c->f,NULL,_IOFBF,1u<<20);snprintf(c->name,sizeof(c->name),"%s",name);c->done=from;c->t0=c->last_t=ftp_now();c->last_done=from;c->speed=0;
   c->want=3;ftp_reply(c,"150 Send %s%s",name,from?" (resumed)":"");
-  ftp_note(s,"%s: receiving%s",name,from?" (resumed)":"");}
- else if(!strcmp(line,"ABOR")){if(c->f){fclose(c->f);c->f=NULL;ftp_note(s,"%s: stopped, kept as .part",c->name);}ftp_end_data(c);ftp_reply(c,"226 Stopped");}
+  ftp_note(s,T("%s: receiving%s"),name,from?T(" (resumed)"):"");}
+ else if(!strcmp(line,"ABOR")){if(c->f){fclose(c->f);c->f=NULL;ftp_note(s,T("%s: stopped, kept as .part"),c->name);}ftp_end_data(c);ftp_reply(c,"226 Stopped");}
  else if(!strcmp(line,"QUIT")){ftp_reply(c,"221 Bye");ftp_close(&c->cfd);}
  else ftp_reply(c,"502 Not here");
 }
 static void ftp_conn_reset(FtpConn *c){memset(c,0,sizeof(*c));c->cfd=c->pfd=c->dfd=-1;}
 static void ftp_conn_gone(Ftp *s,FtpConn *c,const char *why){
- if(c->f){fclose(c->f);c->f=NULL;ftp_note(s,"%s: %s, kept as .part",c->name,why);}
+ if(c->f){fclose(c->f);c->f=NULL;ftp_note(s,T("%s: %s, kept as .part"),c->name,why);}
  ftp_end_data(c);ftp_close(&c->cfd);ftp_conn_reset(c);
 }
 static __attribute__((unused)) int ftp_start(Ftp *s,const char *root,int port){
@@ -162,7 +162,7 @@ static __attribute__((unused)) int ftp_start(Ftp *s,const char *root,int port){
  struct sockaddr_in a;memset(&a,0,sizeof(a));a.sin_family=AF_INET;a.sin_port=htons((uint16_t)port);a.sin_addr.s_addr=htonl(INADDR_ANY);int one=1;
  if(s->lfd>=0)setsockopt(s->lfd,SOL_SOCKET,SO_REUSEADDR,&one,sizeof(one));
  if(!s->buf||s->lfd<0||bind(s->lfd,(struct sockaddr*)&a,sizeof(a))||listen(s->lfd,FTP_CONNS)){
-  snprintf(s->status,sizeof(s->status),"The port %d could not be opened (%s)",port,strerror(errno));ftp_close(&s->lfd);free(s->buf);s->buf=NULL;return 0;}
+  snprintf(s->status,sizeof(s->status),T("The port %d could not be opened (%s)"),port,strerror(errno));ftp_close(&s->lfd);free(s->buf);s->buf=NULL;return 0;}
  ftp_nonblock(s->lfd,1);s->on=1;snprintf(s->status,sizeof(s->status),"Waiting for a computer");return 1;
 }
 static __attribute__((unused)) void ftp_stop(Ftp *s){for(int i=0;i<FTP_CONNS;i++)if(s->c[i].cfd>=0)ftp_conn_gone(s,&s->c[i],"NUPlay's Transfer closed");ftp_close(&s->lfd);free(s->buf);s->buf=NULL;s->on=0;s->cfd=-1;s->clients=0;}
@@ -178,7 +178,7 @@ static int ftp_conn_step(Ftp *s,FtpConn *c,double until){
    if(k>0){if(c->f&&fwrite(s->buf,1,(size_t)k,c->f)!=(size_t)k){fclose(c->f);c->f=NULL;}c->done+=(uint64_t)k;if(ftp_now()>=until)break;continue;}
    if(k==0){ftp_end_data(c);ftp_finish(s,c);break;}
    if(errno==EAGAIN||errno==EWOULDBLOCK)break;
-   ftp_end_data(c);if(c->f){fclose(c->f);c->f=NULL;}ftp_reply(c,"426 The connection was lost: kept as .part");ftp_note(s,"%s: connection lost, kept as .part",c->name);break;}
+   ftp_end_data(c);if(c->f){fclose(c->f);c->f=NULL;}ftp_reply(c,"426 The connection was lost: kept as .part");ftp_note(s,T("%s: connection lost, kept as .part"),c->name);break;}
   double t=ftp_now();if(t-c->last_t>=1){c->speed=(double)(c->done-c->last_done)/(t-c->last_t);c->last_t=t;c->last_done=c->done;}
  }
  /* a command, when there is a whole line */
