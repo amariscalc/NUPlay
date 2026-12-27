@@ -1,6 +1,6 @@
 --- a/source/main.cpp
 +++ b/source/main.cpp
-@@ -57,12 +57,35 @@
+@@ -57,12 +57,39 @@
  /* ---------------- Constants (as in sw2nes.js) ---------------- */
  // ROM folder: sdmc:/roms/nes by default (the shared roms/<system> layout that
  // RetroArch users and frontends use); any folder can be chosen in Settings.
@@ -21,6 +21,9 @@
 +// This is the last thing that runs, in the place of the return to the loader. Like the loader when a program
 +// returns, it has kaiHEN's RO unmap the code made while running (JIT): RO keeps a view of it that it can't remove once the process
 +// is gone, and the memory would stay taken for the next start of hbmenu.
++// The console only gives time for this because of appletLockExit (up to 15 seconds); without it, it ends the program at once. The
++// wait is given back at the end, through a session of its own: libounce has closed the others by then.
++static Service closingApplet;
 +static void NX_NORETURN closingExit(int) {
 +  const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));  // the loader's own: it is not closed here
 +  if (session != INVALID_HANDLE) {
@@ -31,6 +34,7 @@
 +    u64 count = 0;
 +    serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
 +  }
++  if (serviceIsActive(&closingApplet)) serviceDispatch(&closingApplet, 2 /* UnlockExit */);
 +  svcExitProcess();
 +  __builtin_unreachable();
 +}
@@ -39,7 +43,7 @@
  static double NES_RATE = 59.94;  // the running game's frame rate (59.94 NTSC, 50 PAL)
  // Npad button bits (the same values the JS app uses).
  enum { B_A = 1, B_B = 2, B_X = 4, B_Y = 8, B_L = 64, B_R = 128, B_PLUS = 1024, B_MINUS = 2048,
-@@ -1921,7 +1944,7 @@
+@@ -1921,7 +1948,7 @@
        opt("Slot", [] { vector<string> a; for (int n = 1; n <= SLOT_COUNT; n++) a.push_back(slotLabel(n)); return a; },
            [] { return stateSlot - 1; }, [](int v) { stateSlot = v + 1; }),
        act("Reset", [] { C->reset(0); closeMenu(); showToast("Reset"); }),
@@ -48,7 +52,7 @@
        opt("Run-ahead", [] { return RUN_AHEADS; }, [] { return runAhead; }, [](int v) { runAhead = v; }, saveSettings),
        opt("Stats", [] { return STATS_LEVELS; }, [] { return statsLevel; }, [](int v) { statsLevel = v; }, [] { resetGraph(); saveSettings(); }),
        opt("Widescreen", [] { return OFF_ON; }, [] { return contains(widescreenGames, running->name) ? 1 : 0; },
-@@ -4221,9 +4244,26 @@
+@@ -4221,9 +4248,27 @@
      }
    }
  
@@ -72,16 +76,19 @@
  
 -  while (appletMainLoop() && !quitApp) {
 +  appletHook(&closingHook, [](AppletHookType hook, void*) { if (hook == AppletHookType_OnExitRequest) closing = true; }, nullptr);
++  appletLockExit();
 +  while (appletMainLoop() && !quitApp && !closing) {
      if (autoTest && !autoNoActivity) {
        const double activityNow = nowMs();
        if (activityNow >= autoActivityNext) {
-@@ -4644,6 +4684,14 @@
+@@ -4644,6 +4689,16 @@
  #endif
    gfx::shutdown();
    record("exit");
 +  appletUnhook(&closingHook);
++  if (!closing) appletUnlockExit();  // the next program is in this same process
 +  if (closing) {
++    serviceClone(appletGetServiceSession_SelfController(), &closingApplet);
 +    envSetExitFuncPtr(closingExit);
 +    record("closed from the HOME menu");
 +  } else if (!nuplayMenu.empty() && envHasNextLoad()) {  // NUPlay: back to it

@@ -130,7 +130,7 @@ index 31f03bd..c4b4b55 100644
  
  #include <cstdlib>
  #include <unistd.h>
-@@ -187,6 +188,25 @@ static double g_lastCursorMoveTime = 0.0;
+@@ -187,6 +188,30 @@ static double g_lastCursorMoveTime = 0.0;
  
  static std::atomic<bool> g_QuitRequested{false};
  static std::atomic<bool> g_RestartRequested{false};
@@ -139,6 +139,9 @@ index 31f03bd..c4b4b55 100644
 +// Closed from the HOME menu: the last thing that runs, in the place of the return to the loader. Like the loader when a program
 +// returns, it has kaiHEN's RO unmap the code made while running (JIT): RO keeps a view of it that it can't remove once the process
 +// is gone, and the memory would stay taken for the next start of hbmenu.
++// The console only gives time for this because of appletLockExit (up to 15 seconds); without it, it ends the program at once. The
++// wait is given back at the end, through a session of its own: libounce has closed the others by then.
++static Service g_ClosingApplet;
 +static void NX_NORETURN ClosingExit(int) {
 +	const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));  // the loader's own: it is not closed here
 +	if (session != INVALID_HANDLE) {
@@ -149,6 +152,8 @@ index 31f03bd..c4b4b55 100644
 +		u64 count = 0;
 +		serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
 +	}
++	if (serviceIsActive(&g_ClosingApplet))
++		serviceDispatch(&g_ClosingApplet, 2 /* UnlockExit */);
 +	svcExitProcess();
 +	__builtin_unreachable();
 +}
@@ -156,7 +161,7 @@ index 31f03bd..c4b4b55 100644
  #if PPSSPP_PLATFORM(SWITCH)
  static std::string g_restartParams;
  static std::string g_switchExecutablePath;
-@@ -2277,6 +2297,38 @@ void UpdateSDLCursor() {
+@@ -2277,6 +2302,43 @@ void UpdateSDLCursor() {
  #endif
  int main(int argc, char *argv[]) {
  	TimeInit();
@@ -182,9 +187,14 @@ index 31f03bd..c4b4b55 100644
 +			g_QuitRequested = true;
 +		}
 +	}, nullptr);
++	appletLockExit();
 +	atexit([] {
-+		if (g_ClosingRequested)
++		if (g_ClosingRequested) {
++			serviceClone(appletGetServiceSession_SelfController(), &g_ClosingApplet);
 +			envSetExitFuncPtr(ClosingExit);
++		} else {
++			appletUnlockExit();  // the next program is in this same process
++		}
 +	});
 +	if (!nuplayMenu.empty()) {
 +		atexit([] {
@@ -195,7 +205,7 @@ index 31f03bd..c4b4b55 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	std::string restartHandoff = SwitchTakeRestartHandoff();
-@@ -2292,6 +2344,10 @@ int main(int argc, char *argv[]) {
+@@ -2292,6 +2354,10 @@ int main(int argc, char *argv[]) {
  		// Continue with launch.
  		break;
  	}
@@ -206,7 +216,7 @@ index 31f03bd..c4b4b55 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	if (!restartHandoff.empty()) {
-@@ -3020,7 +3076,7 @@ int main(int argc, char *argv[]) {
+@@ -3020,7 +3086,7 @@ int main(int argc, char *argv[]) {
  	} // if (!(g_QuitRequested || g_RestartRequested))
  
  #ifdef __SWITCH2__

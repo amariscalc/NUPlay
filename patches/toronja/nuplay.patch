@@ -21,10 +21,10 @@ index 5b7d6a1..edc6713 100644
  )
  
 diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
-index 819793c..b403e2f 100644
+index 819793c..ef6ecf4 100644
 --- a/src/citra_switch/citra_switch.cpp
 +++ b/src/citra_switch/citra_switch.cpp
-@@ -473,19 +473,53 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
+@@ -473,19 +473,79 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
      return held;
  }
  
@@ -33,11 +33,9 @@ index 819793c..b403e2f 100644
 +// only once, to whichever loop asks next, and is true again after that.
 +bool s_close_requested = false;
 +
-+void OnAppletEvent(AppletHookType hook, void*) {
-+    if (hook == AppletHookType_OnExitRequest) {
-+        s_close_requested = true;
-+    }
-+}
++// What tells the console to stop waiting for the app. It is a session of its own, because libnx has
++// closed the others by the time CloseProcess runs.
++Service s_close_applet{};
 +
 +// The last thing that runs when the console closes the app, in the place of the return to the
 +// loader. Like the loader when a program returns, it has kaiHEN's RO unmap the code made while
@@ -55,8 +53,36 @@ index 819793c..b403e2f 100644
 +        serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count,
 +                             .in_send_pid = true);
 +    }
++    if (serviceIsActive(&s_close_applet)) {
++        serviceDispatch(&s_close_applet, 2 /* UnlockExit */);
++    }
 +    svcExitProcess();
 +    __builtin_unreachable();
++}
++
++// The console waits 15 seconds for an app that asked for it (appletLockExit), and then ends it
++// without letting it run anything else. If closing the game takes that long, this gives the memory
++// back and ends the app first.
++constexpr u64 CloseLimitNs = 10'000'000'000;
++Thread s_close_limit_thread;
++
++void CloseLimit(void*) {
++    svcSleepThread(CloseLimitNs);
++    SWITCH2_BOOT_MARK("C! closing takes too long: ending now");
++    CloseProcess(0);
++}
++
++void OnAppletEvent(AppletHookType hook, void*) {
++    if (hook != AppletHookType_OnExitRequest || s_close_requested) {
++        return;
++    }
++    s_close_requested = true;
++    SWITCH2_BOOT_MARK("C1 the console asks to close");
++    serviceClone(appletGetServiceSession_SelfController(), &s_close_applet);
++    if (R_SUCCEEDED(threadCreate(&s_close_limit_thread, CloseLimit, nullptr, nullptr, 0x8000, 0x2B,
++                                 -2))) {
++        threadStart(&s_close_limit_thread);
++    }
 +}
 +
 +// False when the game did not start: the reason is then in the library's notice.
@@ -80,7 +106,7 @@ index 819793c..b403e2f 100644
          while (appletMainLoop()) {
              // Blocks
              SwitchFrontend::PumpKeyboard();
-@@ -544,6 +578,9 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -544,6 +604,9 @@ void RunGame(PadState& pad, const std::string& rom) {
              }
  
              const bool menu_open = SwitchFrontend::IsQuickMenuOpen();
@@ -90,7 +116,7 @@ index 819793c..b403e2f 100644
  
              // GameShare prototype: a connected receiver plays too.
              SwitchFrontend::GameShare::MergeRemoteInput(state);
-@@ -600,9 +637,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -600,9 +663,25 @@ void RunGame(PadState& pad, const std::string& rom) {
                  using SwitchFrontend::ButtonMask;
                  using SwitchFrontend::GetMapping;
                  using SwitchFrontend::MappableControl;
@@ -119,7 +145,7 @@ index 819793c..b403e2f 100644
                  }
                  // The button bound to Toggle Touch Pointer (L3 by default) toggles pointer mode.
                  if ((input_pressed & ButtonMask(GetMapping(MappableControl::TogglePointer))) != 0) {
-@@ -631,6 +684,7 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -631,6 +710,7 @@ void RunGame(PadState& pad, const std::string& rom) {
                  "Artic connection failed. Please check the address and tool/server version");
          } else if (SwitchFrontend::LoadFailed()) {
              SwitchFrontend::SetMenuNotice("Couldn't launch. Please check keys/ROM");
@@ -127,7 +153,7 @@ index 819793c..b403e2f 100644
          } else if (rom.starts_with("articinio://") || rom.starts_with("articinin://")) {
              const auto installed = SwitchFrontend::GetSystemFileSetupState();
              const bool complete =
-@@ -647,11 +701,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -647,11 +727,25 @@ void RunGame(PadState& pad, const std::string& rom) {
      // Make sure a lingering overlay never survives into the next game or the library menu.
      SwitchFrontend::CloseQuickMenu();
      SwitchFrontend::DestroyWindow();
@@ -153,7 +179,7 @@ index 819793c..b403e2f 100644
      MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
      SWITCH2_BOOT_MARK("01 main entered");
      SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
-@@ -688,16 +756,26 @@ int main(int argc, char* argv[]) {
+@@ -688,16 +782,32 @@ int main(int argc, char* argv[]) {
      SwitchFrontend::InitializeInput();
      SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
  
@@ -166,6 +192,12 @@ index 819793c..b403e2f 100644
 +
 +    AppletHookCookie close_hook{};
 +    appletHook(&close_hook, OnAppletEvent, nullptr);
++    // Without this the console ends the app at once when it is closed, and CloseProcess never runs.
++    const Result lock_result = appletLockExit();
++    if (R_FAILED(lock_result)) {
++        std::printf("Warning: appletLockExit failed: %#x\n", lock_result);
++        SWITCH2_BOOT_MARK("04b appletLockExit FAILED");
++    }
 +
      std::string pending_rom = (argc > 1 && argv[1] != nullptr) ? argv[1] : std::string{};
  
@@ -182,7 +214,7 @@ index 819793c..b403e2f 100644
                  SwitchFrontend::GameShare::StopLobby(); // Before the sockets go.
                  break;
              }
-@@ -706,7 +784,10 @@ int main(int argc, char* argv[]) {
+@@ -706,7 +816,10 @@ int main(int argc, char* argv[]) {
  
          if (!rom.empty()) {
              SwitchFrontend::RecordLastGame(rom);
@@ -194,7 +226,7 @@ index 819793c..b403e2f 100644
          }
      }
  
-@@ -722,5 +803,13 @@ int main(int argc, char* argv[]) {
+@@ -722,5 +835,17 @@ int main(int argc, char* argv[]) {
      if (have_socket) {
          socketExit();
      }
@@ -203,8 +235,12 @@ index 819793c..b403e2f 100644
 +        // The console waits for this process to end: starting another program in it would leave
 +        // a black screen. It then ends as hbmenu does: libnx closes everything first.
 +        envSetExitFuncPtr(CloseProcess);
-+    } else if (from_nuplay) {
-+        envSetNextLoad(menu_nro.c_str(), ("\"" + menu_nro + "\"").c_str());
++        SWITCH2_BOOT_MARK("C2 closed: ending the process");
++    } else {
++        appletUnlockExit(); // The next program is in this same process.
++        if (from_nuplay) {
++            envSetNextLoad(menu_nro.c_str(), ("\"" + menu_nro + "\"").c_str());
++        }
 +    }
      return 0;
  }

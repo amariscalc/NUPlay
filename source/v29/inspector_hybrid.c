@@ -1463,6 +1463,9 @@ static int integrated_gb_launch(const EmuSystem *s, char *game)
     using_gpu = 0;
 
     int rc = integrated_runner(s)(3, args);
+#ifndef HOST_TEST
+    appletLockExit();  /* (the emulator gave it back as it ended: closing.h) */
+#endif
 
     NWindow *win = nwindowGetDefault();
     if (!win)
