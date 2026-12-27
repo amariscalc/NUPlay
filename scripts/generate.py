@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory(prefix='aurora05-',dir='.') as tmp:
     m=re.sub(r'^TARGET := .*$', 'TARGET := '+str(t/'NUPlay'),m,flags=re.M)
     m=m.replace('source/v29/inspector_hybrid.c',str(t/'inspector.c')).replace('source/v29/aurora_version.h',str(t/'aurora_version.h')).replace('Makefile.hybrid',str(t/'Makefile'))
     m=m.replace('CPPFLAGS +=','CPPFLAGS += -Isource/v29 ')
-    m,n=re.subn(r'^>nacptool --create .*$', '>nacptool --create "NUPlay Aurora" "amariscalc, Riky_Xerez" "'+v+'" $@',m,flags=re.M)
+    m,n=re.subn(r'^>nacptool --create .*$', '>nacptool --create "NUPlay Aurora" "Amariscalc y Riky_Xerez" "'+v+'" $@',m,flags=re.M)
     check(n==1 and 'TARGET := '+str(t) in m,'Makefile no reconocido')
     (t/'Makefile').write_text(m)
     b=b.replace('Makefile.hybrid',str(t/'Makefile')).replace('reports-v29/build-hybrid.log',str(out/'docker.log'))
