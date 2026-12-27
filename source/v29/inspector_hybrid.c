@@ -838,8 +838,8 @@ static void draw_run(void){  /* the Log tab: the loader's last run */
 }
 /* MTP inside Transfer: the ounce-mtp responder (asuasu/ounce-mtp) in its own thread. The loop follows its main.c */
 enum {MTP_OFF,MTP_WAITING,MTP_CONNECTED,MTP_FAILED};
-static int mtp_have,mtp_open,mtp_drawn=-1;       /* mtp_open: the thread exists and must be joined */
-static volatile int mtp_running,mtp_state,mtp_seen; /* mtp_seen: a computer connected, so files may have changed */
+static int mtp_have,mtp_open,mtp_drawn=-1,mtp_link_drawn=-2;       /* mtp_open: the thread exists and must be joined */
+static volatile int mtp_running,mtp_state,mtp_seen,mtp_link=-1,mtp_top; /* mtp_seen: a computer connected, so files may have changed */
 static volatile uint32_t mtp_error;
 static Thread mtp_thread_handle;
 static void mtp_refresh(void){
@@ -859,10 +859,10 @@ static void mtp_thread(void *arg){
   int st=usbMtpState();
   if(st<0||(st==UsbState_Detached&&last!=UsbState_Detached)){
    posted=0;mtpReset();usbMtpExit();mtp_state=MTP_WAITING;
-   if(R_FAILED(usbMtpInit()))svcSleepThread(500000000LL);
-   last=usbMtpState();continue;
+   rc=usbMtpInit();mtp_error=rc;if(R_FAILED(rc))svcSleepThread(500000000LL);
+   mtp_link=last=usbMtpState();continue;
   }
-  last=st;
+  mtp_link=last=st;if(st>mtp_top&&st<=UsbState_Configured)mtp_top=st;
   if(!usbMtpConfigured()){
    if(posted){usbMtpReadCancel();posted=0;}
    if(mtp_state==MTP_CONNECTED)mtpReset();
@@ -890,7 +890,7 @@ static void mtp_stop_integrated(void){
 static int mtp_launch(void){
  if(mtp_running)return 1;
  mtp_stop_integrated();  /* one that ended by itself */
- dirty=1;mtp_error=0;mtp_state=MTP_WAITING;mtp_running=1;
+ dirty=1;mtp_error=0;mtp_link=-1;mtp_top=0;mtp_state=MTP_WAITING;mtp_running=1;
  Result rc=threadCreate(&mtp_thread_handle,mtp_thread,NULL,NULL,0x10000,0x2C,-2);
  if(R_SUCCEEDED(rc)){rc=threadStart(&mtp_thread_handle);if(R_FAILED(rc))threadClose(&mtp_thread_handle);}
  if(R_FAILED(rc)){mtp_running=0;mtp_error=rc;mtp_state=MTP_FAILED;return 0;}
@@ -917,13 +917,17 @@ static void draw_transfer(void){
   mtp_refresh();
   aurora_card(266,206,964,150,mtp_have,ACCENT);
   text(290,222,900,"USB / MTP connection",1,WHITE);
-  int st=mtp_state,on=st==MTP_WAITING||st==MTP_CONNECTED;mtp_drawn=st;
+  int st=mtp_state,on=st==MTP_WAITING||st==MTP_CONNECTED,link=mtp_link;mtp_drawn=st;mtp_link_drawn=link;
   if(st==MTP_CONNECTED){
    text(290,258,900,"Status: connected to the computer",1,GREEN);
    text(290,288,900,"Open \"Nintendo Switch 2\" on the computer. Leaving this screen stops the transfer.",0,MUTED);
   }else if(on){
    text(290,258,900,"Status: waiting for the computer",1,CYAN);
-   text(290,288,900,"Connect the console with a USB data cable.",0,MUTED);
+   text(290,288,900,"Use the USB-C port on the bottom of the console and a USB data cable.",0,MUTED);
+   /* the raw usb:ds state (UsbState) tells a cable or port without data from a computer that does not set the device up */
+   if(mtp_error)snprintf(v,sizeof(v),"USB error %08X, trying again",(unsigned)mtp_error);
+   else snprintf(v,sizeof(v),"USB state %d (highest %d): %s",link,mtp_top,link<=UsbState_Detached?"no connection seen":link<=UsbState_Powered?"power only, no data from the computer":link==UsbState_Suspended?"suspended by the computer":"the computer is setting it up");
+   text(274,370,950,v,1,CYAN);
   }else if(st==MTP_FAILED){
    snprintf(v,sizeof(v),"Status: USB could not start (%08X)",(unsigned)mtp_error);text(290,258,900,v,1,RED);
    text(290,288,900,"Press A to try again.",0,MUTED);
@@ -1528,7 +1532,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
   /* Files and Media need the game's contents: read once when one of them is opened */
   if((tab==2||tab==3)&&!index_ok&&!busy&&index_try!=selected){index_try=selected;operation(0);previous=padGetButtons(&app_pad);}
   if(tab==TRANSFER_TAB&&xfer.on){ftp_poll(&xfer,xfer.busy?0.04:0.004);if(now()-xfer_drawn>0.25){dirty=1;xfer_drawn=now();}}
-  if(tab==TRANSFER_TAB&&xfer_mode==1&&mtp_state!=mtp_drawn)dirty=1;
+  if(tab==TRANSFER_TAB&&xfer_mode==1&&(mtp_state!=mtp_drawn||mtp_link!=mtp_link_drawn))dirty=1;
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
 
 #ifdef NX2_GPU
