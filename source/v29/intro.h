@@ -75,22 +75,26 @@ static void intro_draw(double t){
 }
 #ifndef UI_PREVIEW
 static int touch_press(int *x,int *y);
+static void input_log(const char *kind,uint64_t k,int x,int y);
 /* the buttons held when it ends, so that the one that skipped it does nothing else */
 static uint64_t intro_run(void){
  uint32_t *from=malloc((size_t)W*H*4),*to=malloc((size_t)W*H*4);
- double start=now(),t;int x,y,skip=0;
+ double start=now(),t;int x,y,skip=0,frames=0;
  transition=0;  /* (no screen change of its own meanwhile) */
  padUpdate(&app_pad);uint64_t held=padGetButtons(&app_pad);
  while(from&&to&&!skip&&(t=now()-start)<INTRO_TIME&&appletMainLoop()){
   intro_draw(t);if(!present())break;
   padUpdate(&app_pad);uint64_t was=held;held=padGetButtons(&app_pad);
-  skip=(held&~was)!=0||touch_press(&x,&y);
+  /* (the press that opened NUPlay may still be held, and be seen only now) */
+  int touched=touch_press(&x,&y);if(t>.6)skip=(held&~was)!=0||touched;
+  frames++;
  }
  if(from&&to){
   memcpy(from,screen,(size_t)W*H*4);draw();memcpy(to,screen,(size_t)W*H*4);
   start=now();double fade=skip?.15:INTRO_FADE;
   while((t=(now()-start)/fade)<1&&appletMainLoop()){unsigned v=(unsigned)(intro_step(t,0,1)*255);for(size_t i=0;i<(size_t)W*H;i++)screen[i]=mix(from[i],to[i],v);if(!present())break;}
  }
+ input_log(skip?"intro skipped":"intro shown",held,frames,from&&to);  /* (x: its frames) */
  free(from);free(to);dirty=1;
  padUpdate(&app_pad);return padGetButtons(&app_pad);
 }

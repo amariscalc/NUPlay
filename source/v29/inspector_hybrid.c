@@ -1578,6 +1578,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
   if(b){came_back=1;char line[64]="";if(fgets(line,sizeof(line),b)){if(sscanf(line,"emulators %d %d",&sy,&pos)==2&&sy>=0&&sy<EMU_SYSTEMS){emu_sys=sy;emu_pos=pos;change_tab(EMU_TAB);content_focus=1;}
    else if(sscanf(line,"switch1 %d",&pos)==1){change_tab(SWITCH1_TAB);if(pos>=0&&pos<ns1_count)ns1_pos=pos;content_focus=1;}}fclose(b);remove(ROOT "/back-to.txt");}}  /* (and from a Switch game) */
  input_log("ready",0,0,0);
+ if(!motion||came_back)input_log(came_back?"no intro: back from a game":"no intro: animations off",0,0,0);
  uint64_t previous=motion&&!came_back?intro_run():0,previous_dirs=0;  /* (no opening on the way back from a game) */
  double repeat_at=0;
  const uint64_t left=HidNpadButton_Left|HidNpadButton_StickLLeft|HidNpadButton_StickRLeft;
