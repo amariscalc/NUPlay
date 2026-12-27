@@ -82,7 +82,7 @@ static uint64_t intro_run(void){
  double start=now(),t;int x,y,skip=0,frames=0;
  transition=0;  /* (no screen change of its own meanwhile) */
  padUpdate(&app_pad);uint64_t held=padGetButtons(&app_pad);
- while(from&&to&&!skip&&(t=now()-start)<INTRO_TIME&&appletMainLoop()){
+ while(from&&to&&!skip&&(t=now()-start)<INTRO_TIME&&app_running()){
   intro_draw(t);if(!present())break;
   padUpdate(&app_pad);uint64_t was=held;held=padGetButtons(&app_pad);
   /* (the press that opened NUPlay may still be held, and be seen only now) */
@@ -92,7 +92,7 @@ static uint64_t intro_run(void){
  if(from&&to){
   memcpy(from,screen,(size_t)W*H*4);draw();memcpy(to,screen,(size_t)W*H*4);
   start=now();double fade=skip?.15:INTRO_FADE;
-  while((t=(now()-start)/fade)<1&&appletMainLoop()){unsigned v=(unsigned)(intro_step(t,0,1)*255);for(size_t i=0;i<(size_t)W*H;i++)screen[i]=mix(from[i],to[i],v);if(!present())break;}
+  while((t=(now()-start)/fade)<1&&app_running()){unsigned v=(unsigned)(intro_step(t,0,1)*255);for(size_t i=0;i<(size_t)W*H;i++)screen[i]=mix(from[i],to[i],v);if(!present())break;}
  }
  input_log(skip?"intro skipped":"intro shown",held,frames,from&&to);  /* (x: its frames) */
  free(from);free(to);dirty=1;

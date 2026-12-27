@@ -33,6 +33,7 @@
 #include "libretro.h"
 #ifndef HOST_TEST
 #include <switch.h>
+#include "closing.h"
 #include <unistd.h>
 #define SD "sdmc:"
 /* newlib declares sysconf but libnx/libounce don't give it, and the core asks it the page size (the recompiler) and the number
@@ -969,7 +970,7 @@ static void message_screen(const char *line1, const char *line2, double seconds)
     double end = now_s() + seconds;
     while (now_s() < end) {
 #ifndef HOST_TEST
-        if (!appletMainLoop()) break;
+        if (!app_running()) break;
         input_read();
         if (g_held[0] & (B_A | B_B | B_PLUS)) break;
 #endif
@@ -1089,7 +1090,7 @@ static void menu_run(void)
     card_flush(1);
     rtc_save();
     logf_("menu opened\n");
-    while (appletMainLoop()) {
+    while (app_running()) {
         input_read();
         uint64_t k = g_held[0] & ~prev;
         prev = g_held[0];
@@ -1101,7 +1102,7 @@ static void menu_run(void)
         svcSleepThread(10000000);
     }
     /* the buttons still held aren't given to the game until they are let go */
-    while (appletMainLoop()) { input_read(); if (!(g_held[0] & (B_A | B_B | MENU_COMBO))) break; svcSleepThread(10000000); }
+    while (app_running()) { input_read(); if (!(g_held[0] & (B_A | B_B | MENU_COMBO))) break; svcSleepThread(10000000); }
     g_menu_wanted = 0;
 }
 #endif
@@ -1166,6 +1167,7 @@ static void integrated_cleanup(void)
     g_glyphs = NULL;
 
 #ifndef HOST_TEST
+    closing_end();
     for (int i = 0; i < AU_SLOTS; i++) {
         free(g_au_data[i]);
         g_au_data[i] = NULL;
@@ -1241,6 +1243,7 @@ int nuplay_psp_run(int argc, char **argv)
         if (!strncmp(argv[i], "shot=", 5)) host_shot = argv[i] + 5;
     }
 #else
+    closing_watch();
     padConfigureInput(2, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&g_pad[0]);
     padInitialize(&g_pad[1], HidNpadIdType_No2);
@@ -1306,7 +1309,7 @@ int nuplay_psp_run(int argc, char **argv)
     uint64_t ran = 0;
 #ifndef HOST_TEST
     double start = now_s(), last_card = start;
-    while (!g_quit && appletMainLoop()) {
+    while (!g_quit && app_running()) {
         double tnow = now_s();
         double due = (tnow - start) * g_fps - (double)ran;
         if (due > 4 || due < -4) { start = tnow - ran / g_fps; due = 1; }   /* (after a pause, the HOME menu or a slow moment) */

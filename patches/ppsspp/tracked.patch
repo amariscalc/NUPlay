@@ -94,7 +94,7 @@ index c402485..f190687 100644
  #undef Framebuffer
  #undef Waitable
 diff --git a/SDL/SDLMain.cpp b/SDL/SDLMain.cpp
-index 31f03bd..2dab510 100644
+index 31f03bd..c4b4b55 100644
 --- a/SDL/SDLMain.cpp
 +++ b/SDL/SDLMain.cpp
 @@ -1,3 +1,4 @@
@@ -102,7 +102,18 @@ index 31f03bd..2dab510 100644
  
  #include <cstdlib>
  #include <unistd.h>
-@@ -2277,6 +2278,25 @@ void UpdateSDLCursor() {
+@@ -187,6 +188,10 @@ static double g_lastCursorMoveTime = 0.0;
+ 
+ static std::atomic<bool> g_QuitRequested{false};
+ static std::atomic<bool> g_RestartRequested{false};
++#ifdef __SWITCH2__
++static std::atomic<bool> g_ClosingRequested{false};  // (NUPlay: closed from the HOME menu)
++extern "C" u32 __nx_applet_exit_mode;  // libounce: 1 ends the program instead of returning to the loader
++#endif
+ #if PPSSPP_PLATFORM(SWITCH)
+ static std::string g_restartParams;
+ static std::string g_switchExecutablePath;
+@@ -2277,6 +2282,38 @@ void UpdateSDLCursor() {
  #endif
  int main(int argc, char *argv[]) {
  	TimeInit();
@@ -119,16 +130,29 @@ index 31f03bd..2dab510 100644
 +		}
 +		argc = w;
 +	}
++	// Closed from the HOME menu: appletMainLoop says so only once, to whichever loop hears it, so it is remembered here. The
++	// program must end itself then: opening another through the loader leaves a black screen.
++	static AppletHookCookie closingHook;
++	appletHook(&closingHook, [](AppletHookType hook, void *) {
++		if (hook == AppletHookType_OnExitRequest) {
++			g_ClosingRequested = true;
++			g_QuitRequested = true;
++		}
++	}, nullptr);
++	atexit([] {
++		if (g_ClosingRequested)
++			__nx_applet_exit_mode = 1;
++	});
 +	if (!nuplayMenu.empty()) {
 +		atexit([] {
-+			if (envHasNextLoad()) envSetNextLoad(nuplayMenu.c_str(), ("\"" + nuplayMenu + "\"").c_str());
++			if (!g_ClosingRequested && envHasNextLoad()) envSetNextLoad(nuplayMenu.c_str(), ("\"" + nuplayMenu + "\"").c_str());
 +		});
 +	}
 +#endif
  
  #if PPSSPP_PLATFORM(SWITCH)
  	std::string restartHandoff = SwitchTakeRestartHandoff();
-@@ -2292,6 +2312,10 @@ int main(int argc, char *argv[]) {
+@@ -2292,6 +2329,10 @@ int main(int argc, char *argv[]) {
  		// Continue with launch.
  		break;
  	}
@@ -139,11 +163,20 @@ index 31f03bd..2dab510 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	if (!restartHandoff.empty()) {
+@@ -3020,7 +3061,7 @@ int main(int argc, char *argv[]) {
+ 	} // if (!(g_QuitRequested || g_RestartRequested))
+ 
+ #ifdef __SWITCH2__
+-	const bool switch2RestartInProcess = g_RestartRequested && !SwitchUpdate_HasPendingInstall();
++	const bool switch2RestartInProcess = g_RestartRequested && !g_ClosingRequested && !SwitchUpdate_HasPendingInstall();
+ #endif
+ 	NativeShutdown();
+ 
 diff --git a/SDL/SwitchLauncher.cpp b/SDL/SwitchLauncher.cpp
 index e4ae4b8..68b2b26 100644
 --- a/SDL/SwitchLauncher.cpp
 +++ b/SDL/SwitchLauncher.cpp
-@@ -502,7 +502,7 @@ class Launcher {
+@@ -502,7 +502,7 @@ private:
  	std::mutex progressMutex_;
  	std::string progress_;
  	std::unique_ptr<SwitchUpdateTask> updateTask_;

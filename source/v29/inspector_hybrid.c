@@ -22,6 +22,7 @@ static void update(Hash *h,const void *p,size_t n){SHA256_Update(h,p,n);}
 static void finish(Hash *h,unsigned char *o){SHA256_Final(o,h);}
 #else
 #include <switch.h>
+#include "closing.h"
 #define ROOT "sdmc:/switch/NUPlay"
 typedef Sha256Context Hash;
 static void start(Hash *h){sha256ContextCreate(h);}
@@ -46,7 +47,7 @@ static void ui_bytes(uint64_t done,uint64_t total);
 #endif
 static int poll_cancel(void){
 #ifndef HOST_TEST
- if(!appletMainLoop()){cancelled=1;return 1;}
+ if(!app_running()){cancelled=1;return 1;}
  ui_tick();
  padUpdate(&app_pad);
  uint64_t keys=padGetButtonsDown(&app_pad);
@@ -1592,6 +1593,7 @@ int main(void){
  nuplay_ensure_dir(ROOT "/emulators");
 mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();
  {char m[200];if(ns1_put_back_due()&&ns1_handoff(NULL,m,sizeof(m)))return 0;}  /* (what the last Switch game's start moved: put back first) */
+ closing_watch();
  logfile=fopen(ROOT "/loader.log","w");inputfile=fopen(ROOT "/input.log","w");report(AURORA_NAME " v" AURORA_VERSION "\n");
 #ifdef NX2_MEDIA
  input_log("FFmpeg compiled",0,0,0);
@@ -1622,7 +1624,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
  const uint64_t up=HidNpadButton_Up|HidNpadButton_StickLUp|HidNpadButton_StickRUp;
  const uint64_t down=HidNpadButton_Down|HidNpadButton_StickLDown|HidNpadButton_StickRDown;
  const uint64_t directions=left|right|up|down;
- while(appletMainLoop()){
+ while(app_running()){
   padUpdate(&app_pad);uint64_t held=padGetButtons(&app_pad),k=held&~previous;previous=held;
   if(k)input_log("pad",k,0,0);
   uint64_t dirs=held&directions;
@@ -1701,7 +1703,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
  if(using_gpu)gpu_close();else
 #endif
  framebufferClose(&fb);
- end:if(logfile)fclose(logfile);if(inputfile)fclose(inputfile);graphics_free();return 0;
+ end:if(logfile)fclose(logfile);if(inputfile)fclose(inputfile);graphics_free();closing_end();return 0;
 }
 #else
 int main(void){if(!graphics_init())return 1;
