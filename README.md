@@ -76,7 +76,7 @@ Use the D-pad, left stick or touch screen. The bottom bar shows the actions avai
 > [!WARNING]
 > Opening **Transfer** starts FTP when networking is available. It accepts any credentials and sends traffic in plain text. Switching to USB can leave FTP running. Use a trusted network and leave **Transfer** when finished.
 
-- **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". Leaving **Transfer** stops the transfer. Wait for writes to finish before unplugging.
+- **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". USB stays on while you use the rest of Aurora and stops when you exit or start a game in another NRO. Wait for writes to finish before unplugging.
 - **Wi-Fi / FTP** — Use passive mode and the address shown on screen. The server receives `.nup` files in `/switch/GAMES/` on port `5000` by default.
 
 ## Build

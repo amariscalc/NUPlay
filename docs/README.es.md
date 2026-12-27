@@ -76,7 +76,7 @@ Utiliza la cruceta, el stick izquierdo o la pantalla táctil. La barra inferior 
 > [!WARNING]
 > Al entrar en **Transfer**, Aurora inicia FTP si hay red. Acepta cualquier credencial y transmite sin cifrar. Al cambiar a USB, FTP puede seguir activo. Usa una red de confianza y sal de **Transfer** al terminar.
 
-- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". Salir de **Transfer** corta la transferencia. Espera a que termine la escritura antes de desconectar.
+- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Espera a que termine la escritura antes de desconectar.
 - **Wi-Fi / FTP** — Usa el modo pasivo y la dirección que aparece en pantalla. El servidor recibe archivos `.nup` en `/switch/GAMES/` por el puerto `5000` de forma predeterminada.
 
 ## Compilar
