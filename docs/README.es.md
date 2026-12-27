@@ -69,14 +69,14 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 | Emuladores | <kbd>L</kbd> / <kbd>R</kbd>, o arriba hasta la fila de sistemas, Cambiar de sistema · <kbd>A</kbd> Jugar |
 | Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
 | Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
-| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español o inglés), portadas o lista, transiciones y renderizador · <kbd>X</kbd> Transiciones · <kbd>Y</kbd> Renderizador al reiniciar |
+| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español o inglés), portadas o lista, animaciones (también la intro, que se salta con cualquier botón) y renderizador · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
 
 ## Transferencias
 
 > [!WARNING]
 > Al entrar en **Transferir**, Aurora inicia FTP si hay red. Acepta cualquier credencial y transmite sin cifrar. Al cambiar a USB, FTP puede seguir activo. Usa una red de confianza y sal de **Transferir** al terminar.
 
-- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Mientras copia se ven el nombre del archivo, una barra de progreso, la velocidad y el tiempo que falta, y el porcentaje en la barra lateral de las demás pantallas. Espera a que termine la escritura antes de desconectar.
+- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Mientras copia se ven el nombre del archivo, una barra de progreso, la velocidad y el tiempo que falta, y el porcentaje en la barra lateral de las demás pantallas. <kbd>Y</kbd> cancela la copia, borra el archivo a medias y reinicia la conexión. Espera a que termine la escritura antes de desconectar.
 - **Wi-Fi / FTP** — Usa el modo pasivo y la dirección que aparece en pantalla. El servidor recibe archivos `.nup` en `/switch/GAMES/` por el puerto `5000` de forma predeterminada.
 
 ## Compilar

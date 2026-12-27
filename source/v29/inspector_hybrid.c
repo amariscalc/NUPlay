@@ -1064,7 +1064,7 @@ static void bar_for(const char **lab,uint64_t *btn){
  else if(!content_focus)BAR(T("A Enter"),A,"",0,"",0,tab?T("B Games"):"",tab?B:0,T("+ Exit"),P);
  else if(tab==0)BAR(T("A Open"),A,T("- Play"),M,T("Y Refresh"),Y,"R Switch 1",R,T("+ Exit"),P);
  else if(tab==SWITCH1_TAB)BAR(ns1_have?T("A Play"):"",ns1_have?A:0,ns1_wait?T("X Put back"):"",ns1_wait?X:0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
- else if(tab==5)BAR(T("A Change"),A,T("X Motion"),X,T("Y GPU"),Y,T("B Games"),B,T("+ Exit"),P);
+ else if(tab==5)BAR(T("A Change"),A,T("X Animations"),X,T("Y GPU"),Y,T("B Games"),B,T("+ Exit"),P);
  else if(tab==TRANSFER_TAB)BAR(xfer_mode==1&&mtp_have?(xfer_row==2?T("A Cancel copy"):mtp_running?T("A Stop MTP"):T("A Start MTP")):"",xfer_mode==1&&mtp_have?A:0,T("X FTP / MTP"),X,xfer_mode==1&&mtp_line()==3?T("Y Cancel copy"):"",xfer_mode==1&&mtp_line()==3?Y:0,T("B Games"),B,T("+ Exit"),P);
  else if(tab==EMU_TAB)BAR(!emu_list.n?"":emu_top?T("A Games"):T("A Play"),emu_list.n?A:0,T("L/R System"),0,T("Y Refresh"),Y,T("B Games"),B,T("+ Exit"),P);
  else if((tab==2||tab==3)&&detail)BAR(can_play?T("A Play video"):"",can_play?A:0,T("- Play game"),M,"",0,T("B Close"),B,T("+ Exit"),P);
@@ -1167,8 +1167,8 @@ static void draw(void){
  else if(tab==5){
   aurora_heading(274,125,T("Settings"),C(181,162,255));
   const uint32_t accents[SET_N]={C(255,154,137),ACCENT,C(181,162,255),GREEN};
-  const char *title[SET_N]={ui_lang==LANG_ES?"Idioma / Language: Español":"Idioma / Language: English",grid?T("Library: cover view"):T("Library: list view"),motion?T("Transitions: on"):T("Transitions: off"),want_gpu?T("GPU on next start"):T("Framebuffer on next start")};
-  const char *note[SET_N]={T("Press A to change the language"),T("Switch between layouts"),T("Applies to GPU presentation"),using_gpu?T("Active: EGL / GLES"):T("Active: framebuffer")};
+  const char *title[SET_N]={ui_lang==LANG_ES?"Idioma / Language: Español":"Idioma / Language: English",grid?T("Library: cover view"):T("Library: list view"),motion?T("Animations: on"):T("Animations: off"),want_gpu?T("GPU on next start"):T("Framebuffer on next start")};
+  const char *note[SET_N]={T("Press A to change the language"),T("Switch between layouts"),T("The opening, and screen changes with the GPU"),using_gpu?T("Active: EGL / GLES"):T("Active: framebuffer")};
   for(int i=0;i<SET_N;i++){int y=SET_Y+i*SET_STEP;
    aurora_setting(274,y,956,SET_H,content_focus&&i==set_pos,accents[i]);
    text(295,y+9,900,title[i],1,WHITE);text(295,y+42,900,note[i],0,MUTED);}
@@ -1179,6 +1179,9 @@ static void draw(void){
  const char *actions[5];uint64_t btns[5];bar_for(actions,btns);
  for(int i=0;i<5;i++){int x=36+i*244;panel(x,664,232,34,9,i==0&&actions[i][0]);text(x+14,mid(664,34,0),206,actions[i],0,i==0?WHITE:MUTED);}
 }
+#ifdef UI_PREVIEW
+#include "intro.h"
+#endif
 static int graphics_init(void){screen=malloc(W*H*4);bg=malloc(W*H*4);cover=malloc(COVER*COVER*4);if(!screen||!bg||!cover)return 0;for(int f=0;f<3;f++){glyphs[f]=malloc(GLYPH_COUNT*GLYPH_W*GLYPH_H);if(!glyphs[f])return 0;size_t n=0;for(size_t i=0;i<rlelen[f];i+=2){size_t k=rle[f][i];if(k>GLYPH_COUNT*GLYPH_W*GLYPH_H-n)return 0;memset(glyphs[f]+n,rle[f][i+1],k);n+=k;}if(n!=GLYPH_COUNT*GLYPH_W*GLYPH_H)return 0;}
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
   float lx=x/UI_SCALE,ly=y/UI_SCALE;
@@ -1208,6 +1211,8 @@ static int touch_press(int *x,int *y){
  if(fresh){*x=(int)ts.touches[0].x;*y=(int)ts.touches[0].y;}
  return fresh;
 }
+static int present(void);
+#include "intro.h"
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
 static void hb_refresh(void){hb_scan(ROOT "/homebrew",&hb);hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d application(s) / homebrew folder",hb.count);dirty=1;}
 static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;if(!hb_path(path,sizeof(path),ROOT "/homebrew",hb.names[hbpos])||!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
@@ -1568,11 +1573,12 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
  rc=framebufferMakeLinear(&fb);report("Framebuffer linear: %08X\n",(unsigned)rc);if(R_FAILED(rc)){framebufferClose(&fb);goto end;}}
  if(logfile){fclose(logfile);logfile=NULL;}
  refresh_archives();boot_note();
+ int came_back=0;
  {FILE *b=fopen(ROOT "/back-to.txt","r");int sy=0,pos=0;  /* back from an emulator: its list again, on its game */
-  if(b){char line[64]="";if(fgets(line,sizeof(line),b)){if(sscanf(line,"emulators %d %d",&sy,&pos)==2&&sy>=0&&sy<EMU_SYSTEMS){emu_sys=sy;emu_pos=pos;change_tab(EMU_TAB);content_focus=1;}
+  if(b){came_back=1;char line[64]="";if(fgets(line,sizeof(line),b)){if(sscanf(line,"emulators %d %d",&sy,&pos)==2&&sy>=0&&sy<EMU_SYSTEMS){emu_sys=sy;emu_pos=pos;change_tab(EMU_TAB);content_focus=1;}
    else if(sscanf(line,"switch1 %d",&pos)==1){change_tab(SWITCH1_TAB);if(pos>=0&&pos<ns1_count)ns1_pos=pos;content_focus=1;}}fclose(b);remove(ROOT "/back-to.txt");}}  /* (and from a Switch game) */
  input_log("ready",0,0,0);
- uint64_t previous=0,previous_dirs=0;
+ uint64_t previous=motion&&!came_back?intro_run():0,previous_dirs=0;  /* (no opening on the way back from a game) */
  double repeat_at=0;
  const uint64_t left=HidNpadButton_Left|HidNpadButton_StickLLeft|HidNpadButton_StickRLeft;
  const uint64_t right=HidNpadButton_Right|HidNpadButton_StickLRight|HidNpadButton_StickRRight;
