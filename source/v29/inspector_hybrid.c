@@ -1053,6 +1053,7 @@ static void draw_emus(void){
   int bx=x+12,by=y+6;
   if(cv->px){int dw=box,dh=box;if(cv->w>cv->h)dh=box*cv->h/cv->w;else dw=box*cv->w/cv->h;art_draw_wh(cv->px,cv->w,cv->h,bx+(box-dw)/2,by+(box-dh)/2,dw,dh,8);}
   else{panel(bx+14,by+6,box-28,box-12,12,0);emu_icon_draw(emu_sys,bx+(box-56)/2,by+24,56);text(bx+(box-textwidth(g->ext,0))/2,by+88,box,g->ext,0,MUTED);}
+  if(g->crypt){const char *c=g->crypt==EMU_CRYPT?T("ENCRYPTED"):T("DECRYPTED");rect(bx,by,box,22,BG,225);text(bx+(box-textwidth(c,0))/2,mid(by,22,0),box,c,0,g->crypt==EMU_CRYPT?RED:GREEN);}
   text(x+10,y+129,134,g->name,0,i==emu_pos?WHITE:MUTED);}
  if(!emu_list.n){text(274,300,950,T("No games yet."),1,WHITE);
   snprintf(v,sizeof(v),T("Copy them to %s/ (a game in a folder of its own works too)."),sd_less(s->folder));text(274,344,950,v,0,MUTED);
@@ -1061,6 +1062,7 @@ static void draw_emus(void){
   text(274,428,950,s->bios>0?T("This emulator needs it: it has none of its own."):T("Without one, the emulator uses its own (where it has one)."),0,MUTED);}}
  if(!emu_have)text(274,608,950,T("Not Installed"),0,RED);
  else if(emu_msg[0])text(274,608,950,T(emu_msg),0,RED);
+ else if(emu_list.n&&emu_list.g[emu_pos].crypt==EMU_CRYPT)text(274,608,950,T("This game is encrypted and can't be opened: only decrypted games work."),0,RED);
  else if(emu_list.n){EmuGame *g=&emu_list.g[emu_pos];snprintf(v,sizeof(v),"%s   (%s, %d / %d)",g->name,g->ext,emu_pos+1,emu_list.n);text(274,608,950,v,0,WHITE);}
 }
 /* the five buttons at the bottom, as drawn and as touched */
@@ -1403,6 +1405,7 @@ static int emu_launch(void){
  }
 
  if(!emu_have){snprintf(emu_msg,sizeof(emu_msg),"Not Installed");dirty=1;return 0;}
+ if(emu_list.g[emu_pos].crypt==EMU_CRYPT){emu_msg[0]=0;input_log("3DS game encrypted: not opened",0,emu_pos,0);dirty=1;return 0;}  /* (the line under the list says so) */
  if(!envHasNextLoad()){snprintf(emu_msg,sizeof(emu_msg),"Current loader does not support next-load (start from hbmenu)");dirty=1;return 0;}
  char game[900],argv[2000];snprintf(game,sizeof(game),"%s/%s",s->folder,emu_list.g[emu_pos].rel);
  int ok;

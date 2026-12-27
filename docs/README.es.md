@@ -44,7 +44,7 @@ Las carpetas de la tabla van dentro de **`/switch/GAMES/emulators/`**. Aurora ex
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
 | Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
 
-**Nintendo 3DS** · Usa copias tuyas ya descifradas. La pantalla superior sale en grande y la inferior al lado. Pulsa el <kbd>stick derecho</kbd> para intercambiarlas y mantenlo pulsado para cambiar de distribución. La inferior se toca con el dedo o, al pulsar el <kbd>stick izquierdo</kbd>, con un puntero que se mueve con el stick derecho. <kbd>+</kbd> y <kbd>-</kbd> juntos abren el menú, y al salir del juego se vuelve a Aurora. Las partidas guardadas y los ajustes están en `/switch/toronja/`.
+**Nintendo 3DS** · Usa copias tuyas ya descifradas: Aurora marca cada juego como cifrado o descifrado y no abre los cifrados. La pantalla superior sale en grande y la inferior al lado. Pulsa el <kbd>stick derecho</kbd> para intercambiarlas y mantenlo pulsado para cambiar de distribución. La inferior se toca con el dedo o, al pulsar el <kbd>stick izquierdo</kbd>, con un puntero que se mueve con el stick derecho. <kbd>+</kbd> y <kbd>-</kbd> juntos abren el menú, y al salir del juego se vuelve a Aurora. Las partidas guardadas y los ajustes están en `/switch/toronja/`.
 
 > [!TIP]
 > Guarda las pistas junto a su archivo CUE. Aurora puede agrupar `Orbit (Disc 1).chd` y `Orbit (Disc 2).chd` en una lista `Orbit.m3u` en la tarjeta. Usa `covers/Orbit.png` para el conjunto.

@@ -44,7 +44,7 @@ Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the f
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
 | Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
 
-**Nintendo 3DS** · Use your own, already decrypted dumps. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`.
+**Nintendo 3DS** · Use your own, already decrypted dumps: Aurora marks each game as encrypted or decrypted and does not open the encrypted ones. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`.
 
 > [!TIP]
 > Keep disc tracks beside their CUE file. Aurora can group `Orbit (Disc 1).chd` and `Orbit (Disc 2).chd` into a single `Orbit.m3u` playlist on the card. Use `covers/Orbit.png` for the whole set.

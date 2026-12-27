@@ -28,7 +28,7 @@ static __attribute__((unused)) void emu_find_nro(const char *list,char *out,size
  }
 }
 
-typedef struct {char rel[400];char name[200];char ext[8];char cover[700];} EmuGame;
+typedef struct {char rel[400];char name[200];char ext[8];char cover[700];int crypt;} EmuGame;  /* crypt: a 3DS game's, below */
 typedef struct {EmuGame *g;int n;int bios;char bios_name[120];} EmuList;
 
 static __attribute__((unused)) const char *emu_ext(const char *name){
@@ -204,6 +204,24 @@ static void emu_cover_of(const EmuSystem *s,EmuGame *g){
  }
 }
 
+/* a Nintendo 3DS game's file: EMU_CLEAR when its program is decrypted, EMU_CRYPT when it is encrypted (the emulator runs only the
+ * first), 0 when the file doesn't say (a .3dsx, a compressed one). A .3ds or .cci (NCSD) has its program (NCCH) in a partition; a
+ * .cxi or .app is the program. Both have their mark at 0x100, and the NCCH says "no crypto" in the third bit of its byte 0x18F. */
+enum {EMU_CLEAR=1,EMU_CRYPT};
+static __attribute__((unused)) int emu_3ds_crypt(const char *path){
+ unsigned char h[0x200];int r=0;FILE *f=fopen(path,"rb");
+ if(!f)return 0;
+ setvbuf(f,NULL,_IONBF,0);
+ if(fread(h,1,sizeof(h),f)==sizeof(h)){
+  if(!memcmp(h+0x100,"NCSD",4)){
+   unsigned long at=(unsigned long)h[0x120]|(unsigned long)h[0x121]<<8|(unsigned long)h[0x122]<<16|(unsigned long)h[0x123]<<24;
+   if(fseeko(f,(off_t)at*0x200,SEEK_SET)||fread(h,1,sizeof(h),f)!=sizeof(h))memset(h,0,sizeof(h));
+  }
+  if(!memcmp(h+0x100,"NCCH",4))r=h[0x18F]&4?EMU_CLEAR:EMU_CRYPT;
+ }
+ fclose(f);return r;
+}
+
 /* the system's games, sorted by name; and whether a BIOS file is in its bios folder (one of its size: 512 KB, or s->bios KB) */
 static __attribute__((unused)) int emu_scan(const EmuSystem *s,EmuList *l){
  char b[700];DIR *d;
@@ -212,6 +230,7 @@ static __attribute__((unused)) int emu_scan(const EmuSystem *s,EmuList *l){
  emu_scan_dir(s,s->folder,"",l,0);
  qsort(l->g,(size_t)l->n,sizeof(EmuGame),emu_icmp);
  for(int i=0;i<l->n;i++)emu_cover_of(s,&l->g[i]);
+ for(int i=0;i<l->n;i++){l->g[i].crypt=0;if(!strcmp(s->tag,"3DS")){char p[1000];snprintf(p,sizeof(p),"%.250s/%s",s->folder,l->g[i].rel);l->g[i].crypt=emu_3ds_crypt(p);}}
  snprintf(b,sizeof(b),"%s/bios",s->folder);
  d=s->bios<0?NULL:opendir(b);
  if(d){
