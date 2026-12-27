@@ -16,6 +16,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <dirent.h>
 #include <time.h>
 #include <unistd.h>
@@ -56,6 +57,7 @@ typedef struct {
   * and speed: a file being received or sent (the first, when there are two; more says how many others) */
  int cfd,clients,busy,want,more;char name[256];uint64_t done;double speed;
  char status[200];char log[6][200];int nlog;uint32_t ip;int port;
+ char refused[256];uint64_t refused_size,refused_left;   /* the last file, when the card has no room for it: its bytes (0: not known) and the free ones */
  int received,changed;   /* games received; anything written, renamed or removed on the card */
 } Ftp;
 static double ftp_now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec/1e9;}
@@ -87,6 +89,8 @@ static int ftp_nup(const char *path){size_t n=strlen(ftp_base(path));return n>4&
 static void ftp_path(const Ftp *s,char *out,size_t cap,const char *path,int part){snprintf(out,cap,"%s%s%s",s->root,path,part?".part":"");}
 static int ftp_is_dir(const Ftp *s,const char *path){char p[FTP_FULL];struct stat st;if(!strcmp(path,"/"))return 1;ftp_path(s,p,sizeof(p),path,0);return !stat(p,&st)&&S_ISDIR(st.st_mode);}
 static int64_t ftp_size(const char *p){struct stat st;return stat(p,&st)||!S_ISREG(st.st_mode)?-1:(int64_t)st.st_size;}
+static uint64_t ftp_left(const Ftp *s){char p[FTP_FULL];struct statvfs v;ftp_path(s,p,sizeof(p),"/",0);return statvfs(p,&v)?UINT64_MAX:(uint64_t)v.f_bavail*v.f_frsize;}
+static void ftp_no_room(Ftp *s,const char *name,uint64_t size,uint64_t left){snprintf(s->refused,sizeof(s->refused),"%s",name);s->refused_size=size;s->refused_left=left;ftp_note(s,T("%s: does not fit on the card"),name);}
 static void ftp_end_data(FtpConn *c){ftp_close(&c->dfd);ftp_close(&c->pfd);c->busy=0;c->want=0;free(c->list);c->list=NULL;}
 /* another connection is writing or sending that file now */
 static int ftp_taken(const Ftp *s,const FtpConn *c,const char *path){for(int i=0;i<FTP_CONNS;i++)if(&s->c[i]!=c&&s->c[i].f&&!strcasecmp(s->c[i].path,path))return 1;return 0;}
@@ -123,7 +127,7 @@ static void ftp_finish(Ftp *s,FtpConn *c){
  int64_t sz=ftp_size(part);unsigned char h[0x80];FILE *g=ok&&nup?fopen(part,"rb"):NULL;int whole=0;
  if(g){whole=fread(h,1,sizeof(h),g)==sizeof(h)&&!memcmp(h,"NUP\x01",4)&&sz>=0&&(uint64_t)sz==((uint64_t)h[64]|(uint64_t)h[65]<<8|(uint64_t)h[66]<<16|(uint64_t)h[67]<<24|(uint64_t)h[68]<<32|(uint64_t)h[69]<<40|(uint64_t)h[70]<<48|(uint64_t)h[71]<<56);fclose(g);}
  double secs=ftp_now()-c->t0;double mb=(double)(c->done)/1e6;
- if(!ok){ftp_reply(c,"451 Could not write to the card (full?)");ftp_note(s,T("%s: could not be written (card full?)"),c->name);}
+ if(!ok){if(ftp_left(s)<FTP_BUF){ftp_reply(c,"552 The card is full");ftp_no_room(s,c->name,0,0);}else{ftp_reply(c,"451 Could not write to the card (full?)");ftp_note(s,T("%s: could not be written (card full?)"),c->name);}}
  else if(!nup){ftp_reply(c,"226 Received");s->changed++;
   if(sz<10000000)ftp_note(s,T("%s: received"),c->name);else ftp_note(s,T("%s: %.0f MB in %.0f s (%.1f MB/s) - ready"),c->name,(double)sz/1e6,secs,secs>0?mb/secs:0);}
  else if(!whole){ftp_reply(c,"226 Received; not a whole NUP yet: kept as %s.part (resume to finish it)",c->name);ftp_note(s,T("%s: %.0f MB in, not whole yet (kept as .part)"),c->name,(double)(sz>0?sz:0)/1e6);}
@@ -223,7 +227,7 @@ static void ftp_command(Ftp *s,FtpConn *c,char *line){
   else c->f=fopen(part,"wb");
   if(!c->f){ftp_reply(c,"553 Can't write %s",name);return;}
   setvbuf(c->f,NULL,_IOFBF,1u<<20);ftp_begin(c,path,from);
-  c->want=3;ftp_reply(c,"150 Send %s%s",name,from?" (resumed)":"");
+  s->refused[0]=0;c->want=3;ftp_reply(c,"150 Send %s%s",name,from?" (resumed)":"");
   if(nup)ftp_note(s,T("%s: receiving%s"),name,from?T(" (resumed)"):"");}
  else if(!strcmp(line,"ABOR")){int was=c->want;ftp_leave(s,c,T("stopped"));ftp_end_data(c);if(was>=3)ftp_reply(c,"426 Stopped");ftp_reply(c,"226 OK");}
  else if(!strcmp(line,"QUIT")){ftp_reply(c,"221 Bye");ftp_close(&c->cfd);}
@@ -254,6 +258,9 @@ static int ftp_conn_step(Ftp *s,FtpConn *c,double until){
  }
  else if(c->busy&&c->want==3){
   for(;;){ssize_t k=recv(c->dfd,s->buf,FTP_BUF,0);
+   /* a game's own header says its size: one that does not fit is refused at once, before it fills the card */
+   if(k>=72&&!c->done&&ftp_nup(c->path)&&!memcmp(s->buf,"NUP\x01",4)){uint64_t size=0,left=ftp_left(s);for(int i=7;i>=0;i--)size=size<<8|s->buf[64+i];
+    if(size>left){char part[FTP_FULL];if(c->f){fclose(c->f);c->f=NULL;}ftp_path(s,part,sizeof(part),c->path,1);remove(part);ftp_no_room(s,c->name,size,left);ftp_end_data(c);ftp_reply(c,"552 It does not fit on the card");break;}}
    if(k>0){if(c->f&&fwrite(s->buf,1,(size_t)k,c->f)!=(size_t)k){fclose(c->f);c->f=NULL;}c->done+=(uint64_t)k;if(ftp_now()>=until)break;continue;}
    if(k==0){ftp_end_data(c);ftp_finish(s,c);break;}
    if(errno==EAGAIN||errno==EWOULDBLOCK)break;

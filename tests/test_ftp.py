@@ -124,6 +124,13 @@ class FtpTest(unittest.TestCase):
         self.assertEqual([p.name for p in games.glob('g.*')], ['g.nup'])
         self.ftp.delete('g.nup')
 
+    def test_game_that_does_not_fit(self):
+        huge = b'NUP\x01' + bytes(60) + struct.pack('<Q', 1 << 60) + bytes(1000)
+        with self.assertRaisesRegex(ftplib.error_perm, '552'):
+            self.put('/switch/GAMES/huge.nup', huge)
+        self.assertEqual(list((self.sd / 'switch/GAMES').glob('huge*')), [])
+        self.assertIn('switch', self.ftp.nlst('/'))
+
     def test_browse_while_sending(self):
         other = ftplib.FTP()
         other.connect('127.0.0.1', self.port, timeout=10)

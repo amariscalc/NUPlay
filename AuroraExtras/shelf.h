@@ -9,7 +9,7 @@ static void auBox(const Artwork *a,const char *file,int slot,int x,int y,int siz
  if(strcmp(paths[slot%8],path)){
   free(cv->px);*cv=(EmuCover){0};strcpy(paths[slot%8],path);
   char full[800];const char *ext[]={".jpg",".png",".jpeg"};
-  for(int e=0;e<3&&!cv->px;e++){snprintf(full,sizeof full,"%s%s",path,ext[e]);auDecode(cv,full);}
+  for(int e=0;e<3&&!cv->px;e++){snprintf(full,sizeof full,"%s%s",path,ext[e]);cover_read(cv,full);}
  }
  if(cv->px)tile(cv->px,cv->w,cv->h,x,y,size,14);
  else tile_art(a,x,y,size,ic);

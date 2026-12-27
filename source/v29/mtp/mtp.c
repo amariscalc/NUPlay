@@ -214,6 +214,16 @@ static void copyStart(const char* path, bool toDevice, u64 offset, u64 total) {
     g_copy.done = g_copyOffset = offset;
     g_copy.active = true;
     g_copy.failed = false;
+    g_copy.refused[0] = 0;
+    mutexUnlock(&g_copyLock);
+}
+
+static void copyRefused(const char* path, u64 size, u64 free) {
+    const char* slash = strrchr(path, '/');
+    mutexLock(&g_copyLock);
+    snprintf(g_copy.refused, sizeof(g_copy.refused), "%s", slash ? slash + 1 : path);
+    g_copy.refusedSize = size;
+    g_copy.refusedFree = free;
     mutexUnlock(&g_copyLock);
 }
 
@@ -810,7 +820,10 @@ static bool beginSend(const Container* c, u32 parent, u16 format, u64 size, cons
     } else {
         u64 total, free;
         storageSpace(path, &total, &free);
-        if (size != UINT64_MAX && size > free) return respond(c, RC_StoreFull, 0, 0, 0, 0);
+        if (size != UINT64_MAX && size > free) {
+            if (!g_saves) copyRefused(path, size, free);
+            return respond(c, RC_StoreFull, 0, 0, 0, 0);
+        }
         FILE* f = fopen(path, "wb");
         if (!f) return respond(c, RC_AccessDenied, 0, 0, 0, 0);
         fclose(f);
@@ -1048,6 +1061,7 @@ static bool opSendObject(const Container* c) {
         savesCommit(path);
         // FS "not enough free space" is 2-30..2-45 on Horizon; report it as a full store.
         bool full = R_MODULE(s.rc) == 2 && R_DESCRIPTION(s.rc) >= 30 && R_DESCRIPTION(s.rc) <= 45;
+        if (full && !g_saves) copyRefused(path, 0, 0);
         return respond(c, full ? RC_StoreFull : RC_GeneralError, 0, 0, 0, 0);
     }
     if (!savesCommit(path)) {                    // a save that cannot keep the file

@@ -6,17 +6,14 @@ def once(s,a,b):
  return s.replace(a,b)
 def transform(c):
  if (root/'shelf.h').exists():
-  start=c.index(' FILE *f=fopen(emu_list.g[i].cover,"rb");')
-  end=c.index('image_free(v);',start)+len('image_free(v);')
-  decode=c[start:end].replace('emu_list.g[i].cover','filename')
   pos=c.index('static void tile_art(')
   pos=c.index('\n}',pos)+2
-  c=c[:pos]+'\nstatic void auDecode(EmuCover *c,const char *filename){\n'+decode+'\n}\n'+(root/'shelf.h').read_text()+'\n'+c[pos:]
+  c=c[:pos]+'\n'+(root/'shelf.h').read_text()+'\n'+c[pos:]
   c=once(c,'tile_art(a,x,y,GRID_BOX,I_SW2);','auBox(a,files[i],j,x,y,GRID_BOX,I_SW2);')
   c=once(c,'tile_art(a,x,y,GRID_BOX,I_SW1);','auBox(a,ns1_files[i],j,x,y,GRID_BOX,I_SW1);')
  c=once(c,'static int present(void){',(root/'mouse.h').read_text()+'\nstatic int present(void){')
  c=once(c,'input_log("ready",0,0,0);','input_log("ready",0,0,0);auMouseStart();')
- c=once(c,'mtp_stop_integrated();\n#ifdef NX2_GPU','if(auMouseReady)hidFinalizeNmouse();\n mtp_stop_integrated();\n#ifdef NX2_GPU')
+ c=once(c,' xfer_stop();\n mtp_stop_integrated();\n#ifndef HOST_TEST',' if(auMouseReady)hidFinalizeNmouse();\n xfer_stop();\n mtp_stop_integrated();\n#ifndef HOST_TEST')
  c=once(c,'int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}',"""int x,y;int click=auMousePoll(&k);
   if(click)k|=touch_action(auMX,auMY);
   else if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}""")

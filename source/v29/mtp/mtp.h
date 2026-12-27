@@ -24,6 +24,8 @@ typedef struct {
     unsigned received;      // files stored on the SD card since mtpInit
     bool active, failed;
     bool toDevice;          // from the computer to the SD card
+    char refused[128];      // the last file, when the SD card has no room for it ("": it had)
+    uint64_t refusedSize, refusedFree;   // its bytes (0 when the host did not say), and the free ones
 } MtpProgress;
 void mtpGetProgress(MtpProgress* out);
 /// Handle one container received on bulk OUT. Returns false on a transport
