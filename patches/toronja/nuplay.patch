@@ -1,0 +1,249 @@
+diff --git a/src/citra_switch/CMakeLists.txt b/src/citra_switch/CMakeLists.txt
+index 5b7d6a1..edc6713 100644
+--- a/src/citra_switch/CMakeLists.txt
++++ b/src/citra_switch/CMakeLists.txt
+@@ -89,7 +89,7 @@ find_path(SWITCH_CURL_INCLUDE_DIR curl/curl.h REQUIRED)
+ find_library(SWITCH_CURL curl REQUIRED)
+ target_include_directories(citra_switch PRIVATE ${SWITCH_FREETYPE_INCLUDE_DIR})
+ target_include_directories(citra_switch PRIVATE ${SWITCH_CURL_INCLUDE_DIR})
+-target_compile_definitions(citra_switch PRIVATE CURL_STATICLIB DEKOPON_VERSION="${DEKOPON_VERSION}")
++target_compile_definitions(citra_switch PRIVATE CURL_STATICLIB TORONJA_NUPLAY DEKOPON_VERSION="${DEKOPON_VERSION}")
+ # The release notes the app shows are CHANGELOG.md, compiled in: a console that is not
+ # online has nowhere else to get them from.
+ file(READ "${CMAKE_SOURCE_DIR}/CHANGELOG.md" TORONJA_CHANGELOG)
+@@ -148,7 +148,7 @@ endif()
+ 
+ nx_generate_nacp(OUTPUT toronja.nacp
+     NAME "${DEKOPON_NACP_NAME}"
+-    AUTHOR "Olmectron (based on Azahar, Dekopon)"
++    AUTHOR "Olmectron (Azahar, Dekopon) - NUPlay build"
+     VERSION "${DEKOPON_VERSION}"
+ )
+ 
+diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
+index 819793c..a2f1a7c 100644
+--- a/src/citra_switch/citra_switch.cpp
++++ b/src/citra_switch/citra_switch.cpp
+@@ -473,19 +473,23 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
+     return held;
+ }
+ 
+-void RunGame(PadState& pad, const std::string& rom) {
++// False when the game did not start: the reason is then in the library's notice.
++bool RunGame(PadState& pad, const std::string& rom) {
+     if (!SwitchFrontend::CreateWindow(nwindowGetDefault())) {
+         std::printf("EmuWindow no worky.\n");
+         SwitchFrontend::SetMenuNotice("Couldn't create the render window");
+-        return;
++        return false;
+     }
+ 
+     // Each game always starts with the touch pointer off and the quick menu closed.
+     SwitchFrontend::ResetPointer();
+ 
++    bool started = false;
+     if (SwitchFrontend::BootRom(rom)) {
++        started = true;
+         u64 prev_held = 0;
+         u64 prev_input = 0;
++        u64 layout_press_tick = 0; // When the layout button went down; 0: it is up, or done.
+         while (appletMainLoop()) {
+             // Blocks
+             SwitchFrontend::PumpKeyboard();
+@@ -544,6 +548,9 @@ void RunGame(PadState& pad, const std::string& rom) {
+             }
+ 
+             const bool menu_open = SwitchFrontend::IsQuickMenuOpen();
++            if (menu_open) {
++                layout_press_tick = 0;
++            }
+ 
+             // GameShare prototype: a connected receiver plays too.
+             SwitchFrontend::GameShare::MergeRemoteInput(state);
+@@ -600,9 +607,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+                 using SwitchFrontend::ButtonMask;
+                 using SwitchFrontend::GetMapping;
+                 using SwitchFrontend::MappableControl;
+-                // The button bound to Cycle Screen Layout (R3 by default) steps the layout.
+-                if ((input_pressed & ButtonMask(GetMapping(MappableControl::CycleLayout))) != 0) {
+-                    SwitchFrontend::CycleScreenLayout();
++                // The button bound to Cycle Screen Layout (R3 by default) swaps the two screens
++                // when it is clicked and steps the layout when it is held. With a button of its
++                // own for Swap Screens, it only steps the layout, at once.
++                const u64 layout_button = ButtonMask(GetMapping(MappableControl::CycleLayout));
++                if (GetMapping(MappableControl::SwapScreens) != SwitchFrontend::InputButton::None) {
++                    if ((input_pressed & layout_button) != 0) {
++                        SwitchFrontend::CycleScreenLayout();
++                    }
++                } else if ((input_pressed & layout_button) != 0) {
++                    layout_press_tick = armGetSystemTick();
++                } else if (layout_press_tick != 0) {
++                    const bool down = (state.buttons & layout_button) != 0;
++                    if (armTicksToNs(armGetSystemTick() - layout_press_tick) >= 500'000'000) {
++                        layout_press_tick = 0;
++                        SwitchFrontend::CycleScreenLayout();
++                    } else if (!down) {
++                        layout_press_tick = 0;
++                        SwitchFrontend::ToggleSwapScreens();
++                    }
+                 }
+                 // The button bound to Toggle Touch Pointer (L3 by default) toggles pointer mode.
+                 if ((input_pressed & ButtonMask(GetMapping(MappableControl::TogglePointer))) != 0) {
+@@ -631,6 +654,7 @@ void RunGame(PadState& pad, const std::string& rom) {
+                 "Artic connection failed. Please check the address and tool/server version");
+         } else if (SwitchFrontend::LoadFailed()) {
+             SwitchFrontend::SetMenuNotice("Couldn't launch. Please check keys/ROM");
++            started = false;
+         } else if (rom.starts_with("articinio://") || rom.starts_with("articinin://")) {
+             const auto installed = SwitchFrontend::GetSystemFileSetupState();
+             const bool complete =
+@@ -647,11 +671,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+     // Make sure a lingering overlay never survives into the next game or the library menu.
+     SwitchFrontend::CloseQuickMenu();
+     SwitchFrontend::DestroyWindow();
++    return started;
+ }
+ 
+ } // namespace
+ 
+ int main(int argc, char* argv[]) {
++    // NUPlay starts a game with: <game> home=<its folder of games> menu=<NUPlay's own NRO>.
++    // The game's end then goes back to NUPlay instead of to this app's library.
++    std::string menu_nro;
++    std::string home_dir;
++    for (int i = 2; i < argc; ++i) {
++        const std::string_view arg = argv[i] != nullptr ? argv[i] : "";
++        if (arg.starts_with("menu=")) {
++            menu_nro = arg.substr(5);
++        } else if (arg.starts_with("home=")) {
++            home_dir = arg.substr(5);
++        }
++    }
++    const bool from_nuplay = !menu_nro.empty() && envHasNextLoad();
+     MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
+     SWITCH2_BOOT_MARK("01 main entered");
+     SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
+@@ -688,6 +726,13 @@ int main(int argc, char* argv[]) {
+     SwitchFrontend::InitializeInput();
+     SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
+ 
++    if (from_nuplay && !home_dir.empty() && SwitchFrontend::GetPaths().roms_dir_2.empty()) {
++        // This app's library (where .cia files are installed) lists NUPlay's games too.
++        SwitchFrontend::SwitchPaths paths = SwitchFrontend::GetPaths();
++        paths.roms_dir_2 = home_dir;
++        SwitchFrontend::SetPaths(paths);
++    }
++
+     std::string pending_rom = (argc > 1 && argv[1] != nullptr) ? argv[1] : std::string{};
+ 
+     while (appletMainLoop()) {
+@@ -706,7 +751,10 @@ int main(int argc, char* argv[]) {
+ 
+         if (!rom.empty()) {
+             SwitchFrontend::RecordLastGame(rom);
+-            RunGame(pad, rom);
++            // (A game that did not start leaves its reason in the library, so that is shown.)
++            if (RunGame(pad, rom) && from_nuplay) {
++                break;
++            }
+         }
+     }
+ 
+@@ -722,5 +770,8 @@ int main(int argc, char* argv[]) {
+     if (have_socket) {
+         socketExit();
+     }
++    if (from_nuplay) {
++        envSetNextLoad(menu_nro.c_str(), menu_nro.c_str());
++    }
+     return 0;
+ }
+diff --git a/src/citra_switch/emulation.cpp b/src/citra_switch/emulation.cpp
+index 009f167..88bc289 100644
+--- a/src/citra_switch/emulation.cpp
++++ b/src/citra_switch/emulation.cpp
+@@ -154,10 +154,12 @@ constexpr int kScreenGapStep = 4;
+ std::size_t s_layout_index = 0;
+ // The layout in use when the last game was closed (or the app left): the next game
+ // starts in it. -1: none chosen yet, the settings decide.
+-int s_saved_layout = -1;
++// Here that is a large top screen with the bottom one beside it (preset 2).
++int s_saved_layout = 2;
+ 
+ // Bitmask of presets R3 cycles through. Bit i set means preset i is in the rotation.
+-std::atomic<std::uint32_t> s_layout_cycle_mask{(1u << s_layout_presets.size()) - 1};
++std::atomic<std::uint32_t> s_layout_cycle_mask{
++    ((1u << s_layout_presets.size()) - 1) & ~((1u << 6) | (1u << 8))}; // Not the rotated ones.
+ 
+ // Applies the preset at s_layout_index and requests a framebuffer relayout.
+ void ApplyCurrentLayout() {
+diff --git a/src/citra_switch/input.cpp b/src/citra_switch/input.cpp
+index efb4c46..6ec79e2 100644
+--- a/src/citra_switch/input.cpp
++++ b/src/citra_switch/input.cpp
+@@ -58,7 +58,7 @@ bool s_touch_active{};
+ 
+ // The position is stored as a fraction of the bottom screen so it stays valid across layout
+ // changes and can never leave the screen (it is clamped to [0, 1]).
+-std::atomic<PointerSource> s_pointer_source{PointerSource::LeftStick};
++std::atomic<PointerSource> s_pointer_source{PointerSource::RightStick};
+ std::atomic<GyroSource> s_gyro_source{GyroSource::Automatic};
+ std::atomic<int> s_gyro_sensitivity_x{100};
+ std::atomic<int> s_gyro_sensitivity_y{100};
+diff --git a/src/citra_switch/settings_registry.cpp b/src/citra_switch/settings_registry.cpp
+index 8f8e028..474c010 100644
+--- a/src/citra_switch/settings_registry.cpp
++++ b/src/citra_switch/settings_registry.cpp
+@@ -685,7 +685,7 @@ SettingEntry UniqueDataEntry(UniqueDataFile file, const char* description) {
+ 
+ SettingEntry LayoutCycleEntry() {
+     SettingEntry entry = Modal({"R3 Screen Layouts",
+-                                "Which screen arrangements the R3 button cycles between in game."},
++                                "Which screen arrangements holding the R3 button cycles between in game."},
+                                SettingsModal::LayoutCycle, [] {
+                                    const int total = GetScreenLayoutCount();
+                                    const std::uint32_t mask = GetLayoutCycleMask();
+@@ -698,7 +698,7 @@ SettingEntry LayoutCycleEntry() {
+     PersistLocal<int>(
+         entry, "layout_cycle_mask", [] { return static_cast<int>(GetLayoutCycleMask()); },
+         [](int mask) { SetLayoutCycleMask(static_cast<std::uint32_t>(mask)); },
+-        (1 << GetScreenLayoutCount()) - 1);
++        static_cast<int>(GetLayoutCycleMask()));
+     return entry;
+ }
+ 
+@@ -754,7 +754,7 @@ SettingEntry ScreenLayoutEntry() {
+     // the next run of the app) starts in.
+     PersistLocal<int>(
+         entry, "last_screen_layout", [] { return GetSavedScreenLayout(); },
+-        [](int value) { SetSavedScreenLayout(value); }, -1);
++        [](int value) { SetSavedScreenLayout(value); }, 2);
+     return entry;
+ }
+ 
+@@ -1271,7 +1271,8 @@ void BuildControls(std::vector<SettingEntry>& out) {
+         {"Touch Pointer Source", "What moves the pointer across the 3DS touch screen.",
+          EntryFlag::None, QuickSection::Input},
+         [] { return static_cast<int>(GetPointerSource()); },
+-        [](int value) { SetPointerSource(static_cast<PointerSource>(value)); }, 0,
++        [](int value) { SetPointerSource(static_cast<PointerSource>(value)); },
++        static_cast<int>(PointerSource::RightStick),
+         NumPointerSources,
+         [](int value) { return PointerSourceName(static_cast<PointerSource>(value)); });
+ 
+diff --git a/src/citra_switch/updater.cpp b/src/citra_switch/updater.cpp
+index 48a7957..efe1591 100644
+--- a/src/citra_switch/updater.cpp
++++ b/src/citra_switch/updater.cpp
+@@ -416,6 +416,11 @@ int CompareReleaseVersions(const std::string& lhs, const std::string& rhs) {
+ 
+ UpdateCheckResult CheckForUpdate(UpdateChannel channel, const std::atomic<bool>* cancel) {
+     UpdateCheckResult result;
++#if defined(TORONJA_NUPLAY)
++    // An update would put the unmodified app in the place of the one NUPlay starts.
++    result.error = "This copy came with NUPlay and is updated with it.";
++    return result;
++#endif
+     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
+         result.error = "Couldn't initialize network services.";
+         return result;

@@ -42,6 +42,9 @@ Las carpetas de la tabla van dentro de **`/switch/GAMES/emulators/`**. Aurora ex
 | PlayStation 2 | `PS2` | OunceSX2 / SW2PS2 | ISO, CHD, CSO | PS2 NRO |
 | PSP | `PSP` | PPSSPP | ISO, CSO, PBP | PSP NRO |
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
+| Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
+
+**Nintendo 3DS** · Usa copias tuyas ya descifradas. La pantalla superior sale en grande y la inferior al lado. Pulsa el <kbd>stick derecho</kbd> para intercambiarlas y mantenlo pulsado para cambiar de distribución. La inferior se toca con el dedo o, al pulsar el <kbd>stick izquierdo</kbd>, con un puntero que se mueve con el stick derecho. <kbd>+</kbd> y <kbd>-</kbd> juntos abren el menú, y al salir del juego se vuelve a Aurora. Las partidas guardadas y los ajustes están en `/switch/toronja/`.
 
 > [!TIP]
 > Guarda las pistas junto a su archivo CUE. Aurora puede agrupar `Orbit (Disc 1).chd` y `Orbit (Disc 2).chd` en una lista `Orbit.m3u` en la tarjeta. Usa `covers/Orbit.png` para el conjunto.
@@ -104,14 +107,14 @@ docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 ```
 
-Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintéticos. Después, [switch2.sh](../switch2.sh) compila los núcleos, Aurora, PSP, PS2 y RetroArch con Flycast. Genera los dos ZIP y comprueba sus sumas SHA-256. Cada ejecución guarda sus registros en `build/run-*/`.
+Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintéticos. Después, [switch2.sh](../switch2.sh) compila los núcleos, Aurora, PSP, PS2, RetroArch con Flycast y Toronja. Genera los dos ZIP y comprueba sus sumas SHA-256. Cada ejecución guarda sus registros en `build/run-*/`.
 
 ### Contenido de dist/
 
 | Archivo | Contenido |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.5-SD.zip`** | Estructura para la tarjeta con nueve NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
-| `NUPlay-Aurora-0.5.5-components.zip` | Seis ejecutables compilados para desarrolladores |
+| **`NUPlay-Aurora-0.5.5-SD.zip`** | Estructura para la tarjeta con diez NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
+| `NUPlay-Aurora-0.5.5-components.zip` | Siete ejecutables compilados para desarrolladores |
 | `SHA256SUMS` | Sumas de comprobación de ambos ZIP |
 | `validation.json` | Recuento de archivos y recursos, y hashes de cada ejecutable |
 

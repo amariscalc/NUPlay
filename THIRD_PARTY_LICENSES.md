@@ -26,6 +26,7 @@ developed by independent open-source projects.
 | PPSSPP | PlayStation Portable |
 | SW2PS2 / OunceSX2 | PlayStation 2 |
 | Flycast | Dreamcast |
+| Toronja (Dekopon, Azahar) | Nintendo 3DS, GPL-2.0-or-later |
 | RetroArch | External emulation frontend |
 | libounce | Nintendo Switch 2 homebrew development |
 | ounce-mtp | USB MTP file transfers |
@@ -110,7 +111,7 @@ every file in the release. The archive SHA256 pins the resource bundle.
 
 Aurora links Gambatte, gpSP, FCEUmm, Genesis Plus GX, Snes9x2010 and Yabause
 into NUPlay.nro. The GPL and non-commercial terms in this combination remain
-unresolved. PSX, PSP, PS2 and the RetroArch executables are separate.
+unresolved. PSX, PSP, PS2, 3DS and the RetroArch executables are separate.
 The two optional local loaders are external inputs, not products of the
 source build. Their exact corresponding sources have not been verified.
 Do not treat the local package as cleared for public redistribution.

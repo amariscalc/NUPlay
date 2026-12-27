@@ -42,6 +42,9 @@ Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the f
 | PlayStation 2 | `PS2` | OunceSX2 / SW2PS2 | ISO, CHD, CSO | PS2 NRO |
 | PSP | `PSP` | PPSSPP | ISO, CSO, PBP | PSP NRO |
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
+| Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
+
+**Nintendo 3DS** · Use your own, already decrypted dumps. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`.
 
 > [!TIP]
 > Keep disc tracks beside their CUE file. Aurora can group `Orbit (Disc 1).chd` and `Orbit (Disc 2).chd` into a single `Orbit.m3u` playlist on the card. Use `covers/Orbit.png` for the whole set.
@@ -104,14 +107,14 @@ docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 ```
 
-The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2 and RetroArch with Flycast. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
+The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2, RetroArch with Flycast and Toronja. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
 
 ### Inside dist/
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.5-SD.zip`** | Full card layout with nine NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.5.5-components.zip` | Six build outputs for developers |
+| **`NUPlay-Aurora-0.5.5-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.5.5-components.zip` | Seven build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 

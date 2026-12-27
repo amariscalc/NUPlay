@@ -20,6 +20,7 @@ stage aurora "$AURORA_RUN/cores"
 stage psp
 stage ps2 "${OUNCEVK_DIR:-}"
 stage flycast
+stage 3ds
 python3 scripts/package.py "$AURORA_RUN"
 python3 scripts/package-sd.py
 (cd dist && sha256sum -c SHA256SUMS)

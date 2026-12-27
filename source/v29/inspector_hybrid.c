@@ -522,6 +522,7 @@ static const EmuSystem emu_systems[]={
  {"Saturn",EMU_ROOT "/SATURN",ROOT "/emulators/nuplay-saturn.nro","|cue|chd|m3u|iso|ccd|mds|",EMU_HIDE,"SATURN",EMU_ICON(saturn),EMU_OWN,0},
  {"Dreamcast",EMU_ROOT "/DC",SD_PREFIX "/retroarch/cores/flycast_libretro_libnx.nro|" SD_PREFIX "/switch/retroarch/cores/flycast_libretro_libnx.nro",
   "|cdi|gdi|chd|cue|m3u|",EMU_HIDE,"DC",EMU_ICON(dc),EMU_RETROARCH,0},
+ {"Nintendo 3DS",EMU_ROOT "/3DS",ROOT "/emulators/nuplay-3ds.nro","|3ds|cci|cxi|app|3dsx|zcci|zcxi|z3dsx|",EMU_HIDE,"3DS",EMU_ICON(n3ds),EMU_OWN,-1},
 };
 #define EMU_SYSTEMS ((int)(sizeof(emu_systems)/sizeof(*emu_systems)))
 static EmuList emu_list;static int emu_sys,emu_pos,emu_have;static int emu_top; /* emu_top: the focus is on the row of systems */static char emu_msg[220],emu_nro[700];
