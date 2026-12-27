@@ -931,7 +931,7 @@ static void draw_bar(int x,int y,int w,int h,double part,uint32_t color){rect(x,
 /* the partial file is removed from the card (mtp.c) */
 static void mtp_cancel_copy(void){if(mtp_op){mtp_cancel=1;dirty=1;}}
 static void draw_mtp_line(void){
- if(xfer.on)text(54,424,155,xfer.busy?T("Wi-Fi  receiving"):xfer.cfd>=0?T("Wi-Fi  connected"):T("Wi-Fi  waiting"),0,xfer.busy?CYAN:xfer.cfd>=0?GREEN:MUTED);
+ if(xfer.on)text(54,424,155,xfer.busy?(xfer.want==4?T("Wi-Fi  sending"):T("Wi-Fi  receiving")):xfer.cfd>=0?T("Wi-Fi  connected"):T("Wi-Fi  waiting"),0,xfer.busy?CYAN:xfer.cfd>=0?GREEN:MUTED);
  int s=mtp_line();mtp_line_drawn=s;if(!s)return;
  if(s<3){text(54,448,155,s==2?T("USB  connected"):T("USB  waiting"),0,s==2?GREEN:MUTED);return;}
  MtpProgress p;mtpGetProgress(&p);int part=mtp_percent(&p);char v[64];
@@ -967,15 +967,15 @@ static void draw_transfer(void){
   aurora_card(266,224,964,176,0,ACCENT);
   if(xfer.on){if(xfer.port==FTP_USUAL_PORT)snprintf(v,sizeof(v),"ftp://%s",xfer_ip);else snprintf(v,sizeof(v),"ftp://%s:%d",xfer_ip,xfer.port);text(290,229,900,v,2,CYAN);
    text(290,278,900,T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode."),0,WHITE);
-   text(290,302,900,T("Games go to /switch/GAMES/. A send that breaks is finished by sending the same file again."),0,MUTED);
+   text(290,302,900,T("The whole SD card is there. Games go in /switch/GAMES/ (send a broken one again to finish it)."),0,MUTED);
    text(530,mid(336,42,0),680,T(xfer.status),0,xfer.cfd>=0?GREEN:MUTED);}
   else{
    text(290,234,900,T("Wi-Fi / FTP server"),1,WHITE);
    text(290,268,900,xfer.status[0]?T(xfer.status):T("Status: not running"),1,xfer.status[0]?RED:MUTED);
-   text(290,300,900,T("Press A to receive .nup games from a computer on the same network."),0,MUTED);}
+   text(290,300,900,T("Press A to open the SD card to the computers on the same network."),0,MUTED);}
   panel(290,336,220,42,12,content_focus&&xfer_row==1);
   text(306,mid(336,42,1),190,xfer.on?T("A  Stop FTP"):T("A  Start FTP"),1,WHITE);
-  if(xfer.busy&&xfer.want==3){char more[40]="";if(xfer.more)snprintf(more,sizeof(more),T(" (and %d more)"),xfer.more);snprintf(v,sizeof(v),T("Receiving %.140s%s   %.0f MB   %.1f MB/s"),xfer.name,more,(double)xfer.done/1e6,xfer.speed/1e6);text(274,412,950,v,1,WHITE);}
+  if(xfer.busy){char more[40]="";if(xfer.more)snprintf(more,sizeof(more),T(" (and %d more)"),xfer.more);snprintf(v,sizeof(v),xfer.want==4?T("Sending %.140s%s   %.0f MB   %.1f MB/s"):T("Receiving %.140s%s   %.0f MB   %.1f MB/s"),xfer.name,more,(double)xfer.done/1e6,xfer.speed/1e6);text(274,412,950,v,1,WHITE);}
   else if(xfer.received){snprintf(v,sizeof(v),T("%d game%s received: they are in Games when you leave this screen"),xfer.received,xfer.received==1?"":"s");text(274,412,950,v,1,GREEN);}
   for(int i=0;i<xfer.nlog;i++)text(274,452+i*24,950,xfer.log[i],0,MUTED);
  } else {
@@ -1479,7 +1479,7 @@ static void xfer_start(void){
  if(!strcmp(xfer_ip,"127.0.0.1")||!strcmp(xfer_ip,"0.0.0.0")){xfer_stop();snprintf(xfer.status,sizeof(xfer.status),"The console is not on a network: connect it to Wi-Fi first");dirty=1;return;}
  mkdir(ARCHIVES,0777);
  /* (the console, or another homebrew, may have a port taken: then the next one, which the screen shows) */
- int up=ftp_start(&xfer,ARCHIVES,FTP_USUAL_PORT)||ftp_start(&xfer,ARCHIVES,FTP_SHELL_PORT)||ftp_start(&xfer,ARCHIVES,FTP_PORT);
+ int up=ftp_start(&xfer,SD_PREFIX,FTP_USUAL_PORT)||ftp_start(&xfer,SD_PREFIX,FTP_SHELL_PORT)||ftp_start(&xfer,SD_PREFIX,FTP_PORT);
  input_log(up?"transfer: ftp listening":"transfer: ftp failed",0,xfer.port,0);
  if(!up){int port=xfer.port;char why[200];snprintf(why,sizeof(why),"%s",xfer.status);xfer_stop();xfer.port=port;snprintf(xfer.status,sizeof(xfer.status),"%s",why);}
  xfer_drawn=0;dirty=1;
@@ -1498,7 +1498,7 @@ static void select_archive(int ix){
 static void refresh_archives(void){rp_short[0]=rp_summary[0]=0;memset(&audit,0,sizeof(audit));char keep[sizeof(files[0])]={0};if(selected>=0&&selected<narch)memcpy(keep,files[selected],sizeof(keep));art_clear();narch=scan();selected=narch>0?0:-1;for(int i=0;keep[0]&&i<narch;i++){if(!strcmp(keep,files[i])){selected=i;break;}}package_base=package_update=package_dlc=package_other=0;nr=0;index_ok=verified=0;archive_size=dir_count=file_count=packages=cur_file=total_files=cur_done=cur_total=0;change_tab(0);state[0]=0;cover_load();}
 /* once the computer has been quiet for a moment, read again the list on screen; the others are read when they are opened */
 static void mtp_poll(void){
- static int received;if(xfer.received!=received){if(xfer.received>received){mtp_write_at=now();mtp_stale=xfer_rescan=1;}received=xfer.received;}
+ static int changed;if(xfer.changed!=changed){if(xfer.changed>changed){mtp_write_at=now();mtp_stale=xfer_rescan=1;}changed=xfer.changed;}
  if(mtp_copies!=mtp_copies_seen){mtp_copies_seen=mtp_copies;mtp_copy_at=now();}
  if(mtp_writes!=mtp_writes_seen){mtp_writes_seen=mtp_writes;mtp_write_at=now();mtp_stale=xfer_rescan=1;}
  {static double drawn;int line=mtp_line();if(line!=mtp_line_drawn||(line==3&&now()-drawn>(tab==TRANSFER_TAB?0.3:1.0))){drawn=now();dirty=1;}}

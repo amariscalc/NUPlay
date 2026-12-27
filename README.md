@@ -74,10 +74,10 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 ## Transfer
 
 > [!WARNING]
-> The FTP server accepts any credentials and sends traffic in plain text. It stays on in the rest of Aurora until you stop it, open a game or exit. Use a trusted network and stop it when finished.
+> The FTP server gives access to the whole SD card, accepts any credentials and sends traffic in plain text: anyone on the same network can read, change and delete files. It stays on in the rest of Aurora until you stop it, open a game or exit. Use a trusted network and stop it when finished.
 
 - **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". USB stays on while you use the rest of Aurora and stops when you exit or start a game in another NRO. While a file is copied, Transfer shows its name, a progress bar, the speed and the time left, and the sidebar shows the percentage on the other screens. <kbd>Y</kbd> cancels the copy, removes the partial file and restarts the connection. Wait for writes to finish before unplugging.
-- **Wi-Fi / FTP** — In **Transfer**, press <kbd>A</kbd> to start or stop it. Use passive mode and the address shown on screen. The server receives `.nup` files in `/switch/GAMES/` on port `21`, the usual one for FTP, or on `1337` or `5000` if 21 is not available.
+- **Wi-Fi / FTP** — In **Transfer**, press <kbd>A</kbd> to start or stop it. Use passive mode and the address shown on screen. The whole card is there, hidden folders too: copy files both ways, make folders, rename and delete. `.nup` games go in `/switch/GAMES/`. It works on port `21`, the usual one for FTP, or on `1337` or `5000` if 21 is not available.
 
 ## Build
 

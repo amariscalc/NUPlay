@@ -74,10 +74,10 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 ## Transferencias
 
 > [!WARNING]
-> El servidor FTP acepta cualquier credencial y transmite sin cifrar. Sigue activo en el resto de Aurora hasta que lo detienes, abres un juego o sales. Usa una red de confianza y detenlo al terminar.
+> El servidor FTP da acceso a toda la SD, acepta cualquier credencial y transmite sin cifrar: quien esté en la misma red puede leer, cambiar y borrar archivos. Sigue activo en el resto de Aurora hasta que lo detienes, abres un juego o sales. Usa una red de confianza y detenlo al terminar.
 
 - **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Mientras copia se ven el nombre del archivo, una barra de progreso, la velocidad y el tiempo que falta, y el porcentaje en la barra lateral de las demás pantallas. <kbd>Y</kbd> cancela la copia, borra el archivo a medias y reinicia la conexión. Espera a que termine la escritura antes de desconectar.
-- **Wi-Fi / FTP** — En **Transferir**, pulsa <kbd>A</kbd> para iniciarlo o detenerlo. Usa el modo pasivo y la dirección que aparece en pantalla. El servidor recibe archivos `.nup` en `/switch/GAMES/` por el puerto `21`, el habitual de FTP, o por el `1337` o el `5000` si el 21 no está disponible.
+- **Wi-Fi / FTP** — En **Transferir**, pulsa <kbd>A</kbd> para iniciarlo o detenerlo. Usa el modo pasivo y la dirección que aparece en pantalla. Se ve la SD entera, también las carpetas ocultas, y se pueden copiar archivos en los dos sentidos, crear carpetas, renombrar y borrar. Los juegos `.nup` van en `/switch/GAMES/`. Funciona por el puerto `21`, el habitual de FTP, o por el `1337` o el `5000` si el 21 no está disponible.
 
 ## Compilar
 
