@@ -44,7 +44,7 @@ Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the f
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
 | Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
 
-**Nintendo 3DS** · Use your own, already decrypted dumps: Aurora marks each game as encrypted or decrypted and does not open the encrypted ones. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`.
+**Nintendo 3DS** · Use your own, already decrypted dumps: Aurora marks each game as encrypted or decrypted and does not open the encrypted ones. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`. USB drives are not available in this emulator.
 
 > [!TIP]
 > Keep disc tracks beside their CUE file. Aurora can group `Orbit (Disc 1).chd` and `Orbit (Disc 2).chd` into a single `Orbit.m3u` playlist on the card. Use `covers/Orbit.png` for the whole set.
@@ -75,6 +75,14 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
 | Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips) and renderer · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
+
+## Multimedia
+
+The apps for YouTube, video, music and radio that are on the card, each with its own icon. <kbd>A</kbd> opens one, and leaving it goes back to hbmenu. Aurora does not include them: for a missing one, it shows where to download it and where to copy it.
+
+- It recognises [OunceTube](https://github.com/nyathea/ouncetube) and [KaiTube](https://github.com/Sank-kab/KaiTube) (YouTube), [KaiVideo](https://github.com/mizuiroame/kaivideo), [KaiPlayer](https://github.com/mizuiroame/kaiplayer) and [KaiRadio](https://github.com/mizuiroame/kairadio) in `/switch/` or in a folder of their own inside it.
+- Any other Switch 2 NRO appears too if you copy it to `/switch/NUPlay/multimedia/`.
+- To change an icon, put a PNG or JPG with the NRO's name in that folder, such as `ouncetube.png`.
 
 ## Transfer
 
