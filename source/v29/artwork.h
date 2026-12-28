@@ -1,7 +1,7 @@
 /* Native metadata and artwork reader. No filesystem extraction. */
 #define ART_CAP (4u*1024u*1024u)
 #define ART_EDGE 2048
-#define THUMB 128
+#define THUMB 256
 #ifdef NX2_STB_IMAGE
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG

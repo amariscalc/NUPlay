@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-[[ $(cat VERSION) == 0.5.4 ]]
+[[ $(cat VERSION) == 0.5.5 ]]
 export JOBS=${JOBS:-6}
 [[ $JOBS =~ ^[1-9][0-9]*$ ]] || exit 2
 docker image inspect ounce-devkit >/dev/null
@@ -20,6 +20,7 @@ stage aurora "$AURORA_RUN/cores"
 stage psp
 stage ps2 "${OUNCEVK_DIR:-}"
 stage flycast
+stage 3ds
 python3 scripts/package.py "$AURORA_RUN"
 python3 scripts/package-sd.py
 (cd dist && sha256sum -c SHA256SUMS)

@@ -59,12 +59,12 @@ def main():
     parser.add_argument('reference',type=Path)
     args=parser.parse_args()
     version=Path('VERSION').read_text().strip()
-    check(version=='0.5.4','VERSION')
+    check(version=='0.5.5','VERSION')
     dist=Path('dist')
     components=dist/f'NUPlay-Aurora-{version}-components.zip'
     verified(args.reference)
     verified(components)
-    replace={'switch/NUPlay/NUPlay.nro'} | {f'switch/NUPlay/emulators/nuplay-{s}.nro' for s in ('psx','psp','ps2')}
+    replace={'switch/NUPlay/NUPlay.nro'} | {f'switch/NUPlay/emulators/nuplay-{s}.nro' for s in ('psx','psp','ps2','3ds')}
     replace.update({'switch/retroarch/cores/flycast_libretro_libnx.nro','switch/retroarch/retroarch_switch.nro'})
     extra={'switch/GAMES/.nx2/nx2-game.nro','switch/NUPlay/switch1/nuplay-switch1.nro'}
     with zipfile.ZipFile(args.reference) as a, zipfile.ZipFile(components) as b:

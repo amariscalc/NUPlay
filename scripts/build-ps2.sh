@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ -d third_party/SW2PS2 && -f VERSION && $(cat VERSION) == 0.5.4 ]] || { echo "Ejecuta desde la raíz limpia de Aurora 0.5.4"; exit 2; }
+[[ -d third_party/SW2PS2 && -f VERSION && $(cat VERSION) == 0.5.5 ]] || { echo "Ejecuta desde la raíz limpia de Aurora 0.5.5"; exit 2; }
 driver=third_party/ouncevk-20261117.1
 args=()
 if [[ -n ${1:-} ]]; then
@@ -30,6 +30,7 @@ patchfile=$PWD/patches/ouncesx2.patch
   cd "$ax/src"
   git apply --check "$patchfile"
   git apply "$patchfile"
+  git apply /src/patches/ps2/ouncesx2-gcc15.patch
   grep -F 'add_library(sw2-armsx2-libretro STATIC' CMakeLists.txt
 )
 echo "OK parche SW2PS2 sobre OunceSX2"

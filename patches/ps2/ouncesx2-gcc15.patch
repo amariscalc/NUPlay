@@ -1,0 +1,27 @@
+diff --git a/pcsx2/arm64/vuaot/VuAotDecode.cpp b/pcsx2/arm64/vuaot/VuAotDecode.cpp
+index c30182a..e4c6ab7 100644
+--- a/pcsx2/arm64/vuaot/VuAotDecode.cpp
++++ b/pcsx2/arm64/vuaot/VuAotDecode.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "VuAotDecode.h"
+ 
++#include <cstdlib>
+ #include <cstdio>
+ #include <cstring>
+ 
+@@ -279,11 +280,12 @@ namespace vuaot
+ 			{
+ 				struct Owner
+ 				{
+-					Entry* table = new Entry[4096](); // (value-initialised: every key 0)
++					// (every key 0; not new[]: GCC 15.2 crashes compiling it here)
++					Entry* table = static_cast<Entry*>(std::calloc(4096, sizeof(Entry)));
+ 					~Owner()
+ 					{
+ 						t_table = nullptr;
+-						delete[] table;
++						std::free(table);
+ 					}
+ 				};
+ 				static thread_local Owner owner;

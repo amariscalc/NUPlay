@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.4</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Quick start
 
 1. [Build Aurora](#build) or start with a trusted SD package. Back up your card and saves before updating.
-2. Extract **`NUPlay-Aurora-0.5.4-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+2. Extract **`NUPlay-Aurora-0.5.5-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
 3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
 4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
 
@@ -42,6 +42,9 @@ Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the f
 | PlayStation 2 | `PS2` | OunceSX2 / SW2PS2 | ISO, CHD, CSO | PS2 NRO |
 | PSP | `PSP` | PPSSPP | ISO, CSO, PBP | PSP NRO |
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
+| Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
+
+**Nintendo 3DS** · Use your own, already decrypted dumps: Aurora marks each game as encrypted or decrypted and does not open the encrypted ones. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`. USB drives are turned off in this emulator: they left the console on a black screen after closing it with HOME.
 
 > [!TIP]
 > Keep disc tracks beside their CUE file. Aurora can group `Orbit (Disc 1).chd` and `Orbit (Disc 2).chd` into a single `Orbit.m3u` playlist on the card. Use `covers/Orbit.png` for the whole set.
@@ -61,23 +64,33 @@ Aurora accepts up to two additional systems. Copy `/switch/NUPlay/plugins/exampl
 
 ## Controls
 
-Use the D-pad, left stick or touch screen. The bottom bar shows the actions available on each screen. Joy-Con 2 mouse support is experimental.
+Use the D-pad, either stick or touch screen to move through the sidebar, the tabs and every screen. Going left past the first item returns to the sidebar. Aurora starts in Spanish: change it in **Ajustes** (Settings), first row. The bottom bar shows the actions available on each screen. Joy-Con 2 mouse support is experimental.
 
 | Where | Controls |
 | --- | --- |
-| Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Back · <kbd>+</kbd> Exit Aurora |
-| Emulators | <kbd>L</kbd> / <kbd>R</kbd> Change system · <kbd>A</kbd> Play |
+| Home | The last games played and your favourites, from every console · <kbd>A</kbd> Play · <kbd>X</kbd> Options |
+| Any game | <kbd>X</kbd> Options: play, add to favourites, or delete it from the card (saves are kept) |
+| Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Home · <kbd>+</kbd> Exit Aurora |
+| Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
-| Settings | <kbd>A</kbd> Covers or list · <kbd>X</kbd> Transitions · <kbd>Y</kbd> Change renderer on next launch |
+| Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips) and renderer · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
+
+## Multimedia
+
+The apps for YouTube, video, music and radio that are on the card, each with its own icon. <kbd>A</kbd> opens one, and leaving it goes back to hbmenu. Aurora does not include them: for a missing one, it shows where to download it and where to copy it.
+
+- It recognises [OunceTube](https://github.com/nyathea/ouncetube) and [KaiTube](https://github.com/Sank-kab/KaiTube) (YouTube), [KaiVideo](https://github.com/mizuiroame/kaivideo), [KaiPlayer](https://github.com/mizuiroame/kaiplayer) and [KaiRadio](https://github.com/mizuiroame/kairadio) in `/switch/` or in a folder of their own inside it.
+- Any other Switch 2 NRO appears too if you copy it to `/switch/NUPlay/multimedia/`.
+- To change an icon, put a PNG or JPG with the NRO's name in that folder, such as `ouncetube.png`.
 
 ## Transfer
 
 > [!WARNING]
-> Opening **Transfer** starts FTP when networking is available. It accepts any credentials and sends traffic in plain text. Switching to USB can leave FTP running. Use a trusted network and leave **Transfer** when finished.
+> The FTP server gives access to the whole SD card, accepts any credentials and sends traffic in plain text: anyone on the same network can read, change and delete files. It stays on in the rest of Aurora until you stop it, open a game or exit. Use a trusted network and stop it when finished.
 
-- **USB / MTP** — Connect a USB data cable, press <kbd>X</kbd> to select MTP and tap **Start MTP**. Wait for writes to finish before unplugging.
-- **Wi-Fi / FTP** — Use passive mode and the address shown on screen. The server receives `.nup` files in `/switch/GAMES/` on port `5000` by default.
+- **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". USB stays on while you use the rest of Aurora and stops when you exit or start a game in another NRO. While a file is copied, Transfer shows its name, a progress bar, the speed and the time left, and the sidebar shows the percentage on the other screens. <kbd>Y</kbd> cancels the copy, removes the partial file and restarts the connection. Wait for writes to finish before unplugging. A file that does not fit is refused before it is copied, and the screen says how much space to free.
+- **Wi-Fi / FTP** — In **Transfer**, press <kbd>A</kbd> to start or stop it. Use passive mode and the address shown on screen. The whole card is there, hidden folders too: copy files both ways, make folders, rename and delete. `.nup` games go in `/switch/GAMES/`. It works on port `21`, the usual one for FTP, or on `1337` or `5000` if 21 is not available. A `.nup` that does not fit is refused as soon as it starts; for any other file, the screen warns when the card is almost full.
 
 ## Build
 
@@ -104,14 +117,14 @@ docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 ```
 
-The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2 and RetroArch with Flycast. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
+The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2, RetroArch with Flycast and Toronja. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
 
 ### Inside dist/
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.4-SD.zip`** | Full card layout with nine NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.5.4-components.zip` | Six build outputs for developers |
+| **`NUPlay-Aurora-0.5.5-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.5.5-components.zip` | Seven build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 
@@ -139,6 +152,18 @@ python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
 
 Thanks to the emulator teams above and the contributors to libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow and NX2 Relink. Explore the [source revisions](docs/build/emulator-sources.tsv) and [local patches](patches/).
 
+| App | For | By |
+| --- | --- | --- |
+| [OunceTube](https://github.com/nyathea/ouncetube) | YouTube | nyathea · Cobalt (Google) · TizenTube, reisxd |
+| [KaiTube](https://github.com/Sank-kab/KaiTube) | YouTube | Sank-kab · Switch-NewPipe, mirusu400 |
+| [KaiVideo](https://github.com/mizuiroame/kaivideo) | Video | Mizuiro |
+| [KaiPlayer](https://github.com/mizuiroame/kaiplayer) | Music | Mizuiro |
+| [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
+
+These apps are the work of their authors and are not included in Aurora.
+
+**Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) by Olmectron, built on [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) by PalindromicBreadLoaf and [Azahar](https://github.com/azahar-emu/azahar).
+
 [The Unlicense](LICENSE) covers original NUPlay contributions. [Third-party terms](THIRD_PARTY_LICENSES.md) still apply. The [binary redistribution review](docs/build/validation-status.md) remains open. Package checks alone cannot confirm hardware compatibility or redistribution rights.
 
-Independent homebrew by [@amariscalc](https://github.com/amariscalc). Use only content you have permission to use. Games, proprietary firmware, BIOS files and keys are not supplied.
+Independent homebrew by [@amariscalc](https://github.com/amariscalc) and [@Riky_Xerez](https://github.com/RikyXerez). Use only content you have permission to use. Games, proprietary firmware, BIOS files and keys are not supplied.

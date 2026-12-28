@@ -1,0 +1,551 @@
+diff --git a/src/citra_switch/CMakeLists.txt b/src/citra_switch/CMakeLists.txt
+index 5b7d6a1..edc6713 100644
+--- a/src/citra_switch/CMakeLists.txt
++++ b/src/citra_switch/CMakeLists.txt
+@@ -89,7 +89,7 @@ find_path(SWITCH_CURL_INCLUDE_DIR curl/curl.h REQUIRED)
+ find_library(SWITCH_CURL curl REQUIRED)
+ target_include_directories(citra_switch PRIVATE ${SWITCH_FREETYPE_INCLUDE_DIR})
+ target_include_directories(citra_switch PRIVATE ${SWITCH_CURL_INCLUDE_DIR})
+-target_compile_definitions(citra_switch PRIVATE CURL_STATICLIB DEKOPON_VERSION="${DEKOPON_VERSION}")
++target_compile_definitions(citra_switch PRIVATE CURL_STATICLIB TORONJA_NUPLAY DEKOPON_VERSION="${DEKOPON_VERSION}")
+ # The release notes the app shows are CHANGELOG.md, compiled in: a console that is not
+ # online has nowhere else to get them from.
+ file(READ "${CMAKE_SOURCE_DIR}/CHANGELOG.md" TORONJA_CHANGELOG)
+@@ -148,7 +148,7 @@ endif()
+ 
+ nx_generate_nacp(OUTPUT toronja.nacp
+     NAME "${DEKOPON_NACP_NAME}"
+-    AUTHOR "Olmectron (based on Azahar, Dekopon)"
++    AUTHOR "Olmectron (Azahar, Dekopon) - NUPlay build"
+     VERSION "${DEKOPON_VERSION}"
+ )
+ 
+diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
+index 819793c..4ffb65e 100644
+--- a/src/citra_switch/citra_switch.cpp
++++ b/src/citra_switch/citra_switch.cpp
+@@ -3,6 +3,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <array>
++#include <atomic>
+ #include <csignal>
+ #include <cstdio>
+ #include <cstdint>
+@@ -135,6 +136,90 @@ void Switch2BootMark(const char* stage) {
+     fsFileWrite(&file, 0, s_boot_log, s_boot_log_len, FsWriteOption_Flush);
+     fsFileClose(&file);
+ }
++// Set when the console asks the app to close (Close, on the HOME Menu). appletMainLoop() says so
++// only once, to whichever loop asks next, and is true again after that.
++bool s_close_requested = false;
++
++// Has kaiHEN's RO unmap the code made while running (JIT), as the loader does when a program
++// returns. RO keeps a view of that code which it cannot remove once the process is gone. The
++// memory then stays taken, and the console waits for it, on a black screen, before it starts
++// another program.
++Result ReleaseJitCode(u64* count) {
++    *count = 0;
++    // The loader's own session: it is not closed here.
++    const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));
++    if (session == INVALID_HANDLE) {
++        return MAKERESULT(Module_Libnx, LibnxError_NotFound);
++    }
++    Service ro;
++    serviceCreate(&ro, session);
++    ro.own_handle = 0;
++    const u64 pid = 0;
++    return serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, *count,
++                                .in_send_pid = true);
++}
++
++// Writes to boot.txt the memory of this process that something else still uses: lent to a service
++// (transfer memory), or mapped by one or by a device such as the GPU. If any is left when the
++// process ends, the console cannot start another program.
++void MarkMemoryInUse(const char* when) {
++    char mark[160];
++    u64 address = 0;
++    unsigned found = 0;
++    while (true) {
++        MemoryInfo info{};
++        u32 page_info = 0;
++        if (R_FAILED(svcQueryMemory(&info, &page_info, address))) {
++            break;
++        }
++        constexpr u32 IN_USE = MemAttr_IsBorrowed | MemAttr_IsIpcMapped | MemAttr_IsDeviceMapped;
++        if ((info.type & MemState_Type) != MemType_Unmapped &&
++            ((info.attr & IN_USE) != 0 || info.ipc_refcount != 0 || info.device_refcount != 0)) {
++            // Enough lines for a leak. A long list is only counted.
++            if (++found <= 16) {
++                std::snprintf(mark, sizeof(mark),
++                              "M %s: 0x%llx +0x%llx type=0x%x attr=0x%x perm=%u ipc=%u dev=%u",
++                              when, static_cast<unsigned long long>(info.addr),
++                              static_cast<unsigned long long>(info.size), info.type, info.attr,
++                              info.perm, info.ipc_refcount, info.device_refcount);
++                Switch2BootMark(mark);
++            }
++        }
++        if (info.addr + info.size <= address) {
++            break;
++        }
++        address = info.addr + info.size;
++    }
++    std::snprintf(mark, sizeof(mark), "M %s: %u blocks in use", when, found);
++    Switch2BootMark(mark);
++}
++
++// Ends the app when closing it fails halfway or takes too long, on whichever thread gets here first.
++// It does not return. (When it goes well, main ends the app: see the end of main.)
++void NX_NORETURN CloseProcess(int) {
++    static std::atomic_flag ending = ATOMIC_FLAG_INIT;
++    if (ending.test_and_set()) {
++        // Another thread is already ending the process. This one may have failed because its code
++        // is no longer there.
++        while (true) {
++            svcSleepThread(1'000'000'000);
++        }
++    }
++    u64 count;
++    ReleaseJitCode(&count);
++    Service* const applet = appletGetServiceSession_SelfController();
++    if (serviceIsActive(applet)) {
++        serviceDispatch(applet, 2 /* UnlockExit */);
++        // The console ends the process here. If the process ended itself, the console would say
++        // that it was closed because of an error.
++        if (R_SUCCEEDED(serviceDispatch(applet, 0 /* Exit */))) {
++            svcSleepThread(3'000'000'000);
++        }
++    }
++    svcExitProcess();
++    __builtin_unreachable();
++}
++
+ // If a global constructor aborts (uncaught C++ exception, or abort()/assert
+ // raising SIGABRT), capture the reason to boot.txt. Installed in userAppInit,
+ // which runs before __libc_init_array, so it is armed during the ctor phase.
+@@ -149,6 +234,9 @@ void Switch2BootMark(const char* stage) {
+                           ex.what(), g_oaknut_horizon_jit_failures,
+                           g_oaknut_horizon_jit_last_rc);
+             Switch2BootMark(msg);
++            if (s_close_requested) {
++                CloseProcess(0);
++            }
+             std::_Exit(42);
+         } catch (...) {
+             what = "non-std exception";
+@@ -156,6 +244,9 @@ void Switch2BootMark(const char* stage) {
+     }
+     std::snprintf(msg, sizeof(msg), "TERMINATE: %s", what);
+     Switch2BootMark(msg);
++    if (s_close_requested) {
++        CloseProcess(0);
++    }
+     std::_Exit(42);
+ }
+ } // namespace
+@@ -170,9 +261,29 @@ void Switch2Signal(int sig) {
+     char buf[48];
+     std::snprintf(buf, sizeof(buf), "SIGNAL %d caught during startup", sig);
+     Switch2BootMark(buf);
++    if (s_close_requested) {
++        CloseProcess(0);
++    }
+     std::_Exit(43);
+ }
+ 
++// A CPU fault (horizon_exception.cpp). The console ends the process after it, so the JIT code is
++// given back first. While closing, a fault only means that the rest of the closing is skipped.
++void ToronjaCpuFault() {
++    Switch2BootMark("CPU FAULT (see crash.txt)");
++    if (s_close_requested) {
++        CloseProcess(0);
++    }
++    u64 count;
++    ReleaseJitCode(&count);
++}
++
++// libnx: 1 = the program's end is the process's, also when a loader started it.
++extern u32 __nx_applet_exit_mode;
++
++// The GPU driver's exit hook (OunceVK), which libnx finds by name.
++void __nx_gpu_exit(void);
++
+ extern char* fake_heap_start;
+ extern char* fake_heap_end;
+ 
+@@ -343,7 +454,17 @@ void StartSixAxis() {
+     for (const HidSixAxisSensorHandle& handle : six_axis_handles) {
+         hidStartSixAxisSensor(handle);
+     }
++}
+ 
++// The console's own sensor writes into memory that the app lends to the system (0x80000 bytes of
++// transfer memory). No other emulator of NUPlay uses it, so it starts only when it is chosen as the
++// source of motion.
++void StartSevenSixAxis() {
++    static bool tried = false;
++    if (tried) {
++        return;
++    }
++    tried = true;
+     seven_six_axis_initialized = R_SUCCEEDED(hidInitializeSevenSixAxisSensor());
+     if (seven_six_axis_initialized) {
+         seven_six_axis_started = R_SUCCEEDED(hidStartSevenSixAxisSensor());
+@@ -356,7 +477,11 @@ void StopSixAxis() {
+         seven_six_axis_started = false;
+     }
+     if (seven_six_axis_initialized) {
+-        hidFinalizeSevenSixAxisSensor();
++        if (const Result rc = hidFinalizeSevenSixAxisSensor(); R_FAILED(rc)) {
++            char mark[64];
++            std::snprintf(mark, sizeof(mark), "S! console motion sensor: finalize rc=0x%x", rc);
++            SWITCH2_BOOT_MARK(mark);
++        }
+         seven_six_axis_initialized = false;
+     }
+     for (const HidSixAxisSensorHandle& handle : six_axis_handles) {
+@@ -390,20 +515,11 @@ SwitchFrontend::MotionState ReadSevenSixAxis() {
+ SwitchFrontend::MotionState PollMotion(PadState& pad) {
+     const SwitchFrontend::GyroSource source = SwitchFrontend::GetGyroSource();
+     if (source == SwitchFrontend::GyroSource::Console) {
++        StartSevenSixAxis();
+         return ReadSevenSixAxis();
+     }
+ 
+     const u64 style_set = padGetStyleSet(&pad);
+-    // Some compatible Joy-Cons leave the Handheld motion data empty so give them (and old
+-    // firmwares), a fallback path.
+-    if ((style_set & HidNpadStyleTag_NpadHandheld) != 0 &&
+-        source == SwitchFrontend::GyroSource::Automatic) {
+-        const SwitchFrontend::MotionState motion = ReadSevenSixAxis();
+-        if (motion.active) {
+-            return motion;
+-        }
+-    }
+-
+     HidSixAxisSensorState sensor{};
+     bool read = false;
+ 
+@@ -473,19 +589,47 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
+     return held;
+ }
+ 
+-void RunGame(PadState& pad, const std::string& rom) {
++// The console waits 15 seconds for an app that asked for it (appletLockExit), and then ends it
++// without letting it run anything else. If closing the game takes that long, this gives the memory
++// back and ends the app first.
++constexpr u64 CloseLimitNs = 10'000'000'000;
++Thread s_close_limit_thread;
++
++void CloseLimit(void*) {
++    svcSleepThread(CloseLimitNs);
++    SWITCH2_BOOT_MARK("C! closing takes too long: ending now");
++    CloseProcess(0);
++}
++
++void OnAppletEvent(AppletHookType hook, void*) {
++    if (hook != AppletHookType_OnExitRequest || s_close_requested) {
++        return;
++    }
++    s_close_requested = true;
++    SWITCH2_BOOT_MARK("C1 the console asks to close");
++    if (R_SUCCEEDED(threadCreate(&s_close_limit_thread, CloseLimit, nullptr, nullptr, 0x8000, 0x2B,
++                                 -2))) {
++        threadStart(&s_close_limit_thread);
++    }
++}
++
++// False when the game did not start: the reason is then in the library's notice.
++bool RunGame(PadState& pad, const std::string& rom) {
+     if (!SwitchFrontend::CreateWindow(nwindowGetDefault())) {
+         std::printf("EmuWindow no worky.\n");
+         SwitchFrontend::SetMenuNotice("Couldn't create the render window");
+-        return;
++        return false;
+     }
+ 
+     // Each game always starts with the touch pointer off and the quick menu closed.
+     SwitchFrontend::ResetPointer();
+ 
++    bool started = false;
+     if (SwitchFrontend::BootRom(rom)) {
++        started = true;
+         u64 prev_held = 0;
+         u64 prev_input = 0;
++        u64 layout_press_tick = 0; // When the layout button went down; 0: it is up, or done.
+         while (appletMainLoop()) {
+             // Blocks
+             SwitchFrontend::PumpKeyboard();
+@@ -544,6 +688,9 @@ void RunGame(PadState& pad, const std::string& rom) {
+             }
+ 
+             const bool menu_open = SwitchFrontend::IsQuickMenuOpen();
++            if (menu_open) {
++                layout_press_tick = 0;
++            }
+ 
+             // GameShare prototype: a connected receiver plays too.
+             SwitchFrontend::GameShare::MergeRemoteInput(state);
+@@ -600,9 +747,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+                 using SwitchFrontend::ButtonMask;
+                 using SwitchFrontend::GetMapping;
+                 using SwitchFrontend::MappableControl;
+-                // The button bound to Cycle Screen Layout (R3 by default) steps the layout.
+-                if ((input_pressed & ButtonMask(GetMapping(MappableControl::CycleLayout))) != 0) {
+-                    SwitchFrontend::CycleScreenLayout();
++                // The button bound to Cycle Screen Layout (R3 by default) swaps the two screens
++                // when it is clicked and steps the layout when it is held. With a button of its
++                // own for Swap Screens, it only steps the layout, at once.
++                const u64 layout_button = ButtonMask(GetMapping(MappableControl::CycleLayout));
++                if (GetMapping(MappableControl::SwapScreens) != SwitchFrontend::InputButton::None) {
++                    if ((input_pressed & layout_button) != 0) {
++                        SwitchFrontend::CycleScreenLayout();
++                    }
++                } else if ((input_pressed & layout_button) != 0) {
++                    layout_press_tick = armGetSystemTick();
++                } else if (layout_press_tick != 0) {
++                    const bool down = (state.buttons & layout_button) != 0;
++                    if (armTicksToNs(armGetSystemTick() - layout_press_tick) >= 500'000'000) {
++                        layout_press_tick = 0;
++                        SwitchFrontend::CycleScreenLayout();
++                    } else if (!down) {
++                        layout_press_tick = 0;
++                        SwitchFrontend::ToggleSwapScreens();
++                    }
+                 }
+                 // The button bound to Toggle Touch Pointer (L3 by default) toggles pointer mode.
+                 if ((input_pressed & ButtonMask(GetMapping(MappableControl::TogglePointer))) != 0) {
+@@ -631,6 +794,7 @@ void RunGame(PadState& pad, const std::string& rom) {
+                 "Artic connection failed. Please check the address and tool/server version");
+         } else if (SwitchFrontend::LoadFailed()) {
+             SwitchFrontend::SetMenuNotice("Couldn't launch. Please check keys/ROM");
++            started = false;
+         } else if (rom.starts_with("articinio://") || rom.starts_with("articinin://")) {
+             const auto installed = SwitchFrontend::GetSystemFileSetupState();
+             const bool complete =
+@@ -647,11 +811,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+     // Make sure a lingering overlay never survives into the next game or the library menu.
+     SwitchFrontend::CloseQuickMenu();
+     SwitchFrontend::DestroyWindow();
++    return started;
+ }
+ 
+ } // namespace
+ 
+ int main(int argc, char* argv[]) {
++    // NUPlay starts a game with: <game> home=<its folder of games> menu=<NUPlay's own NRO>.
++    // The game's end then goes back to NUPlay instead of to this app's library.
++    std::string menu_nro;
++    std::string home_dir;
++    for (int i = 2; i < argc; ++i) {
++        const std::string_view arg = argv[i] != nullptr ? argv[i] : "";
++        if (arg.starts_with("menu=")) {
++            menu_nro = arg.substr(5);
++        } else if (arg.starts_with("home=")) {
++            home_dir = arg.substr(5);
++        }
++    }
++    const bool from_nuplay = !menu_nro.empty() && envHasNextLoad();
+     MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
+     SWITCH2_BOOT_MARK("01 main entered");
+     SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
+@@ -669,9 +847,8 @@ int main(int argc, char* argv[]) {
+         std::printf("Warning: failed to pin frontend thread to core 0.\n");
+     }
+ 
+-    if (!SwitchFrontend::InitUsbStorage()) {
+-        std::printf("Warning: %s\n", SwitchFrontend::UsbStorageError().c_str());
+-    }
++    // NUPlay: USB drives (InitUsbStorage) stay off on this console. With them on, closing the app from
++    // the HOME Menu left the console unable to start any other program until it was turned off.
+ 
+     // Resolve SD-card dirs and create folders/files if not present
+     const int launch_count = SwitchFrontend::Bootstrap();
+@@ -688,16 +865,32 @@ int main(int argc, char* argv[]) {
+     SwitchFrontend::InitializeInput();
+     SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
+ 
++    if (from_nuplay && !home_dir.empty() && SwitchFrontend::GetPaths().roms_dir_2.empty()) {
++        // This app's library (where .cia files are installed) lists NUPlay's games too.
++        SwitchFrontend::SwitchPaths paths = SwitchFrontend::GetPaths();
++        paths.roms_dir_2 = home_dir;
++        SwitchFrontend::SetPaths(paths);
++    }
++
++    AppletHookCookie close_hook{};
++    appletHook(&close_hook, OnAppletEvent, nullptr);
++    // Without this the console ends the app at once when it is closed, and CloseProcess never runs.
++    const Result lock_result = appletLockExit();
++    if (R_FAILED(lock_result)) {
++        std::printf("Warning: appletLockExit failed: %#x\n", lock_result);
++        SWITCH2_BOOT_MARK("04b appletLockExit FAILED");
++    }
++
+     std::string pending_rom = (argc > 1 && argv[1] != nullptr) ? argv[1] : std::string{};
+ 
+-    while (appletMainLoop()) {
++    while (appletMainLoop() && !s_close_requested) {
+         std::string rom;
+         if (!pending_rom.empty()) {
+             rom = std::move(pending_rom);
+             pending_rom.clear();
+         } else {
+             const SwitchFrontend::MenuResult choice = SwitchFrontend::RunMenu(pad);
+-            if (choice.action == SwitchFrontend::MenuAction::Exit) {
++            if (choice.action == SwitchFrontend::MenuAction::Exit || s_close_requested) {
+                 SwitchFrontend::GameShare::StopLobby(); // Before the sockets go.
+                 break;
+             }
+@@ -706,7 +899,10 @@ int main(int argc, char* argv[]) {
+ 
+         if (!rom.empty()) {
+             SwitchFrontend::RecordLastGame(rom);
+-            RunGame(pad, rom);
++            // (A game that did not start leaves its reason in the library, so that is shown.)
++            if (RunGame(pad, rom) && from_nuplay) {
++                break;
++            }
+         }
+     }
+ 
+@@ -722,5 +918,33 @@ int main(int argc, char* argv[]) {
+     if (have_socket) {
+         socketExit();
+     }
++    appletUnhook(&close_hook);
++    if (s_close_requested) {
++        // The console waits for this process to end: starting another program in it would leave
++        // a black screen. No code made while running is in use any more, so it goes now, while the
++        // log can still tell how it went.
++        u64 count;
++        const Result released = ReleaseJitCode(&count);
++        char mark[80];
++        std::snprintf(mark, sizeof(mark), "C2 closed: JIT release rc=0x%x, %llu still mapped until now", released,
++                      static_cast<unsigned long long>(count));
++        SWITCH2_BOOT_MARK(mark);
++        MarkMemoryInUse("before GPU exit");
++        // libnx does this too, but after the log is closed. The second call does nothing.
++        __nx_gpu_exit();
++        MarkMemoryInUse("after GPU exit");
++        std::fflush(nullptr);
++        // libnx still closes the services, and then asks the console to end the process, as it does
++        // for an installed program. (A process that ends itself is reported as an error.) The
++        // static destructors are skipped.
++        __nx_applet_exit_mode = 1;
++        appletUnlockExit();
++        std::_Exit(0);
++    } else {
++        appletUnlockExit(); // The next program is in this same process.
++        if (from_nuplay) {
++            envSetNextLoad(menu_nro.c_str(), ("\"" + menu_nro + "\"").c_str());
++        }
++    }
+     return 0;
+ }
+diff --git a/src/citra_switch/emulation.cpp b/src/citra_switch/emulation.cpp
+index 009f167..88bc289 100644
+--- a/src/citra_switch/emulation.cpp
++++ b/src/citra_switch/emulation.cpp
+@@ -154,10 +154,12 @@ constexpr int kScreenGapStep = 4;
+ std::size_t s_layout_index = 0;
+ // The layout in use when the last game was closed (or the app left): the next game
+ // starts in it. -1: none chosen yet, the settings decide.
+-int s_saved_layout = -1;
++// Here that is a large top screen with the bottom one beside it (preset 2).
++int s_saved_layout = 2;
+ 
+ // Bitmask of presets R3 cycles through. Bit i set means preset i is in the rotation.
+-std::atomic<std::uint32_t> s_layout_cycle_mask{(1u << s_layout_presets.size()) - 1};
++std::atomic<std::uint32_t> s_layout_cycle_mask{
++    ((1u << s_layout_presets.size()) - 1) & ~((1u << 6) | (1u << 8))}; // Not the rotated ones.
+ 
+ // Applies the preset at s_layout_index and requests a framebuffer relayout.
+ void ApplyCurrentLayout() {
+diff --git a/src/citra_switch/horizon_exception.cpp b/src/citra_switch/horizon_exception.cpp
+index b578490..89bd112 100644
+--- a/src/citra_switch/horizon_exception.cpp
++++ b/src/citra_switch/horizon_exception.cpp
+@@ -28,6 +28,7 @@ static_assert(offsetof(ThreadExceptionDump, far) == DUMP_FAR);
+ extern "C" bool DekoponFastmemArenaContains(std::uintptr_t addr);
+ extern "C" bool DynarmicHorizonHandleFastmemFault(std::uint64_t host_pc, std::uint64_t* new_pc);
+ extern "C" void _start();
++extern "C" void ToronjaCpuFault();
+ 
+ namespace {
+ // ESR exception classes for a data abort taken from a lower or the current exception level.
+@@ -157,4 +158,5 @@ extern "C" void __libnx_exception_handler(ThreadExceptionDump* ctx) {
+     BuildReport(ctx);
+     WriteReportToSd();
+     write(STDERR_FILENO, s_report, s_report_len);
++    ToronjaCpuFault();
+ }
+diff --git a/src/citra_switch/input.cpp b/src/citra_switch/input.cpp
+index efb4c46..6ec79e2 100644
+--- a/src/citra_switch/input.cpp
++++ b/src/citra_switch/input.cpp
+@@ -58,7 +58,7 @@ bool s_touch_active{};
+ 
+ // The position is stored as a fraction of the bottom screen so it stays valid across layout
+ // changes and can never leave the screen (it is clamped to [0, 1]).
+-std::atomic<PointerSource> s_pointer_source{PointerSource::LeftStick};
++std::atomic<PointerSource> s_pointer_source{PointerSource::RightStick};
+ std::atomic<GyroSource> s_gyro_source{GyroSource::Automatic};
+ std::atomic<int> s_gyro_sensitivity_x{100};
+ std::atomic<int> s_gyro_sensitivity_y{100};
+diff --git a/src/citra_switch/settings_registry.cpp b/src/citra_switch/settings_registry.cpp
+index 8f8e028..474c010 100644
+--- a/src/citra_switch/settings_registry.cpp
++++ b/src/citra_switch/settings_registry.cpp
+@@ -685,7 +685,7 @@ SettingEntry UniqueDataEntry(UniqueDataFile file, const char* description) {
+ 
+ SettingEntry LayoutCycleEntry() {
+     SettingEntry entry = Modal({"R3 Screen Layouts",
+-                                "Which screen arrangements the R3 button cycles between in game."},
++                                "Which screen arrangements holding the R3 button cycles between in game."},
+                                SettingsModal::LayoutCycle, [] {
+                                    const int total = GetScreenLayoutCount();
+                                    const std::uint32_t mask = GetLayoutCycleMask();
+@@ -698,7 +698,7 @@ SettingEntry LayoutCycleEntry() {
+     PersistLocal<int>(
+         entry, "layout_cycle_mask", [] { return static_cast<int>(GetLayoutCycleMask()); },
+         [](int mask) { SetLayoutCycleMask(static_cast<std::uint32_t>(mask)); },
+-        (1 << GetScreenLayoutCount()) - 1);
++        static_cast<int>(GetLayoutCycleMask()));
+     return entry;
+ }
+ 
+@@ -754,7 +754,7 @@ SettingEntry ScreenLayoutEntry() {
+     // the next run of the app) starts in.
+     PersistLocal<int>(
+         entry, "last_screen_layout", [] { return GetSavedScreenLayout(); },
+-        [](int value) { SetSavedScreenLayout(value); }, -1);
++        [](int value) { SetSavedScreenLayout(value); }, 2);
+     return entry;
+ }
+ 
+@@ -1271,7 +1271,8 @@ void BuildControls(std::vector<SettingEntry>& out) {
+         {"Touch Pointer Source", "What moves the pointer across the 3DS touch screen.",
+          EntryFlag::None, QuickSection::Input},
+         [] { return static_cast<int>(GetPointerSource()); },
+-        [](int value) { SetPointerSource(static_cast<PointerSource>(value)); }, 0,
++        [](int value) { SetPointerSource(static_cast<PointerSource>(value)); },
++        static_cast<int>(PointerSource::RightStick),
+         NumPointerSources,
+         [](int value) { return PointerSourceName(static_cast<PointerSource>(value)); });
+ 
+diff --git a/src/citra_switch/updater.cpp b/src/citra_switch/updater.cpp
+index 48a7957..efe1591 100644
+--- a/src/citra_switch/updater.cpp
++++ b/src/citra_switch/updater.cpp
+@@ -416,6 +416,11 @@ int CompareReleaseVersions(const std::string& lhs, const std::string& rhs) {
+ 
+ UpdateCheckResult CheckForUpdate(UpdateChannel channel, const std::atomic<bool>* cancel) {
+     UpdateCheckResult result;
++#if defined(TORONJA_NUPLAY)
++    // An update would put the unmodified app in the place of the one NUPlay starts.
++    result.error = "This copy came with NUPlay and is updated with it.";
++    return result;
++#endif
+     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
+         result.error = "Couldn't initialize network services.";
+         return result;

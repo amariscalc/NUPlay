@@ -1,7 +1,7 @@
 <p align="center"><img src="images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.4</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="../README.md">English</a> &nbsp; · &nbsp; <a href="#primeros-pasos">Primeros pasos</a> &nbsp; · &nbsp; <a href="#emuladores">Emuladores</a> &nbsp; · &nbsp; <a href="#controles">Controles</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="#transferencias">Transferencias</a>
 </p>
 
@@ -10,9 +10,9 @@
 ## Primeros pasos
 
 1. [Compila Aurora](#compilar) o utiliza un paquete para la SD de confianza. Haz una copia de la tarjeta y las partidas antes de actualizar.
-2. Extrae **`NUPlay-Aurora-0.5.4-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
+2. Extrae **`NUPlay-Aurora-0.5.5-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
 3. Abre Aurora desde **hbmenu** en un entorno homebrew compatible con Switch 2. Al iniciar por primera vez se crean las carpetas de cada sistema.
-4. Añade tus juegos y portadas. En **Emulators**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
+4. Añade tus juegos y portadas. En **Emuladores**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
 
 ### Tu primera portada
 
@@ -42,6 +42,9 @@ Las carpetas de la tabla van dentro de **`/switch/GAMES/emulators/`**. Aurora ex
 | PlayStation 2 | `PS2` | OunceSX2 / SW2PS2 | ISO, CHD, CSO | PS2 NRO |
 | PSP | `PSP` | PPSSPP | ISO, CSO, PBP | PSP NRO |
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
+| Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
+
+**Nintendo 3DS** · Usa copias tuyas ya descifradas: Aurora marca cada juego como cifrado o descifrado y no abre los cifrados. La pantalla superior sale en grande y la inferior al lado. Pulsa el <kbd>stick derecho</kbd> para intercambiarlas y mantenlo pulsado para cambiar de distribución. La inferior se toca con el dedo o, al pulsar el <kbd>stick izquierdo</kbd>, con un puntero que se mueve con el stick derecho. <kbd>+</kbd> y <kbd>-</kbd> juntos abren el menú, y al salir del juego se vuelve a Aurora. Las partidas guardadas y los ajustes están en `/switch/toronja/`. Las memorias USB están desactivadas en este emulador: dejaban la consola con la pantalla en negro después de cerrarlo con HOME.
 
 > [!TIP]
 > Guarda las pistas junto a su archivo CUE. Aurora puede agrupar `Orbit (Disc 1).chd` y `Orbit (Disc 2).chd` en una lista `Orbit.m3u` en la tarjeta. Usa `covers/Orbit.png` para el conjunto.
@@ -61,23 +64,33 @@ Aurora admite hasta dos sistemas adicionales. Copia `/switch/NUPlay/plugins/exam
 
 ## Controles
 
-Utiliza la cruceta, el stick izquierdo o la pantalla táctil. La barra inferior muestra las acciones disponibles. El modo ratón de Joy-Con 2 es experimental.
+Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para moverte por la barra lateral, las pestañas y cada pantalla. A la izquierda del todo se vuelve a la barra lateral. La barra inferior muestra las acciones disponibles. El modo ratón de Joy-Con 2 es experimental.
 
 | Pantalla | Controles |
 | --- | --- |
-| Biblioteca | <kbd>A</kbd> Abrir o jugar · <kbd>Y</kbd> Actualizar · <kbd>B</kbd> Volver · <kbd>+</kbd> Salir de Aurora |
-| Emulators | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de sistema · <kbd>A</kbd> Jugar |
+| Inicio | Los últimos juegos y tus favoritos, de todas las consolas · <kbd>A</kbd> Jugar · <kbd>X</kbd> Opciones |
+| Cualquier juego | <kbd>X</kbd> Opciones: jugar, añadir a favoritos o borrarlo de la tarjeta (las partidas se conservan) |
+| Biblioteca | <kbd>A</kbd> Abrir o jugar · <kbd>Y</kbd> Actualizar · <kbd>B</kbd> Inicio · <kbd>+</kbd> Salir de Aurora |
+| Emuladores | <kbd>L</kbd> / <kbd>R</kbd>, o arriba hasta la fila de sistemas, Cambiar de sistema · <kbd>A</kbd> Jugar |
 | Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
-| Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integrity** |
-| Settings | <kbd>A</kbd> Portadas o lista · <kbd>X</kbd> Transiciones · <kbd>Y</kbd> Cambiar el renderizador al reiniciar |
+| Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
+| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español o inglés), portadas o lista, animaciones (también la intro, que se salta con cualquier botón) y renderizador · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
+
+## Multimedia
+
+Las apps de YouTube, vídeo, música y radio que haya en la tarjeta, cada una con su icono. <kbd>A</kbd> abre la elegida, y al salir de ella se vuelve a hbmenu. Aurora no las incluye: si falta alguna, indica de dónde descargarla y dónde copiarla.
+
+- Reconoce [OunceTube](https://github.com/nyathea/ouncetube) y [KaiTube](https://github.com/Sank-kab/KaiTube) (YouTube), [KaiVideo](https://github.com/mizuiroame/kaivideo), [KaiPlayer](https://github.com/mizuiroame/kaiplayer) y [KaiRadio](https://github.com/mizuiroame/kairadio) en `/switch/` o en su propia carpeta dentro de ella.
+- También aparece cualquier otro NRO de Switch 2 que copies en `/switch/NUPlay/multimedia/`.
+- Para cambiar un icono, pon en esa carpeta un PNG o JPG con el nombre del NRO, como `ouncetube.png`.
 
 ## Transferencias
 
 > [!WARNING]
-> Al entrar en **Transfer**, Aurora inicia FTP si hay red. Acepta cualquier credencial y transmite sin cifrar. Al cambiar a USB, FTP puede seguir activo. Usa una red de confianza y sal de **Transfer** al terminar.
+> El servidor FTP da acceso a toda la SD, acepta cualquier credencial y transmite sin cifrar: quien esté en la misma red puede leer, cambiar y borrar archivos. Sigue activo en el resto de Aurora hasta que lo detienes, abres un juego o sales. Usa una red de confianza y detenlo al terminar.
 
-- **USB / MTP** — Conecta un cable USB de datos, pulsa <kbd>X</kbd> para elegir MTP y toca **Start MTP**. Espera a que termine la escritura antes de desconectar.
-- **Wi-Fi / FTP** — Usa el modo pasivo y la dirección que aparece en pantalla. El servidor recibe archivos `.nup` en `/switch/GAMES/` por el puerto `5000` de forma predeterminada.
+- **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Mientras copia se ven el nombre del archivo, una barra de progreso, la velocidad y el tiempo que falta, y el porcentaje en la barra lateral de las demás pantallas. <kbd>Y</kbd> cancela la copia, borra el archivo a medias y reinicia la conexión. Espera a que termine la escritura antes de desconectar. Un archivo que no cabe se rechaza antes de copiarlo, y la pantalla dice cuánto espacio liberar.
+- **Wi-Fi / FTP** — En **Transferir**, pulsa <kbd>A</kbd> para iniciarlo o detenerlo. Usa el modo pasivo y la dirección que aparece en pantalla. Se ve la SD entera, también las carpetas ocultas, y se pueden copiar archivos en los dos sentidos, crear carpetas, renombrar y borrar. Los juegos `.nup` van en `/switch/GAMES/`. Funciona por el puerto `21`, el habitual de FTP, o por el `1337` o el `5000` si el 21 no está disponible. Un `.nup` que no cabe se rechaza nada más empezar; con los demás archivos, la pantalla avisa cuando la tarjeta está casi llena.
 
 ## Compilar
 
@@ -104,14 +117,14 @@ docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 ```
 
-Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintéticos. Después, [switch2.sh](../switch2.sh) compila los núcleos, Aurora, PSP, PS2 y RetroArch con Flycast. Genera los dos ZIP y comprueba sus sumas SHA-256. Cada ejecución guarda sus registros en `build/run-*/`.
+Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintéticos. Después, [switch2.sh](../switch2.sh) compila los núcleos, Aurora, PSP, PS2, RetroArch con Flycast y Toronja. Genera los dos ZIP y comprueba sus sumas SHA-256. Cada ejecución guarda sus registros en `build/run-*/`.
 
 ### Contenido de dist/
 
 | Archivo | Contenido |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.4-SD.zip`** | Estructura para la tarjeta con nueve NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
-| `NUPlay-Aurora-0.5.4-components.zip` | Seis ejecutables compilados para desarrolladores |
+| **`NUPlay-Aurora-0.5.5-SD.zip`** | Estructura para la tarjeta con diez NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
+| `NUPlay-Aurora-0.5.5-components.zip` | Siete ejecutables compilados para desarrolladores |
 | `SHA256SUMS` | Sumas de comprobación de ambos ZIP |
 | `validation.json` | Recuento de archivos y recursos, y hashes de cada ejecutable |
 
@@ -135,10 +148,22 @@ python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
 
 ## Ayuda y créditos
 
-**¿Biblioteca vacía?** Revisa la carpeta y la extensión y pulsa <kbd>Y</kbd>. Si aparece **Not Installed**, comprueba que extrajiste el ZIP completo de la SD. Si falla la compilación, [abre una incidencia](https://github.com/amariscalc/NUPlay/issues) con el commit, el ID de la imagen Docker, la fase y el primer error relevante. Elimina los datos personales de los registros.
+**¿Biblioteca vacía?** Revisa la carpeta y la extensión y pulsa <kbd>Y</kbd>. Si aparece **No instalado**, comprueba que extrajiste el ZIP completo de la SD. Si falla la compilación, [abre una incidencia](https://github.com/amariscalc/NUPlay/issues) con el commit, el ID de la imagen Docker, la fase y el primer error relevante. Elimina los datos personales de los registros.
 
 Gracias a los equipos de los emuladores y a quienes contribuyen a libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow y NX2 Relink. Consulta las [revisiones de las fuentes](build/emulator-sources.tsv) y los [parches locales](../patches/).
 
+| App | Para | Creada por |
+| --- | --- | --- |
+| [OunceTube](https://github.com/nyathea/ouncetube) | YouTube | nyathea · Cobalt (Google) · TizenTube, reisxd |
+| [KaiTube](https://github.com/Sank-kab/KaiTube) | YouTube | Sank-kab · Switch-NewPipe, mirusu400 |
+| [KaiVideo](https://github.com/mizuiroame/kaivideo) | Vídeo | Mizuiro |
+| [KaiPlayer](https://github.com/mizuiroame/kaiplayer) | Música | Mizuiro |
+| [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
+
+Estas apps son obra de sus autores y no vienen incluidas en Aurora.
+
+**Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) de Olmectron, basado en [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) de PalindromicBreadLoaf y [Azahar](https://github.com/azahar-emu/azahar).
+
 [The Unlicense](../LICENSE) cubre las aportaciones originales de NUPlay. Se mantienen las [licencias de terceros](../THIRD_PARTY_LICENSES.md). La [revisión de redistribución de binarios](build/validation-status.md) sigue pendiente. Las pruebas de empaquetado no acreditan compatibilidad en consola ni permisos de distribución.
 
-Proyecto homebrew independiente de [@amariscalc](https://github.com/amariscalc). Utiliza solo contenido autorizado. No se incluyen juegos, firmware propietario, BIOS ni claves.
+Proyecto homebrew independiente de [@amariscalc](https://github.com/amariscalc) y [@Riky_Xerez](https://github.com/RikyXerez). Utiliza solo contenido autorizado. No se incluyen juegos, firmware propietario, BIOS ni claves.

@@ -96,6 +96,7 @@ The Dreamcast is played with a program NUPlay neither builds nor ships: RetroArc
   - A `--pack` zip carries their complete source in `emulators/source/`: each core at its commit, retro.c, font.h, psx_core.py, Makefile.emu, build.sh, CORES.txt and BUILD.txt.
 - NUPlay itself links none of them. NUPlay starts each as a separate program through hbmenu's next-load API.
 - The cores include libretro-common (MIT) and, in places, libchdr (BSD), LZMA SDK (public domain), Zstandard (BSD), zlib, miniz (MIT) and Tremor (BSD). Their notices are in their source.
+- NUPlay's own screens are written in Figtree (The Figtree Project Authors, https://github.com/erikdkennedy/figtree) and their AURORA wordmark in Julius Sans One (LatinoType, https://fonts.google.com/specimen/Julius+Sans+One), both under the SIL Open Font License 1.1 (`docs/licensing/fonts/`); DejaVu Sans draws the few characters Figtree lacks. scripts/make_ui_font.py turns them into source/v29/font_ui.h.
 - The Emulators section's icons are NUPlay's own (make_emu_icons.py: shapes and DejaVu Sans Bold text, no console maker's logo or artwork).
 - `--covers` fetches box fronts from libretro's thumbnails (https://github.com/libretro-thumbnails) to the player's own card. They are not part of NUPlay and are never packed.
 

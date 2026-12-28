@@ -12,14 +12,14 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 
 # Destination paths (inside the final SD ZIP) that package-sd.py authorizes
-# in addition to the six COMPONENTS. Keep in sync with THIRD_PARTY_NROS.
+# in addition to the seven COMPONENTS. Keep in sync with THIRD_PARTY_NROS.
 THIRD_PARTY = {
     'third_party/sw2/nx2-game.nro': 'switch/GAMES/.nx2/nx2-game.nro',
     'third_party/sw2/nx2-nup-loader.nro': 'switch/GAMES/.nx2/nx2-nup-loader.nro',
     'third_party/sw1/nuplay-switch1.nro': 'switch/NUPlay/switch1/nuplay-switch1.nro',
 }
 
-# The six Aurora-built binaries, mirrored from package-sd.COMPONENTS.
+# The seven Aurora-built binaries, mirrored from package-sd.COMPONENTS.
 COMPONENTS = {
     'switch/NUPlay/NUPlay.nro',
     'switch/retroarch/retroarch_switch.nro',
@@ -27,6 +27,7 @@ COMPONENTS = {
     'switch/NUPlay/emulators/nuplay-psx.nro',
     'switch/NUPlay/emulators/nuplay-psp.nro',
     'switch/NUPlay/emulators/nuplay-ps2.nro',
+    'switch/NUPlay/emulators/nuplay-3ds.nro',
 }
 
 
@@ -62,6 +63,7 @@ class SDPackage(unittest.TestCase):
                 'cores/dist-hybrid/switch/NUPlay/emulators/nuplay-psx.nro',
                 'psp/dist-hybrid/switch/NUPlay/emulators/nuplay-psp.nro',
                 'ps2/dist-hybrid/switch/NUPlay/emulators/nuplay-ps2.nro',
+                '3ds/dist-hybrid/switch/NUPlay/emulators/nuplay-3ds.nro',
                 'flycast/dist-hybrid/switch/retroarch/retroarch_switch.nro',
                 'flycast/dist-hybrid/switch/retroarch/cores/flycast_libretro_libnx.nro']):
             p = self.root / 'run' / name
@@ -143,7 +145,7 @@ class SDPackage(unittest.TestCase):
             # Both ZIPs pass CRC integrity.
             self.assertIsNone(sd.testzip(), 'SD ZIP has CRC errors')
             self.assertIsNone(src.testzip(), 'Components ZIP has CRC errors')
-            # The six Aurora NROs are copied byte-for-byte.
+            # The seven Aurora NROs are copied byte-for-byte.
             for n in src.namelist():
                 self.assertEqual(src.read(n), sd.read(n))
             # The three third_party NROs are also included with exact content.
@@ -151,7 +153,7 @@ class SDPackage(unittest.TestCase):
                 self.assertEqual(sd.read(dest), (self.root / local).read_bytes())
             # Exactly nine NROs.
             sd_nros = sorted(n for n in sd.namelist() if n.endswith('.nro'))
-            self.assertEqual(len(sd_nros), 9)
+            self.assertEqual(len(sd_nros), 10)
             self.assertTrue(set(src.namelist()).issubset(set(sd_nros)))
             self.assertTrue(set(THIRD_PARTY.values()).issubset(set(sd_nros)))
             # RetroArch resources present.
@@ -163,7 +165,7 @@ class SDPackage(unittest.TestCase):
         self._verify_sha256sums(self.dist)
         # validation.json reports nine NROs.
         report = json.loads((self.dist / 'validation.json').read_text())
-        self.assertEqual(len(report['nro_sha256']), 9)
+        self.assertEqual(len(report['nro_sha256']), 10)
         self.assertEqual(set(report['nro_sha256']),
                          set(src.namelist()) | set(THIRD_PARTY.values()))
 
@@ -284,7 +286,7 @@ class SDPackage(unittest.TestCase):
             for line in lines) + '\n')
         # Snapshot AFTER preparing the fixture so the expected state is unambiguous.
         snapshot = self._snapshot()
-        self.package(False, expect='Expected exactly the six Aurora components')
+        self.package(False, expect='Expected exactly the seven Aurora components')
         self._assert_preserved(snapshot)
 
 

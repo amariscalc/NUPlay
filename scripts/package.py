@@ -1,10 +1,10 @@
-"""Assemble the six executable updates from one build."""
+"""Assemble the seven executable updates from one build."""
 import hashlib,sys,zipfile
 from pathlib import Path
 run=Path(sys.argv[1])
 version=Path('VERSION').read_text().strip()
 items={'switch/NUPlay/NUPlay.nro':run/'aurora/switch/NUPlay/NUPlay.nro'}
-for name,folder in [('psx','cores'),('ps2','ps2'),('psp','psp')]:
+for name,folder in [('psx','cores'),('ps2','ps2'),('psp','psp'),('3ds','3ds')]:
     key=f'switch/NUPlay/emulators/nuplay-{name}.nro'
     items[key]=run/folder/'dist-hybrid'/key
 for name in ('retroarch_switch.nro','cores/flycast_libretro_libnx.nro'):

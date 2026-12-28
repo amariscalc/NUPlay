@@ -19,7 +19,7 @@ RA = 'switch/retroarch/'
 COMPONENTS = {
     APP + 'NUPlay.nro', RA + 'retroarch_switch.nro',
     RA + 'cores/flycast_libretro_libnx.nro',
-    *(APP + 'emulators/nuplay-' + name + '.nro' for name in ('psx', 'psp', 'ps2')),
+    *(APP + 'emulators/nuplay-' + name + '.nro' for name in ('psx', 'psp', 'ps2', '3ds')),
 }
 
 # NROs empaquetados desde third_party/ (rutas DESTINO dentro del ZIP).
@@ -133,7 +133,7 @@ def assemble(components, assets, target, manifest):
 
         with zipfile.ZipFile(components) as z:
             check(len(z.infolist()) == len(COMPONENTS) and set(z.namelist()) == COMPONENTS,
-                  'Expected exactly the six Aurora components')
+                  'Expected exactly the seven Aurora components')
             for name in sorted(COMPONENTS):
                 verify_nro(z, name)
                 with z.open(name) as stream:

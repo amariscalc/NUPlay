@@ -204,6 +204,12 @@ static void cancelEp(UsbDsEndpoint* ep) {
 static Result waitEp(UsbDsEndpoint* ep, u32 urb, u32* got, u64 timeoutNs) {
     u64 start = armTicksToNs(armGetSystemTick());
     for (;;) {
+        // Asked before every wait too: on a fast copy no wait ever runs out.
+        if (g_waitHook && g_waitHook()) {
+            logPrintf("\nusb: transfer cancelled on the console\n");
+            cancelEp(ep);
+            return MAKERESULT(Module_Kernel, KernelError_Cancelled);
+        }
         Result rc = eventWait(&ep->CompletionEvent, 250000000ull);
         if (R_SUCCEEDED(rc)) {
             rc = report(ep, urb, got);
@@ -213,10 +219,8 @@ static Result waitEp(UsbDsEndpoint* ep, u32 urb, u32* got, u64 timeoutNs) {
         if (!isTimeout(rc)) return rc;
         bool late = timeoutNs != UINT64_MAX && armTicksToNs(armGetSystemTick()) - start > timeoutNs;
         bool gone = !usbMtpConfigured();
-        bool cancel = !late && !gone && g_waitHook && g_waitHook();
-        if (late || gone || cancel) {
+        if (late || gone) {
             if (gone) logPrintf("\nusb: client went away during a transfer\n");
-            if (cancel) logPrintf("\nusb: transfer cancelled on the console\n");
             cancelEp(ep);
             return MAKERESULT(Module_Kernel, late ? KernelError_TimedOut : KernelError_Cancelled);
         }

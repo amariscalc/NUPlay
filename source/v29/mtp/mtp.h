@@ -16,6 +16,18 @@ void mtpReset(void);
 void mtpSetSavesMode(bool on);
 /// Buffer for the next command container (page-aligned, 0x1000 bytes).
 uint8_t* mtpCommandBuffer(void);
+/// The file being copied, or the last one. Any thread may ask.
+typedef struct {
+    char name[128];
+    uint64_t done, total;   // bytes; total is 0 when the host did not say
+    double speed;           // bytes per second since the copy began
+    unsigned received;      // files stored on the SD card since mtpInit
+    bool active, failed;
+    bool toDevice;          // from the computer to the SD card
+    char refused[128];      // the last file, when the SD card has no room for it ("": it had)
+    uint64_t refusedSize, refusedFree;   // its bytes (0 when the host did not say), and the free ones
+} MtpProgress;
+void mtpGetProgress(MtpProgress* out);
 /// Handle one container received on bulk OUT. Returns false on a transport
 /// error, after which USB should be reset.
 bool mtpHandle(const uint8_t* data, uint32_t len);

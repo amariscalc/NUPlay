@@ -191,9 +191,72 @@ static void dateStr(time_t t, char* out, size_t size) {
 //---------------------------------------------------------------------------
 static u64 g_t0, g_lastDraw;
 
+// The same for the caller's screen, which another thread draws.
+static Mutex g_copyLock;
+static MtpProgress g_copy;
+static u64 g_copyT0, g_copyBase, g_copyOffset;
+
+static void copyStart(const char* path, bool toDevice, u64 offset, u64 total) {
+    const char* slash = strrchr(path, '/');
+    char name[sizeof(g_copy.name)];
+    snprintf(name, sizeof(name), "%s", slash ? slash + 1 : path);
+    mutexLock(&g_copyLock);
+    // A host may read one file in many pieces (GetPartialObject): one copy.
+    bool next = !toDevice && !g_copy.toDevice && offset && offset == g_copy.done && !strcmp(name, g_copy.name);
+    if (!next) {
+        g_copyT0 = armTicksToNs(armGetSystemTick());
+        g_copyBase = offset;
+        g_copy.speed = 0;
+    }
+    memcpy(g_copy.name, name, sizeof(name));
+    g_copy.toDevice = toDevice;
+    g_copy.total = total == UINT64_MAX ? 0 : total;
+    g_copy.done = g_copyOffset = offset;
+    g_copy.active = true;
+    g_copy.failed = false;
+    g_copy.refused[0] = 0;
+    mutexUnlock(&g_copyLock);
+}
+
+static void copyRefused(const char* path, u64 size, u64 free) {
+    const char* slash = strrchr(path, '/');
+    mutexLock(&g_copyLock);
+    snprintf(g_copy.refused, sizeof(g_copy.refused), "%s", slash ? slash + 1 : path);
+    g_copy.refusedSize = size;
+    g_copy.refusedFree = free;
+    mutexUnlock(&g_copyLock);
+}
+
+static void copyBytes(u64 bytes) {
+    mutexLock(&g_copyLock);
+    if (g_copy.active) {
+        g_copy.done = g_copyOffset + bytes;
+        if (g_copy.total && g_copy.done > g_copy.total) g_copy.done = g_copy.total;
+        double secs = (armTicksToNs(armGetSystemTick()) - g_copyT0) / 1e9;
+        if (secs > 0) g_copy.speed = (g_copy.done - g_copyBase) / secs;
+    }
+    mutexUnlock(&g_copyLock);
+}
+
+static void copyEnd(bool ok, u64 bytes) {
+    mutexLock(&g_copyLock);
+    if (ok) g_copy.done = g_copyOffset + bytes;
+    if (ok && g_copy.toDevice) g_copy.received++;
+    g_copy.active = false;
+    g_copy.failed = !ok;
+    mutexUnlock(&g_copyLock);
+}
+
+void mtpGetProgress(MtpProgress* out) {
+    mutexLock(&g_copyLock);
+    *out = g_copy;
+    mutexUnlock(&g_copyLock);
+}
+
 static void progressStart(void) { g_t0 = g_lastDraw = armTicksToNs(armGetSystemTick()); }
 
 static void progress(const char* verb, u64 done, u64 total, bool force) {
+    copyBytes(done);
     u64 now = armTicksToNs(armGetSystemTick());
     if (!force && now - g_lastDraw < 250000000ull) return;
     g_lastDraw = now;
@@ -703,7 +766,9 @@ static bool getObjectRange(const Container* c, u32 handle, u64 offset, u64 max, 
     setvbuf(f, NULL, _IONBF, 0);
     if (!partial || n > (8u << 20)) logPrintf("GET %s (%.1f MiB)\n", shown(path), n / 1048576.0);
     bool ioError;
+    copyStart(path, false, offset, size);
     bool ok = sendFile(c, f, offset, n, &ioError);
+    copyEnd(ok && !ioError, n);
     fclose(f);
     if (!ok) return false;
     if (ioError) return respond(c, RC_IncompleteTransfer, 0, 0, 0, 0);
@@ -755,7 +820,10 @@ static bool beginSend(const Container* c, u32 parent, u16 format, u64 size, cons
     } else {
         u64 total, free;
         storageSpace(path, &total, &free);
-        if (size != UINT64_MAX && size > free) return respond(c, RC_StoreFull, 0, 0, 0, 0);
+        if (size != UINT64_MAX && size > free) {
+            if (!g_saves) copyRefused(path, size, free);
+            return respond(c, RC_StoreFull, 0, 0, 0, 0);
+        }
         FILE* f = fopen(path, "wb");
         if (!f) return respond(c, RC_AccessDenied, 0, 0, 0, 0);
         fclose(f);
@@ -973,8 +1041,10 @@ static bool opSendObject(const Container* c) {
     }
     u64 bytes = 0;
     u64 t0 = armTicksToNs(armGetSystemTick());
+    if (open) copyStart(path, true, 0, g_sendSize);
     bool ok = recvStream(open ? fileSink : NULL, &s, &bytes, "recv", g_sendSize, g_sendSize == UINT64_MAX);
     if (open) sinkClose(&s);
+    if (open) copyEnd(ok && R_SUCCEEDED(s.rc), bytes);
     u64 ns = armTicksToNs(armGetSystemTick()) - t0;
     if (!ok) {
         if (open) { unlink(path); objForget(h); savesCommit(path); }
@@ -991,6 +1061,7 @@ static bool opSendObject(const Container* c) {
         savesCommit(path);
         // FS "not enough free space" is 2-30..2-45 on Horizon; report it as a full store.
         bool full = R_MODULE(s.rc) == 2 && R_DESCRIPTION(s.rc) >= 30 && R_DESCRIPTION(s.rc) <= 45;
+        if (full && !g_saves) copyRefused(path, 0, 0);
         return respond(c, full ? RC_StoreFull : RC_GeneralError, 0, 0, 0, 0);
     }
     if (!savesCommit(path)) {                    // a save that cannot keep the file

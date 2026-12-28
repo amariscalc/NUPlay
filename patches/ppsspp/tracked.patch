@@ -29,11 +29,30 @@ index d1176a0..4fd6f48 100644
  			AUTHOR "PPSSPP / NaGaa95 / David Kalil Braga"
  			VERSION "${PPSSPP_SWITCH_RELEASE_VERSION}"
  		)
+diff --git a/Common/Arm64Emitter.cpp b/Common/Arm64Emitter.cpp
+index 3579425..3f07e50 100644
+--- a/Common/Arm64Emitter.cpp
++++ b/Common/Arm64Emitter.cpp
+@@ -26,7 +26,14 @@
+ #if PPSSPP_PLATFORM(SWITCH)
+ #include <switch.h>
+ #ifdef __SWITCH2__
++// (NUPlay: kaihen.h is written for libounce's u64 and s64, not PPSSPP's)
++#pragma push_macro("u64")
++#pragma push_macro("s64")
++#undef u64
++#undef s64
+ #include <kaihen.h>
++#pragma pop_macro("s64")
++#pragma pop_macro("u64")
+ #include <algorithm>
+ #include <mutex>
+ #endif
 diff --git a/Common/CodeBlock.h b/Common/CodeBlock.h
-index d0a3903..92437cd 100644
+index d0a3903..70ca9c7 100644
 --- a/Common/CodeBlock.h
 +++ b/Common/CodeBlock.h
-@@ -12,7 +12,11 @@
+@@ -12,9 +12,20 @@
  
  #if PPSSPP_PLATFORM(SWITCH)
  #include <cstdio>
@@ -43,8 +62,17 @@ index d0a3903..92437cd 100644
  #include <switch.h>
 +#endif
  #ifdef __SWITCH2__
++// (NUPlay: kaihen.h is written for libounce's u64 and s64, not PPSSPP's)
++#pragma push_macro("u64")
++#pragma push_macro("s64")
++#undef u64
++#undef s64
  #include <kaihen.h>
++#pragma pop_macro("s64")
++#pragma pop_macro("u64")
  #endif
+ #endif // PPSSPP_PLATFORM(SWITCH)
+ 
 diff --git a/Common/CommonTypes.h b/Common/CommonTypes.h
 index 8b24bde..f51cab9 100644
 --- a/Common/CommonTypes.h
@@ -94,7 +122,7 @@ index c402485..f190687 100644
  #undef Framebuffer
  #undef Waitable
 diff --git a/SDL/SDLMain.cpp b/SDL/SDLMain.cpp
-index 31f03bd..2dab510 100644
+index 31f03bd..c4b4b55 100644
 --- a/SDL/SDLMain.cpp
 +++ b/SDL/SDLMain.cpp
 @@ -1,3 +1,4 @@
@@ -102,7 +130,32 @@ index 31f03bd..2dab510 100644
  
  #include <cstdlib>
  #include <unistd.h>
-@@ -2277,6 +2278,25 @@ void UpdateSDLCursor() {
+@@ -187,6 +188,24 @@ static double g_lastCursorMoveTime = 0.0;
+ 
+ static std::atomic<bool> g_QuitRequested{false};
+ static std::atomic<bool> g_RestartRequested{false};
++#ifdef __SWITCH2__
++static std::atomic<bool> g_ClosingRequested{false};  // (NUPlay: closed from the HOME menu)
++// Closed from the HOME menu. Like the loader when a program returns, it has kaiHEN's RO unmap the code made while running (JIT): RO
++// keeps a view of it that it can't remove once the process is gone, and the console could not start another program.
++// The console only gives time for this because of appletLockExit (up to 15 seconds); without it, it ends the program at once.
++extern "C" u32 __nx_applet_exit_mode;  // libounce: 1 = the end of the program is the end of the process, also under a loader
++static void ReleaseJitCode() {
++	const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));  // the loader's own: it is not closed here
++	if (session != INVALID_HANDLE) {
++		Service ro;
++		serviceCreate(&ro, session);
++		ro.own_handle = 0;
++		const u64 pid = 0;
++		u64 count = 0;
++		serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
++	}
++}
++#endif
+ #if PPSSPP_PLATFORM(SWITCH)
+ static std::string g_restartParams;
+ static std::string g_switchExecutablePath;
+@@ -2277,6 +2296,43 @@ void UpdateSDLCursor() {
  #endif
  int main(int argc, char *argv[]) {
  	TimeInit();
@@ -119,16 +172,34 @@ index 31f03bd..2dab510 100644
 +		}
 +		argc = w;
 +	}
++	// Closed from the HOME menu: appletMainLoop says so only once, to whichever loop hears it, so it is remembered here. The
++	// program must end itself then: opening another through the loader leaves a black screen.
++	static AppletHookCookie closingHook;
++	appletHook(&closingHook, [](AppletHookType hook, void *) {
++		if (hook == AppletHookType_OnExitRequest) {
++			g_ClosingRequested = true;
++			g_QuitRequested = true;
++		}
++	}, nullptr);
++	appletLockExit();
++	atexit([] {
++		if (g_ClosingRequested) {
++			ReleaseJitCode();
++			// libounce asks the console to end the process. If the program ended itself, the console would report an error.
++			__nx_applet_exit_mode = 1;
++		}
++		appletUnlockExit();
++	});
 +	if (!nuplayMenu.empty()) {
 +		atexit([] {
-+			if (envHasNextLoad()) envSetNextLoad(nuplayMenu.c_str(), ("\"" + nuplayMenu + "\"").c_str());
++			if (!g_ClosingRequested && envHasNextLoad()) envSetNextLoad(nuplayMenu.c_str(), ("\"" + nuplayMenu + "\"").c_str());
 +		});
 +	}
 +#endif
  
  #if PPSSPP_PLATFORM(SWITCH)
  	std::string restartHandoff = SwitchTakeRestartHandoff();
-@@ -2292,6 +2312,10 @@ int main(int argc, char *argv[]) {
+@@ -2292,6 +2348,10 @@ int main(int argc, char *argv[]) {
  		// Continue with launch.
  		break;
  	}
@@ -139,11 +210,20 @@ index 31f03bd..2dab510 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	if (!restartHandoff.empty()) {
+@@ -3020,7 +3080,7 @@ int main(int argc, char *argv[]) {
+ 	} // if (!(g_QuitRequested || g_RestartRequested))
+ 
+ #ifdef __SWITCH2__
+-	const bool switch2RestartInProcess = g_RestartRequested && !SwitchUpdate_HasPendingInstall();
++	const bool switch2RestartInProcess = g_RestartRequested && !g_ClosingRequested && !SwitchUpdate_HasPendingInstall();
+ #endif
+ 	NativeShutdown();
+ 
 diff --git a/SDL/SwitchLauncher.cpp b/SDL/SwitchLauncher.cpp
 index e4ae4b8..68b2b26 100644
 --- a/SDL/SwitchLauncher.cpp
 +++ b/SDL/SwitchLauncher.cpp
-@@ -502,7 +502,7 @@ class Launcher {
+@@ -502,7 +502,7 @@ private:
  	std::mutex progressMutex_;
  	std::string progress_;
  	std::unique_ptr<SwitchUpdateTask> updateTask_;
