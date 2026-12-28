@@ -84,6 +84,14 @@ Las apps de YouTube, vídeo, música y radio que haya en la tarjeta, cada una co
 - También aparece cualquier otro NRO de Switch 2 que copies en `/switch/NUPlay/multimedia/`.
 - Para cambiar un icono, pon en esa carpeta un PNG o JPG con el nombre del NRO, como `ouncetube.png`.
 
+## Rutas personalizadas y explorador de archivos
+
+<kbd>ZL</kbd> en Switch 2, en Switch 1 o en un emulador abre un explorador en la raíz de la tarjeta, para elegir la carpeta de los juegos de ese sistema.
+
+- <kbd>A</kbd> abre una carpeta, <kbd>B</kbd> sube, <kbd>X</kbd> usa la carpeta marcada y <kbd>Y</kbd> vuelve a la original. La carpeta elegida sustituye a la de siempre y no se mueve ningún juego. Las partidas, los estados y las BIOS siguen en `/switch/GAMES/emulators/`.
+- <kbd>-</kbd> abre las opciones: nueva carpeta, copiar, cortar, pegar y eliminar. Eliminar y sobrescribir piden confirmación, y una copia se puede cancelar. No hay papelera.
+- Las carpetas del sistema y de kaiHEN, y las que necesita Aurora, no se pueden eliminar ni cambiar desde ahí. La consola no muestra los nombres con acentos.
+
 ## Transferencias
 
 > [!WARNING]

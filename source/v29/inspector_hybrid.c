@@ -1184,7 +1184,8 @@ static int media_chosen(void);
 static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
- if(fold_on){if(fold_n)bar_add(T("A Open"),A);if(fold_n)bar_add(T("X Use this path"),X);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
+ if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
+ if(fold_on){if(fold_n)bar_add(T("A Open"),A);if(fold_dir[0]||(fold_n&&fold_names[fold_pos].dir))bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
@@ -1844,8 +1845,8 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dirs!=previous_dirs){repeat_at=t+0.35;previous_dirs=dirs;}
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
-  if(k&HidNpadButton_Plus)break;
-  if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();k=0;}
+  if((k&HidNpadButton_Plus)&&fop!=FOP_RUN)break;
+  if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
   else if((k&HidNpadButton_ZL)&&!pop&&!busy&&(tab==0||tab==SWITCH1_TAB||tab==EMU_TAB)){fold_open(tab==0?HOME_SW2:tab==SWITCH1_TAB?HOME_SW1:emu_sys);k=0;}
   if(pop){if(pop_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0))break;previous=padGetButtons(&app_pad);k=0;}
   int gt=game_tab_index(tab)>=0;
@@ -1913,10 +1914,11 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
 
 #ifdef NX2_GPU
-  else if(gpu_moves(xfer.busy?.033:.012)){if(!gpu_present(0))break;if(!xfer.busy)continue;}  /* (it waits for the screen) */
+  else if(fop!=FOP_RUN&&gpu_moves(xfer.busy?.033:.012)){if(!gpu_present(0))break;if(!xfer.busy)continue;}  /* (it waits for the screen) */
 #endif
-  if(!(xfer.on&&xfer.busy))svcSleepThread(using_gpu&&sky_move?2000000LL:8000000LL);
+  if(!(xfer.on&&xfer.busy)&&fop!=FOP_RUN)svcSleepThread(using_gpu&&sky_move?2000000LL:8000000LL);
  }
+ if(fop==FOP_RUN)fop_stop();  /* (closed from HOME: no half copy is left) */
  xfer_stop();
  mtp_stop_integrated();
 #ifndef HOST_TEST

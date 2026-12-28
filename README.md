@@ -84,6 +84,14 @@ The apps for YouTube, video, music and radio that are on the card, each with its
 - Any other Switch 2 NRO appears too if you copy it to `/switch/NUPlay/multimedia/`.
 - To change an icon, put a PNG or JPG with the NRO's name in that folder, such as `ouncetube.png`.
 
+## Your own game folders and the file browser
+
+<kbd>ZL</kbd> in Switch 2, Switch 1 or an emulator opens a browser at the root of the card, to choose the folder of that system's games.
+
+- <kbd>A</kbd> opens a folder, <kbd>B</kbd> goes up, <kbd>X</kbd> uses the chosen folder and <kbd>Y</kbd> goes back to the usual one. The folder you choose is read in place of the usual one, and no game is moved. Saves, states and BIOS files stay in `/switch/GAMES/emulators/`.
+- <kbd>-</kbd> opens the options: new folder, copy, cut, paste and delete. Deleting and overwriting ask first, and a copy can be cancelled. There is no recycle bin.
+- The folders of the system and of kaiHEN, and those Aurora needs, can't be deleted or changed there. Names with accents are not listed by the console.
+
 ## Transfer
 
 > [!WARNING]
