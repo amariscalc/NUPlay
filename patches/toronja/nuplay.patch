@@ -21,7 +21,7 @@ index 5b7d6a1..edc6713 100644
  )
  
 diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
-index 819793c..1dde151 100644
+index 819793c..4ffb65e 100644
 --- a/src/citra_switch/citra_switch.cpp
 +++ b/src/citra_switch/citra_switch.cpp
 @@ -3,6 +3,7 @@
@@ -349,7 +349,19 @@ index 819793c..1dde151 100644
      MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
      SWITCH2_BOOT_MARK("01 main entered");
      SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
-@@ -688,16 +866,32 @@ int main(int argc, char* argv[]) {
+@@ -669,9 +847,8 @@ int main(int argc, char* argv[]) {
+         std::printf("Warning: failed to pin frontend thread to core 0.\n");
+     }
+ 
+-    if (!SwitchFrontend::InitUsbStorage()) {
+-        std::printf("Warning: %s\n", SwitchFrontend::UsbStorageError().c_str());
+-    }
++    // NUPlay: USB drives (InitUsbStorage) stay off on this console. With them on, closing the app from
++    // the HOME Menu left the console unable to start any other program until it was turned off.
+ 
+     // Resolve SD-card dirs and create folders/files if not present
+     const int launch_count = SwitchFrontend::Bootstrap();
+@@ -688,16 +865,32 @@ int main(int argc, char* argv[]) {
      SwitchFrontend::InitializeInput();
      SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
  
@@ -384,7 +396,7 @@ index 819793c..1dde151 100644
                  SwitchFrontend::GameShare::StopLobby(); // Before the sockets go.
                  break;
              }
-@@ -706,7 +900,10 @@ int main(int argc, char* argv[]) {
+@@ -706,7 +899,10 @@ int main(int argc, char* argv[]) {
  
          if (!rom.empty()) {
              SwitchFrontend::RecordLastGame(rom);
@@ -396,7 +408,7 @@ index 819793c..1dde151 100644
          }
      }
  
-@@ -722,5 +919,33 @@ int main(int argc, char* argv[]) {
+@@ -722,5 +918,33 @@ int main(int argc, char* argv[]) {
      if (have_socket) {
          socketExit();
      }
