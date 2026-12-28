@@ -130,19 +130,17 @@ index 31f03bd..c4b4b55 100644
  
  #include <cstdlib>
  #include <unistd.h>
-@@ -187,6 +188,34 @@ static double g_lastCursorMoveTime = 0.0;
+@@ -187,6 +188,24 @@ static double g_lastCursorMoveTime = 0.0;
  
  static std::atomic<bool> g_QuitRequested{false};
  static std::atomic<bool> g_RestartRequested{false};
 +#ifdef __SWITCH2__
 +static std::atomic<bool> g_ClosingRequested{false};  // (NUPlay: closed from the HOME menu)
-+// Closed from the HOME menu: the last thing that runs, in the place of the return to the loader. Like the loader when a program
-+// returns, it has kaiHEN's RO unmap the code made while running (JIT): RO keeps a view of it that it can't remove once the process
-+// is gone, and the memory would stay taken for the next start of hbmenu.
-+// The console only gives time for this because of appletLockExit (up to 15 seconds); without it, it ends the program at once. The
-+// wait is given back at the end, through a session of its own: libounce has closed the others by then.
-+static Service g_ClosingApplet;
-+static void NX_NORETURN ClosingExit(int) {
++// Closed from the HOME menu. Like the loader when a program returns, it has kaiHEN's RO unmap the code made while running (JIT): RO
++// keeps a view of it that it can't remove once the process is gone, and the console could not start another program.
++// The console only gives time for this because of appletLockExit (up to 15 seconds); without it, it ends the program at once.
++extern "C" u32 __nx_applet_exit_mode;  // libounce: 1 = the end of the program is the end of the process, also under a loader
++static void ReleaseJitCode() {
 +	const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));  // the loader's own: it is not closed here
 +	if (session != INVALID_HANDLE) {
 +		Service ro;
@@ -152,20 +150,12 @@ index 31f03bd..c4b4b55 100644
 +		u64 count = 0;
 +		serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
 +	}
-+	if (serviceIsActive(&g_ClosingApplet)) {
-+		serviceDispatch(&g_ClosingApplet, 2 /* UnlockExit */);
-+		// The console ends the program here. If the program ended itself, the console would report an error.
-+		if (R_SUCCEEDED(serviceDispatch(&g_ClosingApplet, 0 /* Exit */)))
-+			svcSleepThread(3000000000ULL);
-+	}
-+	svcExitProcess();
-+	__builtin_unreachable();
 +}
 +#endif
  #if PPSSPP_PLATFORM(SWITCH)
  static std::string g_restartParams;
  static std::string g_switchExecutablePath;
-@@ -2277,6 +2306,43 @@ void UpdateSDLCursor() {
+@@ -2277,6 +2296,43 @@ void UpdateSDLCursor() {
  #endif
  int main(int argc, char *argv[]) {
  	TimeInit();
@@ -194,11 +184,11 @@ index 31f03bd..c4b4b55 100644
 +	appletLockExit();
 +	atexit([] {
 +		if (g_ClosingRequested) {
-+			serviceClone(appletGetServiceSession_SelfController(), &g_ClosingApplet);
-+			envSetExitFuncPtr(ClosingExit);
-+		} else {
-+			appletUnlockExit();  // the next program is in this same process
++			ReleaseJitCode();
++			// libounce asks the console to end the process. If the program ended itself, the console would report an error.
++			__nx_applet_exit_mode = 1;
 +		}
++		appletUnlockExit();
 +	});
 +	if (!nuplayMenu.empty()) {
 +		atexit([] {
@@ -209,7 +199,7 @@ index 31f03bd..c4b4b55 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	std::string restartHandoff = SwitchTakeRestartHandoff();
-@@ -2292,6 +2358,10 @@ int main(int argc, char *argv[]) {
+@@ -2292,6 +2348,10 @@ int main(int argc, char *argv[]) {
  		// Continue with launch.
  		break;
  	}
@@ -220,7 +210,7 @@ index 31f03bd..c4b4b55 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	if (!restartHandoff.empty()) {
-@@ -3020,7 +3090,7 @@ int main(int argc, char *argv[]) {
+@@ -3020,7 +3080,7 @@ int main(int argc, char *argv[]) {
  	} // if (!(g_QuitRequested || g_RestartRequested))
  
  #ifdef __SWITCH2__

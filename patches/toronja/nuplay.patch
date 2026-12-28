@@ -21,7 +21,7 @@ index 5b7d6a1..edc6713 100644
  )
  
 diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
-index 819793c..78d88fe 100644
+index 819793c..1dde151 100644
 --- a/src/citra_switch/citra_switch.cpp
 +++ b/src/citra_switch/citra_switch.cpp
 @@ -3,6 +3,7 @@
@@ -32,17 +32,13 @@ index 819793c..78d88fe 100644
  #include <csignal>
  #include <cstdio>
  #include <cstdint>
-@@ -135,6 +136,58 @@ void Switch2BootMark(const char* stage) {
+@@ -135,6 +136,90 @@ void Switch2BootMark(const char* stage) {
      fsFileWrite(&file, 0, s_boot_log, s_boot_log_len, FsWriteOption_Flush);
      fsFileClose(&file);
  }
 +// Set when the console asks the app to close (Close, on the HOME Menu). appletMainLoop() says so
 +// only once, to whichever loop asks next, and is true again after that.
 +bool s_close_requested = false;
-+
-+// What tells the console to stop waiting for the app. It is a session of its own, because libnx has
-+// closed the others by the time CloseProcess runs.
-+Service s_close_applet{};
 +
 +// Has kaiHEN's RO unmap the code made while running (JIT), as the loader does when a program
 +// returns. RO keeps a view of that code which it cannot remove once the process is gone. The
@@ -63,8 +59,43 @@ index 819793c..78d88fe 100644
 +                                .in_send_pid = true);
 +}
 +
-+// The last thing that runs when the console closes the app, on whichever thread gets here first:
-+// at the end of main, or after a failure while closing. It does not return.
++// Writes to boot.txt the memory of this process that something else still uses: lent to a service
++// (transfer memory), or mapped by one or by a device such as the GPU. If any is left when the
++// process ends, the console cannot start another program.
++void MarkMemoryInUse(const char* when) {
++    char mark[160];
++    u64 address = 0;
++    unsigned found = 0;
++    while (true) {
++        MemoryInfo info{};
++        u32 page_info = 0;
++        if (R_FAILED(svcQueryMemory(&info, &page_info, address))) {
++            break;
++        }
++        constexpr u32 IN_USE = MemAttr_IsBorrowed | MemAttr_IsIpcMapped | MemAttr_IsDeviceMapped;
++        if ((info.type & MemState_Type) != MemType_Unmapped &&
++            ((info.attr & IN_USE) != 0 || info.ipc_refcount != 0 || info.device_refcount != 0)) {
++            // Enough lines for a leak. A long list is only counted.
++            if (++found <= 16) {
++                std::snprintf(mark, sizeof(mark),
++                              "M %s: 0x%llx +0x%llx type=0x%x attr=0x%x perm=%u ipc=%u dev=%u",
++                              when, static_cast<unsigned long long>(info.addr),
++                              static_cast<unsigned long long>(info.size), info.type, info.attr,
++                              info.perm, info.ipc_refcount, info.device_refcount);
++                Switch2BootMark(mark);
++            }
++        }
++        if (info.addr + info.size <= address) {
++            break;
++        }
++        address = info.addr + info.size;
++    }
++    std::snprintf(mark, sizeof(mark), "M %s: %u blocks in use", when, found);
++    Switch2BootMark(mark);
++}
++
++// Ends the app when closing it fails halfway or takes too long, on whichever thread gets here first.
++// It does not return. (When it goes well, main ends the app: see the end of main.)
 +void NX_NORETURN CloseProcess(int) {
 +    static std::atomic_flag ending = ATOMIC_FLAG_INIT;
 +    if (ending.test_and_set()) {
@@ -76,11 +107,12 @@ index 819793c..78d88fe 100644
 +    }
 +    u64 count;
 +    ReleaseJitCode(&count);
-+    if (serviceIsActive(&s_close_applet)) {
-+        serviceDispatch(&s_close_applet, 2 /* UnlockExit */);
++    Service* const applet = appletGetServiceSession_SelfController();
++    if (serviceIsActive(applet)) {
++        serviceDispatch(applet, 2 /* UnlockExit */);
 +        // The console ends the process here. If the process ended itself, the console would say
 +        // that it was closed because of an error.
-+        if (R_SUCCEEDED(serviceDispatch(&s_close_applet, 0 /* Exit */))) {
++        if (R_SUCCEEDED(serviceDispatch(applet, 0 /* Exit */))) {
 +            svcSleepThread(3'000'000'000);
 +        }
 +    }
@@ -91,7 +123,7 @@ index 819793c..78d88fe 100644
  // If a global constructor aborts (uncaught C++ exception, or abort()/assert
  // raising SIGABRT), capture the reason to boot.txt. Installed in userAppInit,
  // which runs before __libc_init_array, so it is armed during the ctor phase.
-@@ -149,6 +202,9 @@ void Switch2BootMark(const char* stage) {
+@@ -149,6 +234,9 @@ void Switch2BootMark(const char* stage) {
                            ex.what(), g_oaknut_horizon_jit_failures,
                            g_oaknut_horizon_jit_last_rc);
              Switch2BootMark(msg);
@@ -101,7 +133,7 @@ index 819793c..78d88fe 100644
              std::_Exit(42);
          } catch (...) {
              what = "non-std exception";
-@@ -156,6 +212,9 @@ void Switch2BootMark(const char* stage) {
+@@ -156,6 +244,9 @@ void Switch2BootMark(const char* stage) {
      }
      std::snprintf(msg, sizeof(msg), "TERMINATE: %s", what);
      Switch2BootMark(msg);
@@ -111,7 +143,7 @@ index 819793c..78d88fe 100644
      std::_Exit(42);
  }
  } // namespace
-@@ -170,9 +229,23 @@ void Switch2Signal(int sig) {
+@@ -170,9 +261,29 @@ void Switch2Signal(int sig) {
      char buf[48];
      std::snprintf(buf, sizeof(buf), "SIGNAL %d caught during startup", sig);
      Switch2BootMark(buf);
@@ -132,10 +164,69 @@ index 819793c..78d88fe 100644
 +    ReleaseJitCode(&count);
 +}
 +
++// libnx: 1 = the program's end is the process's, also when a loader started it.
++extern u32 __nx_applet_exit_mode;
++
++// The GPU driver's exit hook (OunceVK), which libnx finds by name.
++void __nx_gpu_exit(void);
++
  extern char* fake_heap_start;
  extern char* fake_heap_end;
  
-@@ -473,19 +546,48 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
+@@ -343,7 +454,17 @@ void StartSixAxis() {
+     for (const HidSixAxisSensorHandle& handle : six_axis_handles) {
+         hidStartSixAxisSensor(handle);
+     }
++}
+ 
++// The console's own sensor writes into memory that the app lends to the system (0x80000 bytes of
++// transfer memory). No other emulator of NUPlay uses it, so it starts only when it is chosen as the
++// source of motion.
++void StartSevenSixAxis() {
++    static bool tried = false;
++    if (tried) {
++        return;
++    }
++    tried = true;
+     seven_six_axis_initialized = R_SUCCEEDED(hidInitializeSevenSixAxisSensor());
+     if (seven_six_axis_initialized) {
+         seven_six_axis_started = R_SUCCEEDED(hidStartSevenSixAxisSensor());
+@@ -356,7 +477,11 @@ void StopSixAxis() {
+         seven_six_axis_started = false;
+     }
+     if (seven_six_axis_initialized) {
+-        hidFinalizeSevenSixAxisSensor();
++        if (const Result rc = hidFinalizeSevenSixAxisSensor(); R_FAILED(rc)) {
++            char mark[64];
++            std::snprintf(mark, sizeof(mark), "S! console motion sensor: finalize rc=0x%x", rc);
++            SWITCH2_BOOT_MARK(mark);
++        }
+         seven_six_axis_initialized = false;
+     }
+     for (const HidSixAxisSensorHandle& handle : six_axis_handles) {
+@@ -390,20 +515,11 @@ SwitchFrontend::MotionState ReadSevenSixAxis() {
+ SwitchFrontend::MotionState PollMotion(PadState& pad) {
+     const SwitchFrontend::GyroSource source = SwitchFrontend::GetGyroSource();
+     if (source == SwitchFrontend::GyroSource::Console) {
++        StartSevenSixAxis();
+         return ReadSevenSixAxis();
+     }
+ 
+     const u64 style_set = padGetStyleSet(&pad);
+-    // Some compatible Joy-Cons leave the Handheld motion data empty so give them (and old
+-    // firmwares), a fallback path.
+-    if ((style_set & HidNpadStyleTag_NpadHandheld) != 0 &&
+-        source == SwitchFrontend::GyroSource::Automatic) {
+-        const SwitchFrontend::MotionState motion = ReadSevenSixAxis();
+-        if (motion.active) {
+-            return motion;
+-        }
+-    }
+-
+     HidSixAxisSensorState sensor{};
+     bool read = false;
+ 
+@@ -473,19 +589,47 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
      return held;
  }
  
@@ -158,7 +249,6 @@ index 819793c..78d88fe 100644
 +    }
 +    s_close_requested = true;
 +    SWITCH2_BOOT_MARK("C1 the console asks to close");
-+    serviceClone(appletGetServiceSession_SelfController(), &s_close_applet);
 +    if (R_SUCCEEDED(threadCreate(&s_close_limit_thread, CloseLimit, nullptr, nullptr, 0x8000, 0x2B,
 +                                 -2))) {
 +        threadStart(&s_close_limit_thread);
@@ -186,7 +276,7 @@ index 819793c..78d88fe 100644
          while (appletMainLoop()) {
              // Blocks
              SwitchFrontend::PumpKeyboard();
-@@ -544,6 +646,9 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -544,6 +688,9 @@ void RunGame(PadState& pad, const std::string& rom) {
              }
  
              const bool menu_open = SwitchFrontend::IsQuickMenuOpen();
@@ -196,7 +286,7 @@ index 819793c..78d88fe 100644
  
              // GameShare prototype: a connected receiver plays too.
              SwitchFrontend::GameShare::MergeRemoteInput(state);
-@@ -600,9 +705,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -600,9 +747,25 @@ void RunGame(PadState& pad, const std::string& rom) {
                  using SwitchFrontend::ButtonMask;
                  using SwitchFrontend::GetMapping;
                  using SwitchFrontend::MappableControl;
@@ -225,7 +315,7 @@ index 819793c..78d88fe 100644
                  }
                  // The button bound to Toggle Touch Pointer (L3 by default) toggles pointer mode.
                  if ((input_pressed & ButtonMask(GetMapping(MappableControl::TogglePointer))) != 0) {
-@@ -631,6 +752,7 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -631,6 +794,7 @@ void RunGame(PadState& pad, const std::string& rom) {
                  "Artic connection failed. Please check the address and tool/server version");
          } else if (SwitchFrontend::LoadFailed()) {
              SwitchFrontend::SetMenuNotice("Couldn't launch. Please check keys/ROM");
@@ -233,7 +323,7 @@ index 819793c..78d88fe 100644
          } else if (rom.starts_with("articinio://") || rom.starts_with("articinin://")) {
              const auto installed = SwitchFrontend::GetSystemFileSetupState();
              const bool complete =
-@@ -647,11 +769,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -647,11 +811,25 @@ void RunGame(PadState& pad, const std::string& rom) {
      // Make sure a lingering overlay never survives into the next game or the library menu.
      SwitchFrontend::CloseQuickMenu();
      SwitchFrontend::DestroyWindow();
@@ -259,7 +349,7 @@ index 819793c..78d88fe 100644
      MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
      SWITCH2_BOOT_MARK("01 main entered");
      SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
-@@ -688,16 +824,32 @@ int main(int argc, char* argv[]) {
+@@ -688,16 +866,32 @@ int main(int argc, char* argv[]) {
      SwitchFrontend::InitializeInput();
      SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
  
@@ -294,7 +384,7 @@ index 819793c..78d88fe 100644
                  SwitchFrontend::GameShare::StopLobby(); // Before the sockets go.
                  break;
              }
-@@ -706,7 +858,10 @@ int main(int argc, char* argv[]) {
+@@ -706,7 +900,10 @@ int main(int argc, char* argv[]) {
  
          if (!rom.empty()) {
              SwitchFrontend::RecordLastGame(rom);
@@ -306,7 +396,7 @@ index 819793c..78d88fe 100644
          }
      }
  
-@@ -722,5 +877,26 @@ int main(int argc, char* argv[]) {
+@@ -722,5 +919,33 @@ int main(int argc, char* argv[]) {
      if (have_socket) {
          socketExit();
      }
@@ -321,9 +411,16 @@ index 819793c..78d88fe 100644
 +        std::snprintf(mark, sizeof(mark), "C2 closed: JIT release rc=0x%x, %llu still mapped until now", released,
 +                      static_cast<unsigned long long>(count));
 +        SWITCH2_BOOT_MARK(mark);
++        MarkMemoryInUse("before GPU exit");
++        // libnx does this too, but after the log is closed. The second call does nothing.
++        __nx_gpu_exit();
++        MarkMemoryInUse("after GPU exit");
 +        std::fflush(nullptr);
-+        // libnx still closes the services. The static destructors are skipped: the process ends.
-+        envSetExitFuncPtr(CloseProcess);
++        // libnx still closes the services, and then asks the console to end the process, as it does
++        // for an installed program. (A process that ends itself is reported as an error.) The
++        // static destructors are skipped.
++        __nx_applet_exit_mode = 1;
++        appletUnlockExit();
 +        std::_Exit(0);
 +    } else {
 +        appletUnlockExit(); // The next program is in this same process.
