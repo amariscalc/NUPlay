@@ -21,14 +21,21 @@ index 5b7d6a1..edc6713 100644
  )
  
 diff --git a/src/citra_switch/citra_switch.cpp b/src/citra_switch/citra_switch.cpp
-index 819793c..ef6ecf4 100644
+index 819793c..78d88fe 100644
 --- a/src/citra_switch/citra_switch.cpp
 +++ b/src/citra_switch/citra_switch.cpp
-@@ -473,19 +473,79 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
-     return held;
- }
+@@ -3,6 +3,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
  
--void RunGame(PadState& pad, const std::string& rom) {
+ #include <array>
++#include <atomic>
+ #include <csignal>
+ #include <cstdio>
+ #include <cstdint>
+@@ -135,6 +136,58 @@ void Switch2BootMark(const char* stage) {
+     fsFileWrite(&file, 0, s_boot_log, s_boot_log_len, FsWriteOption_Flush);
+     fsFileClose(&file);
+ }
 +// Set when the console asks the app to close (Close, on the HOME Menu). appletMainLoop() says so
 +// only once, to whichever loop asks next, and is true again after that.
 +bool s_close_requested = false;
@@ -37,29 +44,102 @@ index 819793c..ef6ecf4 100644
 +// closed the others by the time CloseProcess runs.
 +Service s_close_applet{};
 +
-+// The last thing that runs when the console closes the app, in the place of the return to the
-+// loader. Like the loader when a program returns, it has kaiHEN's RO unmap the code made while
-+// running (JIT): RO keeps a view of it that it cannot remove once the process is gone, and the
-+// memory would stay taken for the next start of hbmenu.
-+void NX_NORETURN CloseProcess(int) {
++// Has kaiHEN's RO unmap the code made while running (JIT), as the loader does when a program
++// returns. RO keeps a view of that code which it cannot remove once the process is gone. The
++// memory then stays taken, and the console waits for it, on a black screen, before it starts
++// another program.
++Result ReleaseJitCode(u64* count) {
++    *count = 0;
 +    // The loader's own session: it is not closed here.
 +    const Handle session = smGetServiceOverride(smEncodeName("ldr:ro"));
-+    if (session != INVALID_HANDLE) {
-+        Service ro;
-+        serviceCreate(&ro, session);
-+        ro.own_handle = 0;
-+        const u64 pid = 0;
-+        u64 count = 0;
-+        serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count,
-+                             .in_send_pid = true);
++    if (session == INVALID_HANDLE) {
++        return MAKERESULT(Module_Libnx, LibnxError_NotFound);
 +    }
++    Service ro;
++    serviceCreate(&ro, session);
++    ro.own_handle = 0;
++    const u64 pid = 0;
++    return serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, *count,
++                                .in_send_pid = true);
++}
++
++// The last thing that runs when the console closes the app, on whichever thread gets here first:
++// at the end of main, or after a failure while closing. It does not return.
++void NX_NORETURN CloseProcess(int) {
++    static std::atomic_flag ending = ATOMIC_FLAG_INIT;
++    if (ending.test_and_set()) {
++        // Another thread is already ending the process. This one may have failed because its code
++        // is no longer there.
++        while (true) {
++            svcSleepThread(1'000'000'000);
++        }
++    }
++    u64 count;
++    ReleaseJitCode(&count);
 +    if (serviceIsActive(&s_close_applet)) {
 +        serviceDispatch(&s_close_applet, 2 /* UnlockExit */);
++        // The console ends the process here. If the process ended itself, the console would say
++        // that it was closed because of an error.
++        if (R_SUCCEEDED(serviceDispatch(&s_close_applet, 0 /* Exit */))) {
++            svcSleepThread(3'000'000'000);
++        }
 +    }
 +    svcExitProcess();
 +    __builtin_unreachable();
 +}
 +
+ // If a global constructor aborts (uncaught C++ exception, or abort()/assert
+ // raising SIGABRT), capture the reason to boot.txt. Installed in userAppInit,
+ // which runs before __libc_init_array, so it is armed during the ctor phase.
+@@ -149,6 +202,9 @@ void Switch2BootMark(const char* stage) {
+                           ex.what(), g_oaknut_horizon_jit_failures,
+                           g_oaknut_horizon_jit_last_rc);
+             Switch2BootMark(msg);
++            if (s_close_requested) {
++                CloseProcess(0);
++            }
+             std::_Exit(42);
+         } catch (...) {
+             what = "non-std exception";
+@@ -156,6 +212,9 @@ void Switch2BootMark(const char* stage) {
+     }
+     std::snprintf(msg, sizeof(msg), "TERMINATE: %s", what);
+     Switch2BootMark(msg);
++    if (s_close_requested) {
++        CloseProcess(0);
++    }
+     std::_Exit(42);
+ }
+ } // namespace
+@@ -170,9 +229,23 @@ void Switch2Signal(int sig) {
+     char buf[48];
+     std::snprintf(buf, sizeof(buf), "SIGNAL %d caught during startup", sig);
+     Switch2BootMark(buf);
++    if (s_close_requested) {
++        CloseProcess(0);
++    }
+     std::_Exit(43);
+ }
+ 
++// A CPU fault (horizon_exception.cpp). The console ends the process after it, so the JIT code is
++// given back first. While closing, a fault only means that the rest of the closing is skipped.
++void ToronjaCpuFault() {
++    Switch2BootMark("CPU FAULT (see crash.txt)");
++    if (s_close_requested) {
++        CloseProcess(0);
++    }
++    u64 count;
++    ReleaseJitCode(&count);
++}
++
+ extern char* fake_heap_start;
+ extern char* fake_heap_end;
+ 
+@@ -473,19 +546,48 @@ u64 PollInput(PadState& pad, SwitchFrontend::InputState& state) {
+     return held;
+ }
+ 
+-void RunGame(PadState& pad, const std::string& rom) {
 +// The console waits 15 seconds for an app that asked for it (appletLockExit), and then ends it
 +// without letting it run anything else. If closing the game takes that long, this gives the memory
 +// back and ends the app first.
@@ -106,7 +186,7 @@ index 819793c..ef6ecf4 100644
          while (appletMainLoop()) {
              // Blocks
              SwitchFrontend::PumpKeyboard();
-@@ -544,6 +604,9 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -544,6 +646,9 @@ void RunGame(PadState& pad, const std::string& rom) {
              }
  
              const bool menu_open = SwitchFrontend::IsQuickMenuOpen();
@@ -116,7 +196,7 @@ index 819793c..ef6ecf4 100644
  
              // GameShare prototype: a connected receiver plays too.
              SwitchFrontend::GameShare::MergeRemoteInput(state);
-@@ -600,9 +663,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -600,9 +705,25 @@ void RunGame(PadState& pad, const std::string& rom) {
                  using SwitchFrontend::ButtonMask;
                  using SwitchFrontend::GetMapping;
                  using SwitchFrontend::MappableControl;
@@ -145,7 +225,7 @@ index 819793c..ef6ecf4 100644
                  }
                  // The button bound to Toggle Touch Pointer (L3 by default) toggles pointer mode.
                  if ((input_pressed & ButtonMask(GetMapping(MappableControl::TogglePointer))) != 0) {
-@@ -631,6 +710,7 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -631,6 +752,7 @@ void RunGame(PadState& pad, const std::string& rom) {
                  "Artic connection failed. Please check the address and tool/server version");
          } else if (SwitchFrontend::LoadFailed()) {
              SwitchFrontend::SetMenuNotice("Couldn't launch. Please check keys/ROM");
@@ -153,7 +233,7 @@ index 819793c..ef6ecf4 100644
          } else if (rom.starts_with("articinio://") || rom.starts_with("articinin://")) {
              const auto installed = SwitchFrontend::GetSystemFileSetupState();
              const bool complete =
-@@ -647,11 +727,25 @@ void RunGame(PadState& pad, const std::string& rom) {
+@@ -647,11 +769,25 @@ void RunGame(PadState& pad, const std::string& rom) {
      // Make sure a lingering overlay never survives into the next game or the library menu.
      SwitchFrontend::CloseQuickMenu();
      SwitchFrontend::DestroyWindow();
@@ -179,7 +259,7 @@ index 819793c..ef6ecf4 100644
      MoveOldUserFolder(fsdevGetDeviceFileSystem("sdmc")); // Already done unless start-up skipped it.
      SWITCH2_BOOT_MARK("01 main entered");
      SwitchFrontend::SetUpdaterExecutablePath(argc > 0 && argv[0] != nullptr ? argv[0] : "");
-@@ -688,16 +782,32 @@ int main(int argc, char* argv[]) {
+@@ -688,16 +824,32 @@ int main(int argc, char* argv[]) {
      SwitchFrontend::InitializeInput();
      SWITCH2_BOOT_MARK("04 input ready - entering menu loop");
  
@@ -214,7 +294,7 @@ index 819793c..ef6ecf4 100644
                  SwitchFrontend::GameShare::StopLobby(); // Before the sockets go.
                  break;
              }
-@@ -706,7 +816,10 @@ int main(int argc, char* argv[]) {
+@@ -706,7 +858,10 @@ int main(int argc, char* argv[]) {
  
          if (!rom.empty()) {
              SwitchFrontend::RecordLastGame(rom);
@@ -226,16 +306,25 @@ index 819793c..ef6ecf4 100644
          }
      }
  
-@@ -722,5 +835,17 @@ int main(int argc, char* argv[]) {
+@@ -722,5 +877,26 @@ int main(int argc, char* argv[]) {
      if (have_socket) {
          socketExit();
      }
 +    appletUnhook(&close_hook);
 +    if (s_close_requested) {
 +        // The console waits for this process to end: starting another program in it would leave
-+        // a black screen. It then ends as hbmenu does: libnx closes everything first.
++        // a black screen. No code made while running is in use any more, so it goes now, while the
++        // log can still tell how it went.
++        u64 count;
++        const Result released = ReleaseJitCode(&count);
++        char mark[80];
++        std::snprintf(mark, sizeof(mark), "C2 closed: JIT release rc=0x%x, %llu still mapped until now", released,
++                      static_cast<unsigned long long>(count));
++        SWITCH2_BOOT_MARK(mark);
++        std::fflush(nullptr);
++        // libnx still closes the services. The static destructors are skipped: the process ends.
 +        envSetExitFuncPtr(CloseProcess);
-+        SWITCH2_BOOT_MARK("C2 closed: ending the process");
++        std::_Exit(0);
 +    } else {
 +        appletUnlockExit(); // The next program is in this same process.
 +        if (from_nuplay) {
@@ -263,6 +352,24 @@ index 009f167..88bc289 100644
  
  // Applies the preset at s_layout_index and requests a framebuffer relayout.
  void ApplyCurrentLayout() {
+diff --git a/src/citra_switch/horizon_exception.cpp b/src/citra_switch/horizon_exception.cpp
+index b578490..89bd112 100644
+--- a/src/citra_switch/horizon_exception.cpp
++++ b/src/citra_switch/horizon_exception.cpp
+@@ -28,6 +28,7 @@ static_assert(offsetof(ThreadExceptionDump, far) == DUMP_FAR);
+ extern "C" bool DekoponFastmemArenaContains(std::uintptr_t addr);
+ extern "C" bool DynarmicHorizonHandleFastmemFault(std::uint64_t host_pc, std::uint64_t* new_pc);
+ extern "C" void _start();
++extern "C" void ToronjaCpuFault();
+ 
+ namespace {
+ // ESR exception classes for a data abort taken from a lower or the current exception level.
+@@ -157,4 +158,5 @@ extern "C" void __libnx_exception_handler(ThreadExceptionDump* ctx) {
+     BuildReport(ctx);
+     WriteReportToSd();
+     write(STDERR_FILENO, s_report, s_report_len);
++    ToronjaCpuFault();
+ }
 diff --git a/src/citra_switch/input.cpp b/src/citra_switch/input.cpp
 index efb4c46..6ec79e2 100644
 --- a/src/citra_switch/input.cpp

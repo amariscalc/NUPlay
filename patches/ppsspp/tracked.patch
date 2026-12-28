@@ -130,7 +130,7 @@ index 31f03bd..c4b4b55 100644
  
  #include <cstdlib>
  #include <unistd.h>
-@@ -187,6 +188,30 @@ static double g_lastCursorMoveTime = 0.0;
+@@ -187,6 +188,34 @@ static double g_lastCursorMoveTime = 0.0;
  
  static std::atomic<bool> g_QuitRequested{false};
  static std::atomic<bool> g_RestartRequested{false};
@@ -152,8 +152,12 @@ index 31f03bd..c4b4b55 100644
 +		u64 count = 0;
 +		serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
 +	}
-+	if (serviceIsActive(&g_ClosingApplet))
++	if (serviceIsActive(&g_ClosingApplet)) {
 +		serviceDispatch(&g_ClosingApplet, 2 /* UnlockExit */);
++		// The console ends the program here. If the program ended itself, the console would report an error.
++		if (R_SUCCEEDED(serviceDispatch(&g_ClosingApplet, 0 /* Exit */)))
++			svcSleepThread(3000000000ULL);
++	}
 +	svcExitProcess();
 +	__builtin_unreachable();
 +}
@@ -161,7 +165,7 @@ index 31f03bd..c4b4b55 100644
  #if PPSSPP_PLATFORM(SWITCH)
  static std::string g_restartParams;
  static std::string g_switchExecutablePath;
-@@ -2277,6 +2302,43 @@ void UpdateSDLCursor() {
+@@ -2277,6 +2306,43 @@ void UpdateSDLCursor() {
  #endif
  int main(int argc, char *argv[]) {
  	TimeInit();
@@ -205,7 +209,7 @@ index 31f03bd..c4b4b55 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	std::string restartHandoff = SwitchTakeRestartHandoff();
-@@ -2292,6 +2354,10 @@ int main(int argc, char *argv[]) {
+@@ -2292,6 +2358,10 @@ int main(int argc, char *argv[]) {
  		// Continue with launch.
  		break;
  	}
@@ -216,7 +220,7 @@ index 31f03bd..c4b4b55 100644
  
  #if PPSSPP_PLATFORM(SWITCH)
  	if (!restartHandoff.empty()) {
-@@ -3020,7 +3086,7 @@ int main(int argc, char *argv[]) {
+@@ -3020,7 +3090,7 @@ int main(int argc, char *argv[]) {
  	} // if (!(g_QuitRequested || g_RestartRequested))
  
  #ifdef __SWITCH2__

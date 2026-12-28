@@ -8,7 +8,8 @@
  * wants all of it, could stay black.
  *
  * The console gives no time for any of that unless it is asked to: without appletLockExit it ends a program that is closed at once.
- * With it, it waits for up to 15 seconds. The wait is given back at the very end, once the code is unmapped. */
+ * With it, it waits for up to 15 seconds. The wait is given back at the very end, once the code is unmapped. The program then asks to
+ * be ended (Exit) instead of ending itself, which the console would report as an error. */
 #ifndef NUPLAY_CLOSING_H
 #define NUPLAY_CLOSING_H
 #include <switch.h>
@@ -39,7 +40,10 @@ static void NX_NORETURN closing_exit(int result)
         u64 count = 0;
         serviceDispatchInOut(&ro, 65012 /* KaihenRoCommand_ReleaseJitCode */, pid, count, .in_send_pid = true);
     }
-    if (serviceIsActive(&closing_applet)) serviceDispatch(&closing_applet, 2 /* UnlockExit */);
+    if (serviceIsActive(&closing_applet)) {
+        serviceDispatch(&closing_applet, 2 /* UnlockExit */);
+        if (R_SUCCEEDED(serviceDispatch(&closing_applet, 0 /* Exit */))) svcSleepThread(3000000000ULL);  /* the console ends it here */
+    }
     svcExitProcess();
     __builtin_unreachable();
 }
