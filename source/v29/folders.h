@@ -1,0 +1,117 @@
+/* NUPlay: a folder of the user's own for the games of Switch 2, of Switch 1 and of each emulator, chosen in a file browser (ZL in
+ * each of those screens) and kept in folders.txt ("PS2<tab>/roms/ps2"). It is read in place of the usual one. What NUPlay and its
+ * emulators write themselves (saves, states, settings, BIOS files, the .nx2 folder) stays in the usual folders. */
+#define FOLD_ROWS 9
+#define FOLD_MAX 512
+#define FOLD_Y(r) (128+(r)*46)
+static char fold_own[34][FOLDER_CAP];              /* as chosen ("" none), from SD_PREFIX on: Switch 2, Switch 1, the emulators */
+static int fold_on,fold_where,fold_n,fold_pos,fold_games;static double fold_moved;
+static char fold_dir[FOLDER_CAP],(*fold_names)[256],fold_msg[200];  /* the folder shown, "" for the card's root; the folders in it */
+
+static const char *emu_games(const EmuSystem *s){const char *own=fold_own[(s-emu_systems)+2];return own[0]?own:s->folder;}
+static const char *fold_usual(int where){return where==HOME_SW2?GAMES_DIR:where==HOME_SW1?GAMES_DIR "/Switch1":emu_systems[where].folder;}
+static const char *fold_now(int where){return fold_own[where+2][0]?fold_own[where+2]:fold_usual(where);}
+/* a console's folder from now on; the usual one, or "", takes the user's own away */
+static void fold_put(int where,const char *dir){
+ snprintf(fold_own[where+2],FOLDER_CAP,"%s",strcasecmp(dir,fold_usual(where))?dir:"");
+ /* (Switch 1 games are also looked for in GAMES itself, unless there is a folder for them) */
+ if(where<0)snprintf(where==HOME_SW2?folder_sw2:folder_sw1,FOLDER_CAP,"%s",fold_own[where+2][0]?fold_own[where+2]:GAMES_DIR);}
+static int fold_save(void){  /* (rename() does not replace a file on the console: see prefs_save) */
+ FILE *f=fopen(ROOT "/folders.tmp","w");if(!f)return 0;
+ int ok=1;for(int i=HOME_SW2;i<EMU_SYSTEMS&&ok;i++)if(fold_own[i+2][0])ok=fprintf(f,"%s\t%s\n",home_tag(i),sd_less(fold_own[i+2]))>0;
+ if(fclose(f))ok=0;
+ if(ok){remove(ROOT "/folders.txt");ok=!rename(ROOT "/folders.tmp",ROOT "/folders.txt");}
+ return ok;}
+static void fold_load(void){
+ FILE *f=fopen(ROOT "/folders.txt","r");if(!f)f=fopen(ROOT "/folders.tmp","r");if(!f)return;
+ char line[400],p[FOLDER_CAP];
+ while(fgets(line,sizeof(line),f)){
+  line[strcspn(line,"\r\n")]=0;char *t=strchr(line,'\t');if(!t)continue;
+  *t++=0;int where=home_where(line);size_t n=strlen(t);while(n>1&&t[n-1]=='/')t[--n]=0;
+  if(where!=-99&&n>1&&*t=='/'&&!strstr(t,"/../")&&snprintf(p,sizeof(p),"%s%s",SD_PREFIX,t)<(int)sizeof(p))fold_put(where,p);}
+ fclose(f);}
+
+/* ---- the browser ---- */
+static int fold_cmp(const void *a,const void *b){return strcasecmp(a,b);}
+static void fold_read(const char *at){  /* the folders in fold_dir; the focus on `at` */
+ char p[FOLDER_CAP+300];struct stat st;struct dirent *e;fold_n=0;fold_pos=0;
+ if(!fold_names&&!(fold_names=malloc(FOLD_MAX*sizeof(*fold_names))))return;
+ if(fold_dir[0])strcpy(fold_names[fold_n++],"..");
+ snprintf(p,sizeof(p),"%s%s/",SD_PREFIX,fold_dir);DIR *d=opendir(p);
+ while(d&&fold_n<FOLD_MAX&&(e=readdir(d))){
+  int ok=e->d_name[0]!='.';for(const unsigned char *q=(const unsigned char*)e->d_name;*q;q++)if(*q<32||*q==127||*q=='"'||*q=='\\')ok=0;
+  if(!ok)continue;
+  snprintf(p,sizeof(p),"%s%s/%s",SD_PREFIX,fold_dir,e->d_name);
+  if(!stat(p,&st)&&S_ISDIR(st.st_mode))snprintf(fold_names[fold_n++],sizeof(*fold_names),"%s",e->d_name);}
+ if(d)closedir(d);
+ int up=fold_dir[0]!=0;if(fold_n>up)qsort(fold_names+up,(size_t)(fold_n-up),sizeof(*fold_names),fold_cmp);
+ for(int i=0;at&&i<fold_n;i++)if(!strcasecmp(at,fold_names[i]))fold_pos=i;
+ fold_games=-1;fold_moved=now();dirty=1;}
+/* the folder that X takes: the one with the focus, or the one shown when that is ".."; 0 when there is none, or its path is too long */
+static int fold_chosen(char *out){
+ out[0]=0;if(!fold_n)return 0;
+ const char *name=fold_names[fold_pos];int up=!strcmp(name,"..");
+ return snprintf(out,FOLDER_CAP,"%s%s%s%s",SD_PREFIX,fold_dir,up?"":"/",up?"":name)<FOLDER_CAP;}
+static int fold_is_game(int where,const char *n){
+ size_t l=strlen(n);
+ if(where==HOME_SW2)return l>4&&!strcasecmp(n+l-4,".nup");
+ if(where==HOME_SW1)return ns1_kind(n)&&!ns1_is_update(n);
+ return emu_has_ext(&emu_systems[where],n);}
+/* how many games it has, there and one folder down: a disc's tracks (.bin beside .cue) are not counted */
+static void fold_count_in(int where,const char *dir,int depth,int *games,int *tracks){
+ DIR *d=opendir(dir);struct dirent *e;int discs=where>=0&&strstr(emu_systems[where].exts,"|cue|")!=NULL;
+ while(d&&(e=readdir(d))){char p[FOLDER_CAP+600],h[300];struct stat st;const char *n=e->d_name;if(n[0]=='.')continue;
+  if(fold_is_game(where,n)){const char *x=emu_ext(n);if(discs&&(!strcasecmp(x,"bin")||!strcasecmp(x,"img")))++*tracks;else ++*games;continue;}
+  if(depth||where==HOME_SW2||strchr(n,'.'))continue;
+  snprintf(h,sizeof(h),"|%s|",n);if(where>=0?strstr(emu_systems[where].hide,h)!=NULL:strcasecmp(n,"Switch1")!=0)continue;
+  if(snprintf(p,sizeof(p),"%s/%s",dir,n)<(int)sizeof(p)&&!stat(p,&st)&&S_ISDIR(st.st_mode))fold_count_in(where,p,1,games,tracks);}
+ if(d)closedir(d);}
+static void fold_tick(void){  /* (counted once the focus rests, so that moving stays quick) */
+ char p[FOLDER_CAP];int games=0,tracks=0;if(!fold_on||fold_games>=0||now()-fold_moved<0.2)return;
+ if(fold_chosen(p))fold_count_in(fold_where,p,0,&games,&tracks);
+ fold_games=games?games:tracks;dirty=1;}
+static void fold_open(int where){fold_where=where;fold_msg[0]=fold_dir[0]=0;fold_read(NULL);fold_on=1;}  /* (from the card's root) */
+static void draw_folders(void){
+ char v[600],p[FOLDER_CAP];const char *console=fold_where==HOME_SW2?"Switch 2":fold_where==HOME_SW1?"Switch 1":emu_systems[fold_where].name;
+ snprintf(v,sizeof(v),T("Custom path · %s"),console);heading(v,fold_dir[0]?fold_dir:T("SD card"));
+ int base=fold_pos/FOLD_ROWS*FOLD_ROWS,ok=fold_chosen(p);
+ for(int i=base;i<fold_n&&i<base+FOLD_ROWS;i++){int y=FOLD_Y(i-base),on=i==fold_pos,up=!strcmp(fold_names[i],"..");
+  if(on)soft(LEFT-20,y,WIDE+40,43,12,1);
+  text(LEFT,y+22,640,fold_names[i],on?F_BOLD:F_BODY,WHITE);
+  if(on&&fold_games>=0&&!up){snprintf(v,sizeof(v),T("%d game%s"),fold_games,fold_games==1?"":"s");text_right(RIGHT,y+22,240,v,F_TEXT,fold_games?ACCENT:MUTED);}
+  else if(up)text_right(RIGHT,y+22,240,T("Up"),F_TEXT,MUTED);}
+ if(!fold_n)text(LEFT,170,WIDE,T("There are no folders here"),F_BODY,MUTED);
+ snprintf(v,sizeof(v),T("In use now: %s"),sd_less(fold_now(fold_where)));text(LEFT,570,WIDE,v,F_SMALL,QUIET);
+ if(fold_msg[0])text(LEFT,606,WIDE,T(fold_msg),F_TEXT,RED);
+ else if(fold_n&&!ok)text(LEFT,606,WIDE,T("This path is too long"),F_TEXT,RED);
+ else if(ok){snprintf(v,sizeof(v),T("X will use %s"),sd_less(p));text(LEFT,606,WIDE,v,F_TEXT,MUTED);}
+}
+static void fold_use(const char *dir);
+#ifndef UI_PREVIEW
+static void archives_read(void);
+static void fold_use(const char *dir){
+ char old[FOLDER_CAP];snprintf(old,sizeof(old),"%s",fold_own[fold_where+2]);fold_put(fold_where,dir);
+ if(!fold_save()){fold_put(fold_where,old);snprintf(fold_msg,sizeof(fold_msg),"The path could not be saved. Check the space on the SD card.");dirty=1;return;}
+ input_log("games folder changed",0,fold_where,0);
+ fold_on=0;home_covers_drop();
+ if(fold_where==HOME_SW2)archives_read();else if(fold_where==HOME_SW1)ns1_refresh_ui();else{emu_pos=0;emu_refresh();emu_top=0;}
+ content_focus=1;dirty=1;}
+#endif
+static void fold_up(void){char at[256];char *s=strrchr(fold_dir,'/');if(!s)return;snprintf(at,sizeof(at),"%s",s+1);*s=0;fold_read(at);}
+static __attribute__((unused)) void fold_keys(uint64_t k,int dx,int dy){
+ char p[FOLDER_CAP];
+ if(dy&&fold_n){fold_pos=clampi(fold_pos+dy,0,fold_n-1);fold_games=-1;fold_msg[0]=0;fold_moved=now();dirty=1;}
+ else if(dx&&fold_n){fold_pos=clampi(fold_pos+dx*FOLD_ROWS,0,fold_n-1);fold_games=-1;fold_msg[0]=0;fold_moved=now();dirty=1;}
+ if(k&HidNpadButton_B){if(fold_dir[0])fold_up();else fold_on=0;dirty=1;}
+ else if(k&HidNpadButton_Y)fold_use("");
+ else if(k&HidNpadButton_X){if(fold_chosen(p)&&strcmp(p,SD_PREFIX))fold_use(p);}
+ else if((k&HidNpadButton_A)&&fold_n){
+  if(!strcmp(fold_names[fold_pos],".."))fold_up();
+  else if(fold_chosen(p)){snprintf(fold_dir,sizeof(fold_dir),"%s",sd_less(p));fold_read(NULL);}}
+}
+static __attribute__((unused)) uint64_t fold_touch(int x,int y){
+ uint64_t button=bar_hit(x,y);if(button)return button;
+ int r=(y-FOLD_Y(0))/46,i=fold_pos/FOLD_ROWS*FOLD_ROWS+r;
+ if(x<LEFT-20||y<FOLD_Y(0)||r>=FOLD_ROWS||i>=fold_n)return 0;
+ if(i==fold_pos)return HidNpadButton_A;
+ fold_pos=i;fold_games=-1;fold_moved=now();dirty=1;return 0;}

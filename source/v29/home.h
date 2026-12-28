@@ -55,7 +55,7 @@ static void home_love(const HomeGame *g){
  home_save(&home_favs);}
 
 /* ---- one game ---- */
-static const char *home_dir(int where){return where<0?ARCHIVES:emu_systems[where].folder;}
+static const char *home_dir(int where){return where==HOME_SW2?ARCHIVES:where==HOME_SW1?NS1_DIR:emu_games(&emu_systems[where]);}
 static void home_path(const HomeGame *g,char *out,size_t cap){snprintf(out,cap,"%s/%s",home_dir(g->where),g->file);}
 static const char *home_console(int where){  /* its short name, for the line under a cover */
  return where==HOME_SW2?"Switch 2":where==HOME_SW1?"Switch 1":strlen(emu_systems[where].name)<=10?emu_systems[where].name:emu_systems[where].tag;}
@@ -63,7 +63,7 @@ static int home_there(HomeGame *g){
  char p[1100],folder[300];struct stat st;home_path(g,p,sizeof(p));if(!stat(p,&st))return 1;
  /* a Switch game whose file was deleted once it was unpacked is its folder now */
  if(g->where==HOME_SW1&&!ns1_ends(g->file,".nuplay")&&ns1_folder_for(g->file,folder,sizeof(folder))){
-  snprintf(p,sizeof(p),"%s/%s",ARCHIVES,folder);if(ns1_info(p,NULL,0)){snprintf(g->file,sizeof(g->file),"%s",folder);return 1;}}
+  snprintf(p,sizeof(p),"%s/%s",NS1_DIR,folder);if(ns1_info(p,NULL,0)){snprintf(g->file,sizeof(g->file),"%s",folder);return 1;}}
  return 0;}
 static int home_of_archive(int i,HomeGame *g){
  if(i<0||i>=narch)return 0;
@@ -106,12 +106,12 @@ static void home_cover_load(EmuCover *c,const HomeGame *g){
  if(g->where>=0){static EmuGame e;memset(&e,0,sizeof(e));snprintf(e.rel,sizeof(e.rel),"%s",g->file);snprintf(e.name,sizeof(e.name),"%s",g->name);
   emu_cover_of(&emu_systems[g->where],&e);if(e.cover[0])cover_read(c,e.cover);return;}
  snprintf(stem,sizeof(stem),"%s",g->file);char *dot=strrchr(stem,'.');if(dot)*dot=0;
- for(int k=0;k<3&&!c->px;k++){snprintf(p,sizeof(p),"%s/covers/%s.%s",ARCHIVES,ftp_base(stem),ext[k]);cover_read(c,p);}
+ for(int k=0;k<6&&!c->px;k++){snprintf(p,sizeof(p),"%s/covers/%s.%s",k<3?home_dir(g->where):GAMES_DIR,ftp_base(stem),ext[k%3]);cover_read(c,p);}
  if(c->px)return;
  if(g->where==HOME_SW2){static Artwork a;home_path(g,p,sizeof(p));artwork_read(p,&a);home_cover_art(c,&a);return;}
- if(ns1_folder_for(g->file,stem,sizeof(stem))){snprintf(p,sizeof(p),"%s/%s/icon.jpg",ARCHIVES,ns1_ends(g->file,".nuplay")?g->file:stem);cover_read(c,p);}
+ if(ns1_folder_for(g->file,stem,sizeof(stem))){snprintf(p,sizeof(p),"%s/%s/icon.jpg",NS1_DIR,ns1_ends(g->file,".nuplay")?g->file:stem);cover_read(c,p);}
  snprintf(stem,sizeof(stem),"%s",g->file);size_t n=strlen(stem);if(n>4&&!strcasecmp(stem+n-4,".001"))stem[n-4]=0;
- for(int k=0;k<6&&!c->px;k++){if(k==3&&(dot=strrchr(stem,'.')))*dot=0;snprintf(p,sizeof(p),"%s/%s.%s",ARCHIVES,stem,ext[k%3]);cover_read(c,p);}}
+ for(int k=0;k<6&&!c->px;k++){if(k==3&&(dot=strrchr(stem,'.')))*dot=0;snprintf(p,sizeof(p),"%s/%s.%s",NS1_DIR,stem,ext[k%3]);cover_read(c,p);}}
 static void home_tile(int slot,const HomeGame *g,int x,int y,int size,int *loads){
  char key[440];snprintf(key,sizeof(key),"%s/%s",home_tag(g->where),g->file);EmuCover *c=&home_cover[slot];
  if(strcmp(key,home_key[slot])){free(c->px);*c=(EmuCover){0};snprintf(home_key[slot],sizeof(home_key[slot]),"%s",key);
@@ -242,7 +242,7 @@ static void gone_switch1(Gone *d,const HomeGame *g,char *folder,size_t cap){
   else if(has&&strcasecmp(q,name)&&ns1_kind(q)&&!ns1_ends(q,".nuplay")&&!ns1_is_update(q)){char rel[700];snprintf(rel,sizeof(rel),"%.*s%s",(int)pre,g->file,q);shared|=ns1_folder_for(rel,other,sizeof(other))&&!strcasecmp(other,mine);}}
  if(o)closedir(o);
  if(!has||shared)return;
- snprintf(path,sizeof(path),"%s/%s",ARCHIVES,mine);if(ns1_info(path,NULL,0)){snprintf(folder,cap,"%s",path);gone_tree(d,folder,0);}}
+ snprintf(path,sizeof(path),"%s/%s",NS1_DIR,mine);if(ns1_info(path,NULL,0)){snprintf(folder,cap,"%s",path);gone_tree(d,folder,0);}}
 static int gone_list(const HomeGame *g,Gone *d,char *folder,size_t cap){
  char path[1100];memset(d,0,sizeof(*d));folder[0]=0;d->path=malloc(GONE_MAX*sizeof(d->path[0]));if(!d->path)return 0;
  home_path(g,path,sizeof(path));

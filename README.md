@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.6</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Quick start
 
 1. [Build Aurora](#build) or start with a trusted SD package. Back up your card and saves before updating.
-2. Extract **`NUPlay-Aurora-0.5.5-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+2. Extract **`NUPlay-Aurora-0.5.6-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
 3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
 4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
 
@@ -123,8 +123,8 @@ The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.5-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.5.5-components.zip` | Seven build outputs for developers |
+| **`NUPlay-Aurora-0.5.6-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.5.6-components.zip` | Seven build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 

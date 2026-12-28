@@ -428,7 +428,12 @@ int main(int argc,char **argv){if(argc==3&&!strcmp(argv[1],"--game-info")){GameI
 
 #else
 
-#define ARCHIVES GAMES_DIR
+/* where the games are: GAMES, or the folders that the user chose (folders.h) */
+#define FOLDER_CAP 230
+static char folder_sw2[FOLDER_CAP]=GAMES_DIR,folder_sw1[FOLDER_CAP]=GAMES_DIR;
+#define ARCHIVES folder_sw2
+#define NS1_DIR folder_sw1
+static const char *sd_less(const char *p){size_t n=strlen(SD_PREFIX);return strncmp(p,SD_PREFIX,n)?p:p+n;}
 #define MAX_ARCHIVES 128
 static char files[MAX_ARCHIVES][256];
 #include <strings.h>
@@ -571,7 +576,7 @@ static Artwork *ns1_cover(int i,int base){
  int unpacked=ns1_ends(ns1_files[i],".nuplay")?snprintf(folder,sizeof(folder),"%s",ns1_files[i])>0:ns1_ready[i]&&ns1_folder_for(ns1_files[i],folder,sizeof(folder));
  const char *ext[]={".jpg",".png",".jpeg"};
  for(int k=-1;k<6&&!a->art;k++){
-  int n=k<0?(unpacked?snprintf(path,sizeof(path),"%s/%s/icon.jpg",ARCHIVES,folder):-1):snprintf(path,sizeof(path),"%s/%s%s",ARCHIVES,k<3?stem:ns1_files[i],ext[k%3]);
+  int n=k<0?(unpacked?snprintf(path,sizeof(path),"%s/%s/icon.jpg",NS1_DIR,folder):-1):snprintf(path,sizeof(path),"%s/%s%s",NS1_DIR,k<3?stem:ns1_files[i],ext[k%3]);
   if(n<0||(size_t)n>=sizeof(path))continue;
   FILE *f=fopen(path,"rb");if(!f)continue;long z=0;unsigned char *b=NULL;
   if(!fseek(f,0,SEEK_END)&&(z=ftell(f))>0&&z<=ART_CAP&&!fseek(f,0,SEEK_SET)&&(b=malloc((size_t)z))&&fread(b,1,(size_t)z,f)==(size_t)z)meta_image(a,b,(size_t)z);
@@ -585,7 +590,7 @@ static char ns1_status[200];
 #define NS1_NRO ROOT "/switch1/nuplay-switch1.nro"
 #define NS1_LEFT ROOT "/switch1/put-back-left.txt"
 static int ns1_have,ns1_wait;
-static void ns1_refresh_ui(void){ns1_refresh(ARCHIVES);ns1_reset_art();ns1_status[0]=0;struct stat st;ns1_have=!stat(NS1_NRO,&st)&&S_ISREG(st.st_mode);ns1_wait=!stat(NS1_LEFT,&st);}
+static void ns1_refresh_ui(void){ns1_refresh(NS1_DIR);ns1_reset_art();ns1_status[0]=0;struct stat st;ns1_have=!stat(NS1_NRO,&st)&&S_ISREG(st.st_mode);ns1_wait=!stat(NS1_LEFT,&st);}
 
 #define SWITCH1_TAB 10
 #define HOME_TAB 11
@@ -593,7 +598,7 @@ static void ns1_refresh_ui(void){ns1_refresh(ARCHIVES);ns1_reset_art();ns1_statu
 #define SIDE_N 7
 static const int side_tabs[SIDE_N]={HOME_TAB,0,SWITCH1_TAB,EMU_TAB,MEDIA_TAB,TRANSFER_TAB,5};static int side_index(int t){return t==5?6:t==TRANSFER_TAB?5:t==MEDIA_TAB?4:t==EMU_TAB?3:t==SWITCH1_TAB?2:t==HOME_TAB?0:1;}
 #ifdef UI_PREVIEW
-enum {HidNpadButton_A=1,HidNpadButton_B=2,HidNpadButton_X=4,HidNpadButton_Y=8,HidNpadButton_L=64,HidNpadButton_R=128,HidNpadButton_ZR=512,HidNpadButton_Plus=1024,HidNpadButton_Minus=2048,HidNpadButton_StickR=4096};
+enum {HidNpadButton_A=1,HidNpadButton_B=2,HidNpadButton_X=4,HidNpadButton_Y=8,HidNpadButton_L=64,HidNpadButton_R=128,HidNpadButton_ZL=256,HidNpadButton_ZR=512,HidNpadButton_Plus=1024,HidNpadButton_Minus=2048,HidNpadButton_StickR=4096};
 #endif
 /* v0.29 NUPlay: two places on the left (Games, Settings); a game's own page has its tabs and the PLAY button. */
 static const int game_tabs[5]={1,2,3,4,7};static const char *game_tab_names[5]={"Overview","Files","Media","Integrity","Log"};
@@ -1089,7 +1094,8 @@ static void draw_transfer(void){
   if(xfer.on){if(xfer.port==FTP_USUAL_PORT)snprintf(v,sizeof(v),"ftp://%s",xfer_ip);else snprintf(v,sizeof(v),"ftp://%s:%d",xfer_ip,xfer.port);
    text(LEFT,208,WIDE,T(xfer.status),F_BODY,xfer.cfd>=0?GREEN:ACCENT);text(LEFT,246,WIDE,v,F_HEAD,WHITE);
    text(LEFT,284,WIDE,T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode."),F_SMALL,MUTED);
-   text(LEFT,308,WIDE,T("The whole SD card is there. Games go in /switch/GAMES/ (send a broken one again to finish it)."),F_SMALL,MUTED);}
+   snprintf(v,sizeof(v),T("The whole SD card is there. Games go in %s/ (send a broken one again to finish it)."),sd_less(ARCHIVES));
+   text(LEFT,308,WIDE,v,F_SMALL,MUTED);}
   else{
    text(LEFT,208,WIDE,xfer.status[0]?T(xfer.status):T("Not running"),F_BODY,xfer.status[0]?RED:MUTED);
    text(LEFT,246,WIDE,T("Wi-Fi / FTP server"),F_HEAD,WHITE);
@@ -1130,13 +1136,13 @@ static void draw_transfer(void){
 #define EMU_BOX 144
 #define EMU_X(c) (LEFT+(c)*194)
 #define EMU_Y(r) (190+(r)*198)
-static const char *sd_less(const char *p){size_t n=strlen(SD_PREFIX);return strncmp(p,SD_PREFIX,n)?p:p+n;}
 static void emu_icon_draw(int k,int x,int y,int size){
  if(!emu_icon_px[k]){int w=0,h=0;unsigned char *v=image_decode(emu_systems[k].icon,emu_systems[k].icon_len,&w,&h);
   if(v&&w==128&&h==128&&(emu_icon_px[k]=malloc(128*128*4)))memcpy(emu_icon_px[k],v,128*128*4);if(v)image_free(v);}
  if(emu_icon_px[k])tile(emu_icon_px[k],128,128,x,y,size,size/5.f);else text_mid(x-20,y+size/2,size+40,emu_systems[k].tag,F_BOLD,WHITE);
 }
 #include "home.h"
+#include "folders.h"
 static void draw_emus(void){
  char v[400],games[60];const EmuSystem *s=&emu_systems[emu_sys];
  /* what it has (no emulator's name on the screen: ready, or Not Installed) */
@@ -1165,7 +1171,7 @@ static void draw_emus(void){
   if(home_loved(emu_sys,g->rel))star_draw(x,y,EMU_BOX);
   text(x,y+EMU_BOX+24,176,g->name,on?F_BOLD:F_TEXT,on?WHITE:MUTED);}
  if(!emu_list.n){text(LEFT,220,WIDE,T("No games yet."),F_HEAD,WHITE);
-  snprintf(v,sizeof(v),T("Copy them to %s/ (a game in a folder of its own works too)."),sd_less(s->folder));text(LEFT,264,WIDE,v,F_TEXT,MUTED);
+  snprintf(v,sizeof(v),T("Copy them to %s/ (a game in a folder of its own works too)."),sd_less(emu_games(s)));text(LEFT,264,WIDE,v,F_TEXT,MUTED);
   text(LEFT,294,WIDE,T("Their covers: covers/<the game's name>.png or .jpg (the build script's --covers fetches them)."),F_TEXT,MUTED);
   if(s->kind==EMU_OWN&&s->bios>=0){text(LEFT,324,WIDE,T("A BIOS you have dumped from your console goes in its bios/ folder."),F_TEXT,MUTED);
   text(LEFT,354,WIDE,s->bios>0?T("This emulator needs it: it has none of its own."):T("Without one, the emulator uses its own (where it has one)."),F_TEXT,MUTED);}}
@@ -1178,17 +1184,18 @@ static int media_chosen(void);
 static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
+ if(fold_on){if(fold_n)bar_add(T("A Open"),A);if(fold_n)bar_add(T("X Use this path"),X);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
  else if(tab==HOME_TAB){if(home_n[home_row]){bar_add(T("A Play"),A);bar_add(T("X Options"),X);}else bar_add(T("A Games"),A);}
- else if(tab==0){if(narch>0){bar_add(T("A Open"),A);bar_add(T("- Play"),M);bar_add(T("X Options"),X);}bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
- else if(tab==SWITCH1_TAB){if(ns1_have&&ns1_count)bar_add(T("A Play"),A);if(ns1_count)bar_add(T("X Options"),X);if(ns1_wait)bar_add(T("- Put back"),M);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
+ else if(tab==0){if(narch>0){bar_add(T("A Open"),A);bar_add(T("- Play"),M);bar_add(T("X Options"),X);}bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
+ else if(tab==SWITCH1_TAB){if(ns1_have&&ns1_count)bar_add(T("A Play"),A);if(ns1_count)bar_add(T("X Options"),X);if(ns1_wait)bar_add(T("- Put back"),M);bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
  else if(tab==5){bar_add(T("A Change"),A);bar_add(T("X Animations"),X);bar_add(T("Y GPU"),Y);bar_add(T("B Home"),B);}
  else if(tab==TRANSFER_TAB){
   bar_add(!xfer_mode?(xfer.on?T("A Stop FTP"):T("A Start FTP")):xfer_row==2?T("A Cancel copy"):mtp_running?T("A Stop MTP"):T("A Start MTP"),A);
   if(xfer_mode==1&&mtp_line()==3&&xfer_row!=2)bar_add(T("Y Cancel copy"),Y);bar_add(xfer_mode?"X Wi-Fi":"X USB",X);bar_add(T("B Home"),B);}
- else if(tab==EMU_TAB){if(emu_list.n)bar_add(emu_top?T("A Games"):T("A Play"),A);if(emu_list.n&&!emu_top)bar_add(T("X Options"),X);bar_add(T("L/R System"),0);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
+ else if(tab==EMU_TAB){if(emu_list.n)bar_add(emu_top?T("A Games"):T("A Play"),A);if(emu_list.n&&!emu_top)bar_add(T("X Options"),X);bar_add(T("L/R System"),0);bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
  else if(tab==MEDIA_TAB){if(media_chosen())bar_add(T("A Open"),A);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
  else if(detail){if(can_play)bar_add(T("A Play video"),A);bar_add(T("B Close"),B);}
  else{  /* a game's page */
@@ -1245,8 +1252,8 @@ static void draw_library(void){
    if(home_loved(HOME_SW2,files[i]))icon(I_STARRED,0,RIGHT-156,y+16,C(255,212,106),255);
    if(a&&a->ok){fmt_size(v,sizeof(v),a->size);text_right(RIGHT,y+28,120,v,F_TEXT,MUTED);}}
  }
- if(narch<0)text(LEFT,170,WIDE,T("Cannot open archives directory"),F_BODY,RED);
- else if(!narch)text(LEFT,170,WIDE,T("No NUP archives found"),F_BODY,MUTED);
+ if(narch<0){text(LEFT,170,WIDE,T("Cannot open archives directory"),F_BODY,RED);text(LEFT,204,WIDE,sd_less(ARCHIVES),F_SMALL,MUTED);}
+ else if(!narch){text(LEFT,170,WIDE,T("No NUP archives found"),F_BODY,WHITE);snprintf(v,sizeof(v),T("Copy them to %s/, or press ZL to choose another folder."),sd_less(ARCHIVES));text(LEFT,204,WIDE,v,F_SMALL,MUTED);}
 }
 static void draw_switch1(void){
  char v[256],s[256];int ready=0,base=ns1_pos/8*8;for(int i=0;i<ns1_count;i++)ready+=ns1_ready[i];
@@ -1263,7 +1270,7 @@ static void draw_switch1(void){
   else snprintf(s,sizeof(s),"%s",ns1_ready[i]?T("Ready"):kind);
   badge(x+9,y+GRID_BOX-34,s,ns1_ready[i]?GREEN:WHITE);
   ns1_title(i,s,sizeof(s));text(x,y+GRID_BOX+27,GRID_BOX+26,s,on?F_BOLD:F_BODY,on?WHITE:MUTED);}
- if(!ns1_count){text(LEFT,170,WIDE,T("No NSP / NSZ / XCI files found"),F_BODY,WHITE);text(LEFT,204,WIDE,T("Copy them to /switch/GAMES/Switch1/ (whole, or in parts: .001, .002...); your prod.keys to /switch/."),F_SMALL,MUTED);}
+ if(!ns1_count){text(LEFT,170,WIDE,T("No NSP / NSZ / XCI files found"),F_BODY,WHITE);snprintf(v,sizeof(v),T("Copy them to %s/ (whole, or in parts: .001, .002...); your prod.keys to /switch/."),sd_less(fold_now(HOME_SW1)));text(LEFT,204,WIDE,v,F_SMALL,MUTED);}
 }
 static void draw_files(void){
  char v[256],s[256];int count=count_visible();
@@ -1309,7 +1316,8 @@ static void draw_homebrew(void){
 #include "media.h"
 static void draw(void){
  frame_draw();
- if(tab==HOME_TAB)draw_home();
+ if(fold_on)draw_folders();
+ else if(tab==HOME_TAB)draw_home();
  else if(tab==0)draw_library();
  else if(game_tab_index(tab)>=0){draw_game_header();
   if(tab==1)draw_overview();else if(tab==7)draw_run();else if(tab==2||tab==3)draw_files();else draw_integrity();}
@@ -1538,7 +1546,7 @@ static int emu_launch(void){
  if(integrated_gb_available(s)){
     char game[900];
     snprintf(game,sizeof(game),"%s/%s",
-             s->folder,emu_list.g[emu_pos].rel);
+             emu_games(s),emu_list.g[emu_pos].rel);
     HomeGame h;if(home_of_emu(emu_pos,&h))home_played(&h);
     return integrated_gb_launch(s,game);
  }
@@ -1546,7 +1554,7 @@ static int emu_launch(void){
  if(!emu_have){snprintf(emu_msg,sizeof(emu_msg),"Not Installed");dirty=1;return 0;}
  if(emu_list.g[emu_pos].crypt==EMU_CRYPT){emu_msg[0]=0;input_log("3DS game encrypted: not opened",0,emu_pos,0);dirty=1;return 0;}  /* (the line under the list says so) */
  if(!envHasNextLoad()){snprintf(emu_msg,sizeof(emu_msg),"Current loader does not support next-load (start from hbmenu)");dirty=1;return 0;}
- char game[900],argv[2000];snprintf(game,sizeof(game),"%s/%s",s->folder,emu_list.g[emu_pos].rel);
+ char game[900],argv[2000];snprintf(game,sizeof(game),"%s/%s",emu_games(s),emu_list.g[emu_pos].rel);
  int ok;
  if(s->kind==EMU_RETROARCH)ok=snprintf(argv,sizeof(argv),"\"%s\" \"%s\"",emu_nro,sd_less(game))<(int)sizeof(argv);
  else ok=emu_args(argv,sizeof(argv),emu_nro,game,s->folder,ROOT "/NUPlay.nro");
@@ -1583,7 +1591,7 @@ static int ns1_handoff(const char *play,char *msg,size_t cap){
  struct stat st;
  if(stat(NS1_NRO,&st)||!S_ISREG(st.st_mode)){snprintf(msg,cap,"Not Installed");return 0;}
  if(!envHasNextLoad()){snprintf(msg,cap,"Current loader does not support next-load (start from hbmenu)");return 0;}
- char argv[1400];int n=play?snprintf(argv,sizeof(argv),"\"%s\" \"play=%s/%s\" \"menu=%s\"",NS1_NRO,ARCHIVES,play,ROOT "/NUPlay.nro")
+ char argv[1400];int n=play?snprintf(argv,sizeof(argv),"\"%s\" \"play=%s/%s\" \"menu=%s\"",NS1_NRO,NS1_DIR,play,ROOT "/NUPlay.nro")
                            :snprintf(argv,sizeof(argv),"\"%s\" \"restore\" \"menu=%s\"",NS1_NRO,ROOT "/NUPlay.nro");
  if(n<0||(size_t)n>=sizeof(argv)){snprintf(msg,cap,"The launch line is too long (a shorter file name?)");return 0;}
  Result r=envSetNextLoad(NS1_NRO,argv);
@@ -1624,7 +1632,7 @@ static void xfer_start(void){
 #endif
  if(!xfer_net){snprintf(xfer.status,sizeof(xfer.status),"No network here (is the console on Wi-Fi?)");return;}
  if(!strcmp(xfer_ip,"127.0.0.1")||!strcmp(xfer_ip,"0.0.0.0")){xfer_stop();snprintf(xfer.status,sizeof(xfer.status),"The console is not on a network: connect it to Wi-Fi first");dirty=1;return;}
- mkdir(ARCHIVES,0777);
+ mkdir(GAMES_DIR,0777);
  /* (the console, or another homebrew, may have a port taken: then the next one, which the screen shows) */
  int up=ftp_start(&xfer,SD_PREFIX,FTP_USUAL_PORT)||ftp_start(&xfer,SD_PREFIX,FTP_SHELL_PORT)||ftp_start(&xfer,SD_PREFIX,FTP_PORT);
  input_log(up?"transfer: ftp listening":"transfer: ftp failed",0,xfer.port,0);
@@ -1727,6 +1735,7 @@ static int touch_in(int x,int y,int left,int top,int w,int h){return x>=left&&x<
 static int touch_grid(int x,int y,int cols,int step_x,int top,int step_y,int side){
  x-=LEFT;y-=top;int c=(x+10)/step_x,r=(y+10)/step_y;return x>=-10&&y>=-10&&c<cols&&r<2&&x-c*step_x<side+10&&y-r*step_y<side+42?r*cols+c:-1;}
 static uint64_t touch_action(int x,int y){
+ if(fold_on)return fold_touch(x,y);
  if(pop)return pop_touch(x,y);
  uint64_t button=bar_hit(x,y);if(button)return button;
  if(touch_in(x,y,34,SIDE_Y,240,SIDE_N*SIDE_STEP)){change_tab(side_tabs[(y-SIDE_Y)/SIDE_STEP]);content_focus=1;return 0;}
@@ -1791,7 +1800,7 @@ int main(void){
  nuplay_ensure_dir(GAMES_DIR);
  nuplay_ensure_dir(EMU_ROOT);
  nuplay_ensure_dir(ROOT "/emulators");
-mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);mkdir(MEDIA_DIR,0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();
+mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);mkdir(MEDIA_DIR,0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();fold_load();
  {char m[200];if(ns1_put_back_due()&&ns1_handoff(NULL,m,sizeof(m)))return 0;}  /* (what the last Switch game's start moved: put back first) */
  closing_watch();
  logfile=fopen(ROOT "/loader.log","w");inputfile=fopen(ROOT "/input.log","w");report(AURORA_NAME " v" AURORA_VERSION "\n");
@@ -1836,6 +1845,8 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(ARCHIVES,0777);mkdir(ROOT
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
   if(k&HidNpadButton_Plus)break;
+  if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();k=0;}
+  else if((k&HidNpadButton_ZL)&&!pop&&!busy&&(tab==0||tab==SWITCH1_TAB||tab==EMU_TAB)){fold_open(tab==0?HOME_SW2:tab==SWITCH1_TAB?HOME_SW1:emu_sys);k=0;}
   if(pop){if(pop_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0))break;previous=padGetButtons(&app_pad);k=0;}
   int gt=game_tab_index(tab)>=0;
   /* - : play the selected game, from the library or its page (its page shows the progress the first time) */
