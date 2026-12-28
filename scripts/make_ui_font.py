@@ -103,6 +103,7 @@ ICONS = [
     ('STAR', [star(4, 9)]),
     ('STARRED', [star(q / 8 * 2.5, q / 8 * 5.6) for q in range(1, 9)]),  # (small, and filled by one star inside another)
     ('BIN', [[(4, 7), (20, 7)], [(9, 7), (9, 4), (15, 4), (15, 7)], [(6, 7), (7, 20.5), (17, 20.5), (18, 7)], [(10, 11), (10, 16.5)], [(14, 11), (14, 16.5)]]),
+    ('MEDIA', [rrect(3, 4.5, 18, 12.5, 2), [(10, 8), (14.6, 10.75), (10, 13.5), (10, 8)], [(8, 20.5), (16, 20.5)]]),
 ]
 def draw_icon(lines, side, stroke):
     y, x = np.mgrid[0:side, 0:side]
