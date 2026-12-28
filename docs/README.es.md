@@ -44,7 +44,7 @@ Las carpetas de la tabla van dentro de **`/switch/GAMES/emulators/`**. Aurora ex
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
 | Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
 
-**Nintendo 3DS** · Usa copias tuyas ya descifradas: Aurora marca cada juego como cifrado o descifrado y no abre los cifrados. La pantalla superior sale en grande y la inferior al lado. Pulsa el <kbd>stick derecho</kbd> para intercambiarlas y mantenlo pulsado para cambiar de distribución. La inferior se toca con el dedo o, al pulsar el <kbd>stick izquierdo</kbd>, con un puntero que se mueve con el stick derecho. <kbd>+</kbd> y <kbd>-</kbd> juntos abren el menú, y al salir del juego se vuelve a Aurora. Las partidas guardadas y los ajustes están en `/switch/toronja/`. Este emulador no usa memorias USB.
+**Nintendo 3DS** · Usa copias tuyas ya descifradas: Aurora marca cada juego como cifrado o descifrado y no abre los cifrados. La pantalla superior sale en grande y la inferior al lado. Pulsa el <kbd>stick derecho</kbd> para intercambiarlas y mantenlo pulsado para cambiar de distribución. La inferior se toca con el dedo o, al pulsar el <kbd>stick izquierdo</kbd>, con un puntero que se mueve con el stick derecho. <kbd>+</kbd> y <kbd>-</kbd> juntos abren el menú, y al salir del juego se vuelve a Aurora. Las partidas guardadas y los ajustes están en `/switch/toronja/`. Las memorias USB están desactivadas en este emulador: dejaban la consola con la pantalla en negro después de cerrarlo con HOME.
 
 > [!TIP]
 > Guarda las pistas junto a su archivo CUE. Aurora puede agrupar `Orbit (Disc 1).chd` y `Orbit (Disc 2).chd` en una lista `Orbit.m3u` en la tarjeta. Usa `covers/Orbit.png` para el conjunto.
@@ -151,6 +151,18 @@ python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
 **¿Biblioteca vacía?** Revisa la carpeta y la extensión y pulsa <kbd>Y</kbd>. Si aparece **No instalado**, comprueba que extrajiste el ZIP completo de la SD. Si falla la compilación, [abre una incidencia](https://github.com/amariscalc/NUPlay/issues) con el commit, el ID de la imagen Docker, la fase y el primer error relevante. Elimina los datos personales de los registros.
 
 Gracias a los equipos de los emuladores y a quienes contribuyen a libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow y NX2 Relink. Consulta las [revisiones de las fuentes](build/emulator-sources.tsv) y los [parches locales](../patches/).
+
+| App | Para | Creada por |
+| --- | --- | --- |
+| [OunceTube](https://github.com/nyathea/ouncetube) | YouTube | nyathea · Cobalt (Google) · TizenTube, reisxd |
+| [KaiTube](https://github.com/Sank-kab/KaiTube) | YouTube | Sank-kab · Switch-NewPipe, mirusu400 |
+| [KaiVideo](https://github.com/mizuiroame/kaivideo) | Vídeo | Mizuiro |
+| [KaiPlayer](https://github.com/mizuiroame/kaiplayer) | Música | Mizuiro |
+| [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
+
+Estas apps son obra de sus autores y no vienen incluidas en Aurora.
+
+**Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) de Olmectron, basado en [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) de PalindromicBreadLoaf y [Azahar](https://github.com/azahar-emu/azahar).
 
 [The Unlicense](../LICENSE) cubre las aportaciones originales de NUPlay. Se mantienen las [licencias de terceros](../THIRD_PARTY_LICENSES.md). La [revisión de redistribución de binarios](build/validation-status.md) sigue pendiente. Las pruebas de empaquetado no acreditan compatibilidad en consola ni permisos de distribución.
 

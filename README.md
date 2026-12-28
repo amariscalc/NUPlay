@@ -44,7 +44,7 @@ Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the f
 | Dreamcast | `DC` | Flycast | GDI, CDI, CHD | RetroArch |
 | Nintendo 3DS | `3DS` | Toronja | 3DS, CCI, CXI, 3DSX | 3DS NRO |
 
-**Nintendo 3DS** · Use your own, already decrypted dumps: Aurora marks each game as encrypted or decrypted and does not open the encrypted ones. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`. USB drives are not available in this emulator.
+**Nintendo 3DS** · Use your own, already decrypted dumps: Aurora marks each game as encrypted or decrypted and does not open the encrypted ones. The top screen is large, with the bottom one beside it. Click the <kbd>right stick</kbd> to swap them and hold it to change the layout. Touch the bottom screen with a finger or, after clicking the <kbd>left stick</kbd>, with a pointer moved by the right stick. <kbd>+</kbd> and <kbd>-</kbd> together open the menu, and leaving the game goes back to Aurora. Saves and settings are in `/switch/toronja/`. USB drives are turned off in this emulator: they left the console on a black screen after closing it with HOME.
 
 > [!TIP]
 > Keep disc tracks beside their CUE file. Aurora can group `Orbit (Disc 1).chd` and `Orbit (Disc 2).chd` into a single `Orbit.m3u` playlist on the card. Use `covers/Orbit.png` for the whole set.
@@ -151,6 +151,18 @@ python3 scripts/package-sd.py && (cd dist && sha256sum -c SHA256SUMS)
 **Empty library?** Check the folder name and extension, then refresh with <kbd>Y</kbd>. For **Not Installed**, check that you extracted the full SD archive. If a build fails, [open an issue](https://github.com/amariscalc/NUPlay/issues) with the commit, Docker image ID, failed stage and first relevant error. Remove personal data from logs.
 
 Thanks to the emulator teams above and the contributors to libounce, ounce-devkit, Libretro, RetroArch, ounce-mtp, NX2 Flow and NX2 Relink. Explore the [source revisions](docs/build/emulator-sources.tsv) and [local patches](patches/).
+
+| App | For | By |
+| --- | --- | --- |
+| [OunceTube](https://github.com/nyathea/ouncetube) | YouTube | nyathea · Cobalt (Google) · TizenTube, reisxd |
+| [KaiTube](https://github.com/Sank-kab/KaiTube) | YouTube | Sank-kab · Switch-NewPipe, mirusu400 |
+| [KaiVideo](https://github.com/mizuiroame/kaivideo) | Video | Mizuiro |
+| [KaiPlayer](https://github.com/mizuiroame/kaiplayer) | Music | Mizuiro |
+| [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
+
+These apps are the work of their authors and are not included in Aurora.
+
+**Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) by Olmectron, built on [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) by PalindromicBreadLoaf and [Azahar](https://github.com/azahar-emu/azahar).
 
 [The Unlicense](LICENSE) covers original NUPlay contributions. [Third-party terms](THIRD_PARTY_LICENSES.md) still apply. The [binary redistribution review](docs/build/validation-status.md) remains open. Package checks alone cannot confirm hardware compatibility or redistribution rights.
 
