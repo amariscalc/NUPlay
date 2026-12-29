@@ -5,7 +5,8 @@
 #define FOP_ITEMS 50000
 #define FOP_CHUNK (2u<<20)
 enum {FOP_NONE,FOP_MENU,FOP_DELETE,FOP_OVER,FOP_WAIT,FOP_RUN};
-enum {FOP_NEW,FOP_COPY,FOP_CUT,FOP_PASTE,FOP_BIN,FOP_ROWS};
+enum {FOP_NEW,FOP_COPY,FOP_CUT,FOP_PASTE,FOP_COVER,FOP_BIN,FOP_ROWS};
+static void cov_begin(int sys,const char *file,const char *name,const char *dir);  /* covers.h */
 enum {JOB_COPY,JOB_MOVE,JOB_DELETE};
 typedef struct {char *rel;int dir;uint64_t size;} FopItem;  /* rel: "" the file or the folder itself, "/a/b" what it has */
 static int fop,fop_pos,fop_job;
@@ -147,12 +148,20 @@ static void fop_paste(void){
   if(S_ISDIR(a.st_mode)!=S_ISDIR(b.st_mode)){fop_say(1,T("There is a file and a folder with the same name: %s"),name);return;}
   fop=FOP_OVER;fop_pos=0;dirty=1;return;}
  fop_paste_go();}
+/* a game of the emulator whose path is being chosen gets a cover: beside its games' covers if it is one of them, else in the
+ * emulator's usual folder, where it is found from any path */
+static int fop_is_game(void){return cov_can(fold_where)&&fold_n&&!fold_names[fold_pos].dir&&emu_has_ext(&emu_systems[fold_where],fold_names[fold_pos].name);}
+static void fop_cover(const char *path){
+ char name[200];const EmuSystem *s=&emu_systems[fold_where];const char *file=ftp_base(path),*x=emu_ext(file),*games=emu_games(s);
+ snprintf(name,sizeof(name),"%.*s",(int)(x-file)-1,file);
+ if(!strcasecmp(name,"EBOOT")&&fold_dir[0])snprintf(name,sizeof(name),"%s",ftp_base(fold_dir));  /* (the PSP's own layout) */
+ cov_begin(fold_where,file,name,fop_under(path,games)?games:s->folder);}
 /* the file or the folder with the focus; 0 on ".." */
 static int fop_focus(char *out){
  if(!fold_n||!strcmp(fold_names[fold_pos].name,".."))return 0;
  return snprintf(out,FOP_PATH,"%s%s/%s",SD_PREFIX,fold_dir,fold_names[fold_pos].name)<FOP_PATH;}
 static int fop_can(int row){
- char p[FOP_PATH];if(row==FOP_NEW)return 1;if(row==FOP_PASTE)return clip_path[0]!=0;
+ char p[FOP_PATH];if(row==FOP_NEW)return 1;if(row==FOP_PASTE)return clip_path[0]!=0;if(row==FOP_COVER)return fop_is_game();
  return fop_focus(p)&&(row==FOP_COPY||!fop_guarded(p));}
 static void fop_new_folder(const char *typed){
  char name[128],p[FOP_PATH];struct stat st;snprintf(name,sizeof(name),"%s",typed+strspn(typed," "));
@@ -165,13 +174,15 @@ static void fop_new_folder(const char *typed){
  if(fop_guarded(p)||mkdir(p,0777)){fop_say(1,"%s",T("The folder could not be created"));return;}
  fop_say(0,T("Folder created: %s"),name);fold_read(name);}
 static int fop_ask_name(char *out,size_t cap);  /* the console's keyboard */
+static int ask_text(const char *head,const char *guide,const char *was,int most,char *out,size_t cap);
 static void fop_choose(void){
  char p[FOP_PATH],name[128];int row=fop_pos;if(!fop_can(row))return;
  fop=FOP_NONE;dirty=1;fop_note[0]=0;
  if(row==FOP_NEW){if(fop_ask_name(name,sizeof(name)))fop_new_folder(name);}
  else if(row==FOP_PASTE)fop_paste();
  else if(fop_focus(p)){
-  if(row==FOP_BIN){fop_job=JOB_DELETE;if(fop_count(p)){fop=FOP_DELETE;fop_pos=0;}}
+  if(row==FOP_COVER)fop_cover(p);
+  else if(row==FOP_BIN){fop_job=JOB_DELETE;if(fop_count(p)){fop=FOP_DELETE;fop_pos=0;}}
   else{snprintf(clip_path,sizeof(clip_path),"%s",p);clip_cut=row==FOP_CUT;
    fop_say(0,clip_cut?T("Cut: %s. Open a folder and choose Paste."):T("Copied to paste: %s. Open a folder and choose Paste."),ftp_base(p));}}}
 static void fop_open(void){fop=FOP_MENU;fop_pos=clip_path[0]?FOP_PASTE:fop_can(FOP_COPY)?FOP_COPY:FOP_NEW;dirty=1;}
@@ -196,9 +207,9 @@ static void fop_title(const char *fmt,const char *name,int y){
 static void fop_draw(void){
  char v[300],a[40],b[40];ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);
  if(fop==FOP_MENU){
-  static const int ic[FOP_ROWS]={I_FOLDER,I_COPY,I_CUT,I_PASTE,I_BIN};
-  const char *name[FOP_ROWS]={T("New folder"),T("Copy"),T("Cut"),T("Paste here"),T("Delete it")};char p[FOP_PATH];
-  pop_panel(FOP_X,170,360,350);text(FOP_X+28,202,304,fop_focus(p)?ftp_base(p):fold_dir[0]?fold_dir:T("SD card"),F_BOLD,WHITE);
+  static const int ic[FOP_ROWS]={I_FOLDER,I_COPY,I_CUT,I_PASTE,I_COVER,I_BIN};
+  const char *name[FOP_ROWS]={T("New folder"),T("Copy"),T("Cut"),T("Paste here"),T("Download cover"),T("Delete it")};char p[FOP_PATH];
+  pop_panel(FOP_X,170,360,404);text(FOP_X+28,202,304,fop_focus(p)?ftp_base(p):fold_dir[0]?fold_dir:T("SD card"),F_BOLD,WHITE);
   for(int i=0;i<FOP_ROWS;i++){int y=FOP_ROW_Y(i),on=i==fop_pos,can=fop_can(i);uint32_t c=on?C(7,19,28):!can?C(92,106,128):i==FOP_BIN?RED:WHITE;
    if(on)box(BOX_FILL,FOP_X+18,y,324,52,12,0,i==FOP_BIN?RED:ACCENT,255);
    icon(ic[i],0,FOP_X+34,y+14,c,255);text(FOP_X+74,y+26,250,name[i],on?F_BOLD:F_BODY,c);}
@@ -233,7 +244,7 @@ static void fop_draw(void){
 static __attribute__((unused)) uint64_t fop_touch(int x,int y){
  uint64_t b=bar_hit(x,y);if(b)return b;
  if(fop==FOP_MENU){
-  if(x<FOP_X||x>=FOP_X+360||y<170||y>=520)return HidNpadButton_B;
+  if(x<FOP_X||x>=FOP_X+360||y<170||y>=574)return HidNpadButton_B;
   int r=(y-FOP_ROW_Y(0))/54;if(y>=FOP_ROW_Y(0)&&r<FOP_ROWS&&fop_can(r)){fop_pos=r;return HidNpadButton_A;}return 0;}
  if(y<POP_BUTTON_Y-6||y>=POP_BUTTON_Y+54)return 0;
  if(fop==FOP_RUN)return x>=528&&x<752?HidNpadButton_B:0;
@@ -243,12 +254,13 @@ static __attribute__((unused)) uint64_t fop_touch(int x,int y){
 #ifndef UI_PREVIEW
 static void draw(void);static int present(void);
 static void fop_waiting(void){fop=FOP_WAIT;draw();present();}
-static int fop_ask_name(char *out,size_t cap){
+static int ask_text(const char *head,const char *guide,const char *was,int most,char *out,size_t cap){
  SwkbdConfig c;out[0]=0;Result r=swkbdCreate(&c,0);
  if(R_SUCCEEDED(r)){
-  swkbdConfigMakePresetDefault(&c);swkbdConfigSetHeaderText(&c,T("New folder"));swkbdConfigSetGuideText(&c,T("Name"));
-  swkbdConfigSetStringLenMax(&c,60);swkbdConfigSetReturnButtonFlag(&c,0);
+  swkbdConfigMakePresetDefault(&c);swkbdConfigSetHeaderText(&c,head);swkbdConfigSetGuideText(&c,guide);if(*was)swkbdConfigSetInitialText(&c,was);
+  swkbdConfigSetStringLenMax(&c,(u32)most);swkbdConfigSetReturnButtonFlag(&c,0);
   r=swkbdShow(&c,out,cap);swkbdClose(&c);}
  input_log("keyboard",r,0,0);dirty=1;
  return R_SUCCEEDED(r)&&out[0];}
+static int fop_ask_name(char *out,size_t cap){return ask_text(T("New folder"),T("Name"),"",60,out,cap);}
 #endif

@@ -272,12 +272,15 @@ static int home_delete(const HomeGame *g){
 
 /* ---- the menu of a game, over the screen it was opened on ---- */
 enum {POP_NONE,POP_MENU,POP_DELETE,POP_BUSY,POP_FAILED};
-enum {POP_PLAY,POP_LOVE,POP_BIN,POP_ROWS};
+enum {POP_PLAY,POP_LOVE,POP_COVER,POP_BIN,POP_ROWS};
+static int cov_can(int sys);  /* covers.h */
 static int pop,pop_pos;static HomeGame pop_game;static uint64_t pop_size;static char pop_why[200];
 #define POP_X 440
 #define POP_Y 196
 #define POP_ROW_Y(i) (303+(i)*56)
 #define POP_BUTTON_Y 455
+/* the rows its menu has: a cover is looked for only where one can be */
+static int pop_rows(int *row){int n=0;for(int i=0;i<POP_ROWS;i++)if(i!=POP_COVER||cov_can(pop_game.where))row[n++]=i;return n;}
 static int pop_open(void){
  Gone d;char folder[1100];if(!home_chosen(&pop_game))return 0;
  pop_size=gone_list(&pop_game,&d,folder,sizeof(folder))?d.bytes:0;free(d.path);
@@ -292,12 +295,12 @@ static void pop_draw(void){
  ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);
  char v[300],size[40];fmt_space(size,sizeof(size),pop_size);
  if(pop==POP_MENU){
-  int loads=0;pop_panel(POP_X,POP_Y,400,296);home_tile(2*HOME_ROW,&pop_game,POP_X+25,POP_Y+25,64,&loads);
+  int loads=0,row[POP_ROWS],rows=pop_rows(row);pop_panel(POP_X,POP_Y,400,128+rows*56);home_tile(2*HOME_ROW,&pop_game,POP_X+25,POP_Y+25,64,&loads);
   text(POP_X+105,240,275,pop_game.name,F_BOLD,WHITE);snprintf(v,sizeof(v),"%s · %s",home_console(pop_game.where),size);text(POP_X+105,269,275,v,F_TEXT,MUTED);
   int loved=home_loved(pop_game.where,pop_game.file);
-  const char *name[POP_ROWS]={T("Play"),loved?T("Remove from favourites"):T("Add to favourites"),T("Delete from the card")};
-  static const int ic[POP_ROWS]={I_PLAY,I_STAR,I_BIN};
-  for(int i=0;i<POP_ROWS;i++){int y=POP_ROW_Y(i),on=i==pop_pos;uint32_t c=on?C(7,19,28):i==POP_BIN?RED:WHITE;
+  const char *name[POP_ROWS]={T("Play"),loved?T("Remove from favourites"):T("Add to favourites"),T("Download cover"),T("Delete from the card")};
+  static const int ic[POP_ROWS]={I_PLAY,I_STAR,I_COVER,I_BIN};
+  for(int j=0;j<rows;j++){int i=row[j],y=POP_ROW_Y(j),on=j==pop_pos;uint32_t c=on?C(7,19,28):i==POP_BIN?RED:WHITE;
    if(on)box(BOX_FILL,POP_X+21,y,358,56,12,0,i==POP_BIN?RED:ACCENT,255);
    icon(ic[i],0,POP_X+38,y+16,c,255);text(POP_X+77,y+28,290,name[i],on?F_BOLD:F_BODY,c);}
   return;}
@@ -318,8 +321,8 @@ static void pop_draw(void){
 static __attribute__((unused)) uint64_t pop_touch(int x,int y){
  uint64_t b=bar_hit(x,y);if(b)return b;
  dirty=1;
- if(pop==POP_MENU){if(x<POP_X||x>=POP_X+400||y<POP_Y||y>=POP_Y+296)return HidNpadButton_B;
-  if(y>=POP_ROW_Y(0)&&y<POP_ROW_Y(POP_ROWS)){pop_pos=(y-POP_ROW_Y(0))/56;return HidNpadButton_A;}return 0;}
+ if(pop==POP_MENU){int row[POP_ROWS],rows=pop_rows(row);if(x<POP_X||x>=POP_X+400||y<POP_Y||y>=POP_Y+128+rows*56)return HidNpadButton_B;
+  if(y>=POP_ROW_Y(0)&&y<POP_ROW_Y(rows)){pop_pos=(y-POP_ROW_Y(0))/56;return HidNpadButton_A;}return 0;}
  if(x<380||x>=900||y<206||y>=532)return HidNpadButton_B;
  if(y<POP_BUTTON_Y-6||y>=POP_BUTTON_Y+54)return 0;
  if(x>=409&&x<633){pop_pos=0;return HidNpadButton_A;}

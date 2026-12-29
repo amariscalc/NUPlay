@@ -25,6 +25,8 @@ switch/GAMES/emulators/GBA/
 
 Match the cover to the game's name. Aurora checks `covers/` first, then looks beside the game, then for `cover.png` or `cover.jpg` inside a game's own folder. Both Switch collections share `/switch/GAMES/covers/`.
 
+You can also download it on the console: on a game of **Emulators**, <kbd>X</kbd> and **Download cover** (or <kbd>−</kbd> on its file in the file browser). NUPlay looks for it by the name of the game in [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) and shows it to you before saving it in `covers/`. It needs an Internet connection.
+
 ## Emulators
 
 Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the folder and one level below it. The extensions are examples the browser recognizes. Compatibility varies by title.

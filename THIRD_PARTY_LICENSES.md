@@ -33,6 +33,7 @@ developed by independent open-source projects.
 | stb | Image processing |
 | Zstandard | Data compression |
 | FFmpeg | Multimedia processing |
+| curl | Downloading game covers |
 
 Each component remains subject to its respective upstream
 license and applicable copyright notices.

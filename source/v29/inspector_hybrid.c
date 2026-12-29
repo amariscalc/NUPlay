@@ -1143,6 +1143,7 @@ static void emu_icon_draw(int k,int x,int y,int size){
 }
 #include "home.h"
 #include "folders.h"
+#include "covers.h"
 static void draw_emus(void){
  char v[400],games[60];const EmuSystem *s=&emu_systems[emu_sys];
  /* what it has (no emulator's name on the screen: ready, or Not Installed) */
@@ -1184,6 +1185,7 @@ static int media_chosen(void);
 static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
+ if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
  if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(fold_on){if(fold_n)bar_add(T("A Open"),A);if(fold_dir[0]||(fold_n&&fold_names[fold_pos].dir))bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
@@ -1329,6 +1331,7 @@ static void draw(void){
  else if(tab==6)draw_homebrew();
  else draw_settings();
  clock_draw();if(pop)pop_draw();
+ if(cov)cov_draw();
  bar_for();bar_draw();
 }
 #ifdef UI_PREVIEW
@@ -1707,14 +1710,16 @@ static void pop_deleted(void){
 }
 /* the buttons while a game's menu is open. 1: its game starts, and NUPlay ends for it */
 static int pop_keys(uint64_t k,int dx,int dy){
- int rows=pop==POP_MENU?POP_ROWS:2;
+ int row[POP_ROWS],rows=pop_rows(row);if(pop!=POP_MENU)rows=2;
  if(pop==POP_MENU?dy:dx){pop_pos=clampi(pop_pos+(pop==POP_MENU?dy:dx),0,rows-1);dirty=1;}
  if(k&HidNpadButton_B){pop=POP_NONE;dirty=1;return 0;}
  if(!(k&HidNpadButton_A))return 0;
  dirty=1;
  if(pop==POP_MENU){
-  if(pop_pos==POP_PLAY){pop=POP_NONE;return home_play(&pop_game);}
-  if(pop_pos==POP_LOVE){home_love(&pop_game);pop=POP_NONE;if(tab==HOME_TAB)home_refresh();return 0;}
+  int what=row[pop_pos];
+  if(what==POP_PLAY){pop=POP_NONE;return home_play(&pop_game);}
+  if(what==POP_COVER){pop=POP_NONE;cov_begin(pop_game.where,pop_game.file,pop_game.name,home_dir(pop_game.where));return 0;}
+  if(what==POP_LOVE){home_love(&pop_game);pop=POP_NONE;if(tab==HOME_TAB)home_refresh();return 0;}
   if(pop_game.where==HOME_SW1&&ns1_put_back_waits()){pop=POP_FAILED;snprintf(pop_why,sizeof(pop_why),"First press - in Switch 1 to put the last game back.");return 0;}
   pop=POP_DELETE;pop_pos=0;return 0;}
  if(pop!=POP_DELETE||!pop_pos){pop=POP_NONE;return 0;}
@@ -1736,6 +1741,7 @@ static int touch_in(int x,int y,int left,int top,int w,int h){return x>=left&&x<
 static int touch_grid(int x,int y,int cols,int step_x,int top,int step_y,int side){
  x-=LEFT;y-=top;int c=(x+10)/step_x,r=(y+10)/step_y;return x>=-10&&y>=-10&&c<cols&&r<2&&x-c*step_x<side+10&&y-r*step_y<side+42?r*cols+c:-1;}
 static uint64_t touch_action(int x,int y){
+ if(cov)return cov_touch(x,y);
  if(fold_on)return fold_touch(x,y);
  if(pop)return pop_touch(x,y);
  uint64_t button=bar_hit(x,y);if(button)return button;
@@ -1846,7 +1852,8 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
   if((k&HidNpadButton_Plus)&&fop!=FOP_RUN)break;
-  if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
+  if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
+  else if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
   else if((k&HidNpadButton_ZL)&&!pop&&!busy&&(tab==0||tab==SWITCH1_TAB||tab==EMU_TAB)){fold_open(tab==0?HOME_SW2:tab==SWITCH1_TAB?HOME_SW1:emu_sys);k=0;}
   if(pop){if(pop_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0))break;previous=padGetButtons(&app_pad);k=0;}
   int gt=game_tab_index(tab)>=0;
@@ -1918,6 +1925,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
 #endif
   if(!(xfer.on&&xfer.busy)&&fop!=FOP_RUN)svcSleepThread(using_gpu&&sky_move?2000000LL:8000000LL);
  }
+ cov_close();
  if(fop==FOP_RUN)fop_stop();  /* (closed from HOME: no half copy is left) */
  xfer_stop();
  mtp_stop_integrated();
