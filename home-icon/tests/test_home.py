@@ -70,6 +70,13 @@ clean(c, 'restart'); assert c.run('add', SIG='none')[0] == 'restart'  # (not res
 (c.home / 'waiting.txt').write_text('boot=1000\n'); assert c.run('add', SIG='none')[0] == 'plugin'; clean(c, 'plugin')
 assert c.run('add')[0] == 'added' and not (c.home / 'waiting.txt').exists()
 c = Card(); assert c.run('add', SIG='plugin-outdated')[0] == 'restart'; assert c.run('add', SIG='plugin-nofs')[0] == 'fail'; clean(c, 'plugin')
+# kaiHEN 1.0.0 starts the plugin itself: the icon is added at once, also when the plugin is in the folder it moves it to
+loose = 'sd/kaihen/plugins/seedswap-sig.nso'; folder = 'sd/kaihen/plugins/seedswap-sig'
+c = Card(); assert c.run('add', SIG='none', HEN_PROTOCOL='15')[0] == 'added' and c.console() == first and not (c.home / 'waiting.txt').exists()
+c = Card(); assert c.run('add', SIG='none', HEN_PROTOCOL='15', START='no')[0] == 'restart' and (c.home / 'waiting.txt').exists(); clean(c, 'not started')
+(c.d / folder).mkdir(); (c.d / loose).rename(c.d / folder / 'seedswap-sig.nso')
+(c.home / 'waiting.txt').write_text('boot=1000\n'); assert c.run('add', SIG='none', HEN_PROTOCOL='15', START='no')[0] == 'plugin'
+assert c.run('add', SIG='none', HEN_PROTOCOL='15')[0] == 'added' and not (c.home / 'waiting.txt').exists()
 # the console refusing each thing: nothing is left behind, and it works afterwards
 for call in ('home_open', 'home_open_nand', 'home_record_exists', 'home_placeholder_create', 'home_placeholder_write', 'home_content_register', 'home_meta_set', 'home_record_push'):
     c = Card(); s, why = c.run('add', HOME_FAIL=call); assert s == 'fail' and why, call

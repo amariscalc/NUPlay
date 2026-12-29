@@ -268,7 +268,7 @@ static void add(const char *menu) {
     if (!donor_find(&d, err, sizeof(err))) { result("nodonor", err); return; }
     if (!home_patches_ready(err, sizeof(err))) {
         SigSource src = plat_signature_source();
-        bool there = vfs_stat(VFS_SD, SIGCMD_PLUGIN_FILE, NULL, NULL) == 0;
+        bool there = plat_signature_plugin_there();
         if (klfs_level() < 3 || plat_hen_protocol() < 14) result(klfs_level() < 1 ? "layeredfs" : "kaihen", err);
         else if (there && (src == SIGSRC_PLUGIN_OUTDATED || (src == SIGSRC_NONE && !waited))) {
             char at[40];

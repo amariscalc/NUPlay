@@ -906,6 +906,8 @@ static Result open_loader_root(Service *out, bool *owned) {
 #define HEN_SET_SIGNATURE_PATCHES 27
 #define HEN_GET_FILESYSTEM_PROCESS 27
 #define HEN_GET_SIGNATURE_PATCHES 28
+#define HEN_RUN_PLUGIN_ACTION 100
+#define HEN_GET_PLUGIN_ACTION_STATUS 101
 #define HEN_UNKNOWN_COMMAND 0x1ba0a
 
 static Result hen_open(Service *hen) {
@@ -1042,9 +1044,44 @@ int plat_signature_patches_set(bool on) {
 extern const uint8_t seedswap_sig_nso[];
 extern const uint8_t seedswap_sig_nso_end[];
 
+// (NUPlay: where the plugin is. A loose file is the one kaiHEN starts next, as it takes the place of the one in the folder)
+static const char *plugin_file(void) {
+    if (vfs_stat(VFS_SD, SIGCMD_PLUGIN_FILE, NULL, NULL) == 0) return SIGCMD_PLUGIN_FILE;
+    if (plat_hen_protocol() >= 15 && vfs_stat(VFS_SD, SIGCMD_PLUGIN_FOLDER_FILE, NULL, NULL) == 0)
+        return SIGCMD_PLUGIN_FOLDER_FILE;
+    return NULL;
+}
+
+bool plat_signature_plugin_there(void) { return plugin_file() != NULL; }
+
+// (NUPlay: kaiHEN 1.0.0's RunPluginAction and GetPluginActionStatus, libkaihen/include/kaihen/protocol.h. False when this kaiHEN
+// can't do it, or it didn't work: the plugin then starts with the console)
+bool plat_signature_plugin_start(void) {
+    enum { ACTION_START = 1, PHASE_FINISHED = 3 };
+    struct { char name[64]; u32 action, reserved; } in = {{0}, ACTION_START, 0};
+    struct { u32 phase, stage; Result result; u32 outcome; u64 process_id; } st = {0};
+    if (plat_hen_protocol() < 15) return false;
+    snprintf(in.name, sizeof(in.name), "%s", SIGCMD_PLUGIN_NAME);
+    Service hen;
+    Result rc = hen_open(&hen);
+    if (R_FAILED(rc)) return false;
+    rc = serviceDispatchIn(&hen, HEN_RUN_PLUGIN_ACTION, in);
+    const u64 end = plat_ms() + 45000;  // (it waits up to 10 seconds for its turn, and then for the plugin)
+    while (R_SUCCEEDED(rc) && st.phase != PHASE_FINISHED && plat_ms() < end) {
+        plat_sleep_ms(50);
+        rc = serviceDispatchOut(&hen, HEN_GET_PLUGIN_ACTION_STATUS, st);
+    }
+    serviceClose(&hen);
+    const bool ok = R_SUCCEEDED(rc) && st.phase == PHASE_FINISHED && R_SUCCEEDED(st.result);
+    app_log("%ssignature plugin: start without a restart: 0x%x, phase %u, step %u, result 0x%x, outcome %u", ok ? "" : "ERROR ",
+            rc, st.phase, st.stage, st.result, st.outcome);
+    return ok;
+}
+
 int plat_signature_plugin_install(void) {
     size_t n = (size_t)(seedswap_sig_nso_end - seedswap_sig_nso);
-    VfsFile *f = vfs_open(VFS_SD, SIGCMD_PLUGIN_FILE, false);
+    const char *at = plugin_file();
+    VfsFile *f = at ? vfs_open(VFS_SD, at, false) : NULL;
     if (f) {
         bool same = vfs_size(f) == (int64_t)n;
         uint8_t *have = same ? malloc(n) : NULL;

@@ -549,8 +549,10 @@ int plat_layeredfs(void) {
 
 #define SIGNATURE_SETTING "/kaihen/layeredfs/signature_patches.txt"
 
+static bool plugin_started;
+
 SigSource plat_signature_source(void) {
-    const char *s = getenv("SEEDSWAP_SIG");
+    const char *s = plugin_started ? "plugin" : getenv("SEEDSWAP_SIG");
     if (!s) return plat_layeredfs() >= 3 ? SIGSRC_HEN : SIGSRC_NONE;
     if (!strcmp(s, "hen")) return SIGSRC_HEN;
     if (!strcmp(s, "plugin")) return SIGSRC_PLUGIN;
@@ -584,6 +586,18 @@ int plat_signature_patches_set(bool on) {
     const char *path = signature_setting();
     mkdirs(VFS_SD, src == SIGSRC_HEN ? "/kaihen/layeredfs" : "/kaihen/config");
     return write_text(VFS_SD, path, on ? "on\n" : "off\n") ? 0 : 0xf602;
+}
+
+bool plat_signature_plugin_there(void) {
+    return vfs_stat(VFS_SD, SIGCMD_PLUGIN_FILE, NULL, NULL) == 0 ||
+           (plat_hen_protocol() >= 15 && vfs_stat(VFS_SD, SIGCMD_PLUGIN_FOLDER_FILE, NULL, NULL) == 0);
+}
+
+// (kaiHEN 1.0.0, protocol 15: SEEDSWAP_START=no is one where it goes wrong)
+bool plat_signature_plugin_start(void) {
+    const char *s = getenv("SEEDSWAP_START");
+    if (plat_hen_protocol() < 15 || (s && !strcmp(s, "no"))) return false;
+    return plugin_started = plat_signature_plugin_there();
 }
 
 int plat_signature_plugin_install(void) {
