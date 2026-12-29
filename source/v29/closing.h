@@ -19,6 +19,8 @@ extern
 #endif
 u32 __nx_applet_exit_mode;  /* libounce: 1 = the end of the program is the end of the process, also when a loader started it */
 static volatile bool closing_asked;
+static bool closing_self;  /* the player leaves NUPlay, opened from its own icon: there is no menu to go back to, and its loader would end
+                            * the process itself, which the console reports as an error. It is closed as from the HOME menu. */
 static AppletHookCookie closing_hook;
 static void closing_seen(AppletHookType hook, void *param)
 {
@@ -46,7 +48,7 @@ static void closing_release_code(void)
 static bool closing_end(void)
 {
     appletUnhook(&closing_hook);
-    if (closing_asked) {
+    if (closing_asked || closing_self) {
         closing_release_code();
         __nx_applet_exit_mode = 1;
     }

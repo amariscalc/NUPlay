@@ -1857,7 +1857,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dirs!=previous_dirs){repeat_at=t+0.35;previous_dirs=dirs;}
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
-  if((k&HidNpadButton_Plus)&&fop!=FOP_RUN)break;
+  if((k&HidNpadButton_Plus)&&fop!=FOP_RUN){closing_self=hi_from_icon();input_log(closing_self?"exit: to HOME":"exit: to the loader",0,0,0);break;}
   if(hi){if(hi_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
   if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
   else if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}

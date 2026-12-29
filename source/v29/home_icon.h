@@ -99,6 +99,7 @@ static uint64_t hi_running(void){uint64_t id=0;
  if(R_FAILED(svcGetInfo((u64*)&id,InfoType_ProgramId,CUR_PROCESS_HANDLE,0)))id=0;
 #endif
  return id&~0xfffull;}
+static __attribute__((unused)) int hi_from_icon(void){uint64_t app=hi_app();return app&&hi_running()==app;}
 /* 1 when the console has the title, 0 when it was deleted there, -1 when it doesn't say */
 static int hi_installed(uint64_t app){int found=-1;(void)app;
 #ifndef HOST_TEST
