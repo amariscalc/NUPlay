@@ -439,7 +439,7 @@ static char files[MAX_ARCHIVES][256];
 #include <strings.h>
 static int archive_cmp(const void *a,const void *b){int r=strcasecmp((const char*)a,(const char*)b);return r?r:strcmp((const char*)a,(const char*)b);}
 static int scan(void){
- int n=0;DIR *d=opendir(ARCHIVES);if(!d)return -1;
+ int n=0;DIR *d=dir_open(ARCHIVES);if(!d)return -1;
  struct dirent *e;
  while(n<MAX_ARCHIVES&&(e=readdir(d))){
   size_t l=strlen(e->d_name);if(l<5||l>=sizeof(files[0]))continue;
@@ -1187,7 +1187,7 @@ static void bar_for(void){
  bar_n=0;
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
  if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
- if(fold_on){if(fold_n)bar_add(T("A Open"),A);if(fold_dir[0]||(fold_n&&fold_names[fold_pos].dir))bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
+ if(fold_on){if(fold_n)bar_add(fold_names[fold_pos].name[0]=='/'?T("A Choose"):T("A Open"),A);bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}

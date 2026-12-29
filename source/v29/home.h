@@ -217,11 +217,11 @@ static void gone_emu(Gone *d,const char *path){
   for(int k=0;k<r.n;k++){snprintf(p,sizeof(p),"%s/%s",dir,r.names[k]);gone_add(d,p);}
   free(r.names);
   const char *name=ftp_base(d->path[i]);size_t stem=(size_t)(emu_ext(name)-name);
-  if(!gone_image(name)||!(o=opendir(dir)))continue;
+  if(!gone_image(name)||!(o=dir_open(dir)))continue;
   while((e=readdir(o)))if(gone_image(e->d_name)&&(size_t)(emu_ext(e->d_name)-e->d_name)==stem&&!strncasecmp(e->d_name,name,stem)){snprintf(p,sizeof(p),"%s/%s",dir,e->d_name);gone_add(d,p);}
   closedir(o);}
  /* a file another game's sheet names too stays */
- if((o=opendir(dir))){EmuRefs r={0};
+ if((o=dir_open(dir))){EmuRefs r={0};
   while((e=readdir(o))){int mine=0;if(!gone_sheet(e->d_name))continue;
    snprintf(p,sizeof(p),"%s/%s",dir,e->d_name);for(int i=0;i<d->n;i++)mine|=!strcasecmp(d->path[i],p);
    if(!mine)gone_refs(p,&r);}
@@ -232,7 +232,7 @@ static void gone_switch1(Gone *d,const HomeGame *g,char *folder,size_t cap){
  char path[1100],dir[1100],mine[300],other[300];home_path(g,path,sizeof(path));folder[0]=0;
  if(ns1_ends(g->file,".nuplay")){snprintf(folder,cap,"%s",path);gone_tree(d,folder,0);return;}
  gone_add(d,path);snprintf(dir,sizeof(dir),"%s",path);char *slash=strrchr(dir,'/');*slash=0;const char *name=slash+1;
- size_t n=strlen(name),stem=n>4&&!strcmp(name+n-4,".001")?n-4:0;DIR *o=opendir(dir);struct dirent *e;
+ size_t n=strlen(name),stem=n>4&&!strcmp(name+n-4,".001")?n-4:0;DIR *o=dir_open(dir);struct dirent *e;
  int shared=0,has=ns1_folder_for(g->file,mine,sizeof(mine));size_t pre=(size_t)(ftp_base(g->file)-g->file);
  size_t plain=(stem?stem:n)-4;  /* its name without .001 and its ending */
  while(o&&(e=readdir(o))){const char *q=e->d_name;size_t l=strlen(q);

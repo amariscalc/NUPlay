@@ -231,7 +231,7 @@ static void cov_close(void){  /* also when NUPlay ends: the thread is not left b
 static int cov_can(int sys){return sys>=0;}  /* (the games of Switch bring their own) */
 static void cov_begin(int sys,const char *file,const char *name,const char *dir){
  cov_close();cov_sys=sys;snprintf(cov_name,sizeof(cov_name),"%s",name);snprintf(cov_query,sizeof(cov_query),"%s",name);
- snprintf(cov_ext,sizeof(cov_ext),"%.7s",emu_ext(file));snprintf(cov_dir,sizeof(cov_dir),"%s",dir);cov_go();}
+ snprintf(cov_ext,sizeof(cov_ext),"%.7s",emu_ext(file));snprintf(cov_dir,sizeof(cov_dir),"%s",strcmp(dir,SD_PREFIX)?dir:emu_systems[sys].folder);cov_go();}
 static void cov_place(char *out,size_t cap){snprintf(out,cap,"%.250s/covers/%.190s.png",cov_dir,cov_name);}
 static int cov_old;static int cov_had(void){  /* it has one, which this one is seen instead of */
  EmuGame g;memset(&g,0,sizeof(g));snprintf(g.name,sizeof(g.name),"%s",cov_name);snprintf(g.rel,sizeof(g.rel),"%s",cov_name);

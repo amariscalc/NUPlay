@@ -147,7 +147,7 @@ static void emu_group_discs(const char *dir,const EmuRefs *cands,EmuRefs *refs){
 
 /* one folder: its games into l (rel names start with prefix) */
 static __attribute__((unused)) void emu_scan_dir(const EmuSystem *s,const char *dir,const char *prefix,EmuList *l,int depth){
- DIR *d=opendir(dir);struct dirent *e;EmuRefs refs={0},discs={0};
+ DIR *d=dir_open(dir);struct dirent *e;EmuRefs refs={0},discs={0};
  if(!d)return;
  /* the files the folder's .cue and .m3u files name, first; and the discs that may be one game's */
  while((e=readdir(d))){
@@ -160,7 +160,7 @@ static __attribute__((unused)) void emu_scan_dir(const EmuSystem *s,const char *
  }
  emu_group_discs(dir,&discs,&refs);free(discs.names);
  /* (opened again: libnx's SD card has no rewinddir, it fails with ENOSYS and the second pass would see nothing) */
- closedir(d);d=opendir(dir);
+ closedir(d);d=dir_open(dir);
  if(!d){free(refs.names);return;}
  while((e=readdir(d))&&l->n<EMU_MAX){
   const char *n=e->d_name,*x;char p[1100];struct stat st;
@@ -229,7 +229,8 @@ static __attribute__((unused)) int emu_scan(const EmuSystem *s,EmuList *l){
  char b[700];DIR *d;
  if(!l->g){l->g=calloc(EMU_MAX,sizeof(EmuGame));if(!l->g)return 0;}
  l->n=0;l->bios=0;l->bios_name[0]=0;
- emu_scan_dir(s,emu_games(s),"",l,0);
+ /* (of the card's root, only the games that are loose in it: its folders are the console's, and other programs') */
+ emu_scan_dir(s,emu_games(s),"",l,!strcmp(emu_games(s),SD_PREFIX));
  qsort(l->g,(size_t)l->n,sizeof(EmuGame),emu_icmp);
  for(int i=0;i<l->n;i++)emu_cover_of(s,&l->g[i]);
  for(int i=0;i<l->n;i++){l->g[i].crypt=0;if(!strcmp(s->tag,"3DS")){char p[1000];snprintf(p,sizeof(p),"%.250s/%s",emu_games(s),l->g[i].rel);l->g[i].crypt=emu_3ds_crypt(p);}}

@@ -88,7 +88,7 @@ Las apps de YouTube, vídeo, música y radio que haya en la tarjeta, cada una co
 
 ## Rutas personalizadas y explorador de archivos
 
-<kbd>ZL</kbd> en Switch 2, en Switch 1 o en un emulador abre un explorador en la raíz de la tarjeta, para elegir la carpeta de los juegos de ese sistema.
+<kbd>ZL</kbd> en Switch 2, en Switch 1 o en un emulador abre un explorador en la raíz de la tarjeta, para elegir la carpeta de los juegos de ese sistema. La primera fila de la raíz permite usar la propia raíz de la tarjeta; con un emulador, solo se listan los juegos sueltos en ella, no los de sus carpetas.
 
 - <kbd>A</kbd> abre una carpeta, <kbd>B</kbd> sube, <kbd>X</kbd> usa la carpeta marcada y <kbd>Y</kbd> vuelve a la original. La carpeta elegida sustituye a la de siempre y no se mueve ningún juego. Las partidas, los estados y las BIOS siguen en `/switch/GAMES/emulators/`.
 - <kbd>-</kbd> abre las opciones: nueva carpeta, copiar, cortar, pegar y eliminar. Eliminar y sobrescribir piden confirmación, y una copia se puede cancelar. No hay papelera.

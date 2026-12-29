@@ -427,6 +427,7 @@ static const char *const lang_es[][2]={
  {"Remove from favourites","Quitar de favoritos"},
  {"Delete from the card","Borrar de la tarjeta"},
  {"Download cover","Descargar portada"},
+ {"Root of the SD card","Raíz de la tarjeta SD"},
  {"Cover of %s","Portada de %s"},
  {"Looking for the cover...","Buscando la portada..."},
  {"Downloading the cover...","Descargando la portada..."},

@@ -156,9 +156,9 @@ static void fop_cover(const char *path){
  snprintf(name,sizeof(name),"%.*s",(int)(x-file)-1,file);
  if(!strcasecmp(name,"EBOOT")&&fold_dir[0])snprintf(name,sizeof(name),"%s",ftp_base(fold_dir));  /* (the PSP's own layout) */
  cov_begin(fold_where,file,name,fop_under(path,games)?games:s->folder);}
-/* the file or the folder with the focus; 0 on ".." */
+/* the file or the folder with the focus; 0 on ".." and "/" */
 static int fop_focus(char *out){
- if(!fold_n||!strcmp(fold_names[fold_pos].name,".."))return 0;
+ if(!fold_n||!strcmp(fold_names[fold_pos].name,"..")||fold_names[fold_pos].name[0]=='/')return 0;
  return snprintf(out,FOP_PATH,"%s%s/%s",SD_PREFIX,fold_dir,fold_names[fold_pos].name)<FOP_PATH;}
 static int fop_can(int row){
  char p[FOP_PATH];if(row==FOP_NEW)return 1;if(row==FOP_PASTE)return clip_path[0]!=0;if(row==FOP_COVER)return fop_is_game();
