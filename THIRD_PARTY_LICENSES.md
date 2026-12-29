@@ -27,6 +27,9 @@ developed by independent open-source projects.
 | SW2PS2 / OunceSX2 | PlayStation 2 |
 | Flycast | Dreamcast |
 | Toronja (Dekopon, Azahar) | Nintendo 3DS, GPL-2.0-or-later |
+| SeedSwap 1.13.0 (Hinoaaaaaf212), changed | NUPlay's icon on the HOME menu, GPL-2.0-only |
+| SW2 NRO Forwarder (ImDella) and nxflow_home (viejunerd) | NUPlay's icon on the HOME menu, GPL-2.0-only |
+| ounce-hbloader, changed | The program inside that icon, ISC |
 | RetroArch | External emulation frontend |
 | libounce | Nintendo Switch 2 homebrew development |
 | ounce-mtp | USB MTP file transfers |

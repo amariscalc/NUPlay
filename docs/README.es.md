@@ -76,7 +76,7 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 | Emuladores | <kbd>L</kbd> / <kbd>R</kbd>, o arriba hasta la fila de sistemas, Cambiar de sistema · <kbd>A</kbd> Jugar |
 | Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
 | Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
-| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español o inglés), portadas o lista, animaciones (también la intro, que se salta con cualquier botón) y renderizador · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
+| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español o inglés), portadas o lista, animaciones (también la intro, que se salta con cualquier botón), renderizador e [icono de NUPlay en el menú HOME](../home-icon/README.md) · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
 
 ## Multimedia
 
@@ -171,6 +171,8 @@ Gracias a los equipos de los emuladores y a quienes contribuyen a libounce, ounc
 | [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
 
 Estas apps son obra de sus autores y no vienen incluidas en Aurora.
+
+**Icono en el menú HOME** · hecho con [SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) de Hinoaaaaaf212, SW2 NRO Forwarder de ImDella y nxflow_home de viejunerd (GPL-2.0), y ounce-hbloader (ISC). El código modificado está en [home-icon](../home-icon/README.md).
 
 **Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) de Olmectron, basado en [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) de PalindromicBreadLoaf y [Azahar](https://github.com/azahar-emu/azahar).
 

@@ -76,7 +76,7 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
-| Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips) and renderer · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
+| Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips), renderer and [NUPlay's icon on the HOME menu](home-icon/README.md) · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
 
 ## Multimedia
 
@@ -171,6 +171,8 @@ Thanks to the emulator teams above and the contributors to libounce, ounce-devki
 | [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
 
 These apps are the work of their authors and are not included in Aurora.
+
+**Icon on the HOME menu** · made with [SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) by Hinoaaaaaf212, SW2 NRO Forwarder by ImDella and nxflow_home by viejunerd (GPL-2.0), and ounce-hbloader (ISC). The changed sources are in [home-icon](home-icon/README.md).
 
 **Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) by Olmectron, built on [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) by PalindromicBreadLoaf and [Azahar](https://github.com/azahar-emu/azahar).
 

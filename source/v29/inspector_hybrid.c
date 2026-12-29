@@ -495,7 +495,7 @@ static Ftp xfer;static int xfer_net,xfer_rescan;static double xfer_drawn;static 
 static int xfer_mode=0; /* 0 = FTP, 1 = MTP-USB */
 static int xfer_row;    /* what has the focus: the FTP / USB choice (0), or the buttons under it (1: start or stop, 2: cancel the copy) */
 /* Settings: its rows, top to bottom */
-enum {SET_LANG,SET_SKY,SET_LAYOUT,SET_MOTION,SET_GPU,SET_N};
+enum {SET_LANG,SET_SKY,SET_LAYOUT,SET_MOTION,SET_GPU,SET_HOME,SET_N};
 #define SET_Y 140
 #define SET_STEP 68
 #define SET_H 64
@@ -1182,12 +1182,14 @@ static void draw_emus(void){
 }
 static int media_chosen(void);
 /* the buttons at the bottom of each screen */
+#include "home_icon.h"
 static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
  if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(fold_on){if(fold_n)bar_add(fold_names[fold_pos].name[0]=='/'?T("A Choose"):T("A Open"),A);bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
+ if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
@@ -1302,9 +1304,9 @@ static void draw_integrity(void){
 }
 static void draw_settings(void){
  char v[256];heading(T("Settings"),T("Language, background and library"));
- const char *name[SET_N]={T("Language"),T("Background"),T("Library"),T("Animations"),T("Draw with the GPU")};
- const char *value[SET_N]={ui_lang==LANG_ES?"Español":"English",sky_move?T("Moving aurora"):T("Still aurora"),grid?T("Covers"):T("List"),motion?T("Yes"):T("No"),want_gpu?T("Yes"):T("No")};
- const char *note[SET_N]={T("Press A to change the language"),T("The northern lights behind the screens. They move with the GPU."),T("Switch between layouts"),T("The opening, and screen changes with the GPU"),using_gpu?T("In use now: the GPU. A change applies on the next start."):T("Not in use now. A change applies on the next start.")};
+ const char *name[SET_N]={T("Language"),T("Background"),T("Library"),T("Animations"),T("Draw with the GPU"),T("NUPlay in the HOME menu")};
+ const char *value[SET_N]={ui_lang==LANG_ES?"Español":"English",sky_move?T("Moving aurora"):T("Still aurora"),grid?T("Covers"):T("List"),motion?T("Yes"):T("No"),want_gpu?T("Yes"):T("No"),hi_state==HI_ADDED?T("Added"):hi_state==HI_WAITING?T("Unfinished"):T("Not added")};
+ const char *note[SET_N]={T("Press A to change the language"),T("The northern lights behind the screens. They move with the GPU."),T("Switch between layouts"),T("The opening, and screen changes with the GPU"),using_gpu?T("In use now: the GPU. A change applies on the next start."):T("Not in use now. A change applies on the next start."),hi_state==HI_ADDED?T("Press A to remove its icon"):hi_state==HI_WAITING?T("Press A to finish, once the console was restarted"):T("Press A to add its icon and open it without hbmenu")};
  for(int i=0;i<SET_N;i++){int y=SET_Y+i*SET_STEP,on=content_focus&&i==set_pos;
   if(on)soft(LEFT-20,y,880,SET_H,14,1);
   text(LEFT,y+SET_H/2,480,name[i],on?F_BOLD:F_BODY,WHITE);text_right(LEFT+840,y+SET_H/2,340,value[i],on?F_BOLD:F_BODY,on?ACCENT:MUTED);}
@@ -1332,6 +1334,7 @@ static void draw(void){
  else draw_settings();
  clock_draw();if(pop)pop_draw();
  if(cov)cov_draw();
+ if(hi)hi_draw();
  bar_for();bar_draw();
 }
 #ifdef UI_PREVIEW
@@ -1729,6 +1732,7 @@ static int pop_keys(uint64_t k,int dx,int dy){
  pop_deleted();return 0;
 }
 static void setting_change(int row){
+ if(row==SET_HOME){hi_open();return;}
  if(row==SET_LANG)ui_lang=(ui_lang+1)%LANGS;
  else if(row==SET_SKY){sky_base=sky_time();sky_from=now();sky_move=!sky_move;}  /* (it stops, or goes on, where it is) */
  else if(row==SET_LAYOUT)grid=!grid;
@@ -1742,6 +1746,7 @@ static int touch_grid(int x,int y,int cols,int step_x,int top,int step_y,int sid
  x-=LEFT;y-=top;int c=(x+10)/step_x,r=(y+10)/step_y;return x>=-10&&y>=-10&&c<cols&&r<2&&x-c*step_x<side+10&&y-r*step_y<side+42?r*cols+c:-1;}
 static uint64_t touch_action(int x,int y){
  if(cov)return cov_touch(x,y);
+ if(hi)return hi_touch(x,y);
  if(fold_on)return fold_touch(x,y);
  if(pop)return pop_touch(x,y);
  uint64_t button=bar_hit(x,y);if(button)return button;
@@ -1829,11 +1834,12 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
 #ifndef HOST_TEST
  int power=R_SUCCEEDED(psmInitialize());
 #endif
- home_load(&home_recent);home_load(&home_favs);archives_read();change_tab(HOME_TAB);content_focus=1;boot_note();clock_poll();
+ home_load(&home_recent);home_load(&home_favs);archives_read();hi_look();change_tab(HOME_TAB);content_focus=1;boot_note();clock_poll();
  int came_back=0;
  {FILE *b=fopen(ROOT "/back-to.txt","r");int sy=0,pos=0;  /* back from an emulator: its list again, on its game */
   if(b){came_back=1;char line[64]="";if(fgets(line,sizeof(line),b)){if(sscanf(line,"emulators %d %d",&sy,&pos)==2&&sy>=0&&sy<EMU_SYSTEMS){emu_sys=sy;emu_pos=pos;change_tab(EMU_TAB);content_focus=1;}
-   else if(sscanf(line,"switch1 %d",&pos)==1){change_tab(SWITCH1_TAB);if(pos>=0&&pos<ns1_count)ns1_pos=pos;content_focus=1;}}fclose(b);remove(ROOT "/back-to.txt");}}  /* ("home": it is there already) */  /* (and from a Switch game) */
+   else if(sscanf(line,"switch1 %d",&pos)==1){change_tab(SWITCH1_TAB);if(pos>=0&&pos<ns1_count)ns1_pos=pos;content_focus=1;}}fclose(b);remove(ROOT "/back-to.txt");
+   if(!strncmp(line,"homeicon",8)){change_tab(5);content_focus=1;hi_back();}}}  /* ("home": it is there already) */  /* (and from a Switch game) */
  input_log("ready",0,0,0);
  if(!motion||came_back)input_log(came_back?"no intro: back from a game":"no intro: animations off",0,0,0);
  uint64_t previous=motion&&!came_back?intro_run():0,previous_dirs=0;  /* (no opening on the way back from a game) */
@@ -1852,6 +1858,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
   if((k&HidNpadButton_Plus)&&fop!=FOP_RUN)break;
+  if(hi){if(hi_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
   if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
   else if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
   else if((k&HidNpadButton_ZL)&&!pop&&!busy&&(tab==0||tab==SWITCH1_TAB||tab==EMU_TAB)){fold_open(tab==0?HOME_SW2:tab==SWITCH1_TAB?HOME_SW1:emu_sys);k=0;}
