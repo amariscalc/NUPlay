@@ -13,6 +13,8 @@
 #else
 #define SD_PREFIX "sdmc:"
 #endif
+/* opendir, for a folder that may be the card's root: "sdmc:" alone would be the folder the program runs in */
+static __attribute__((unused)) DIR *dir_open(const char *path){return opendir(strcmp(path,SD_PREFIX)?path:SD_PREFIX "/");}
 #define PORT_TOOL "nx2-relink"
 #define PORT_NAME_CAP 48
 typedef struct {

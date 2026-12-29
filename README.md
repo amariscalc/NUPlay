@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.6</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Quick start
 
 1. [Build Aurora](#build) or start with a trusted SD package. Back up your card and saves before updating.
-2. Extract **`NUPlay-Aurora-0.5.5-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+2. Extract **`NUPlay-Aurora-0.5.6-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
 3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
 4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
 
@@ -24,6 +24,8 @@ switch/GAMES/emulators/GBA/
 ```
 
 Match the cover to the game's name. Aurora checks `covers/` first, then looks beside the game, then for `cover.png` or `cover.jpg` inside a game's own folder. Both Switch collections share `/switch/GAMES/covers/`.
+
+You can also download it on the console: on a game of **Emulators**, <kbd>X</kbd> and **Download cover** (or <kbd>−</kbd> on its file in the file browser). NUPlay looks for it by the name of the game in [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) and shows it to you before saving it in `covers/`. It needs an Internet connection.
 
 ## Emulators
 
@@ -84,6 +86,14 @@ The apps for YouTube, video, music and radio that are on the card, each with its
 - Any other Switch 2 NRO appears too if you copy it to `/switch/NUPlay/multimedia/`.
 - To change an icon, put a PNG or JPG with the NRO's name in that folder, such as `ouncetube.png`.
 
+## Your own game folders and the file browser
+
+<kbd>ZL</kbd> in Switch 2, Switch 1 or an emulator opens a browser at the root of the card, to choose the folder of that system's games. The first row of the root uses the root of the card itself; for an emulator, only the games loose in it are listed, not those in its folders.
+
+- <kbd>A</kbd> opens a folder, <kbd>B</kbd> goes up, <kbd>X</kbd> uses the chosen folder and <kbd>Y</kbd> goes back to the usual one. The folder you choose is read in place of the usual one, and no game is moved. Saves, states and BIOS files stay in `/switch/GAMES/emulators/`.
+- <kbd>-</kbd> opens the options: new folder, copy, cut, paste and delete. Deleting and overwriting ask first, and a copy can be cancelled. There is no recycle bin.
+- The folders of the system and of kaiHEN, and those Aurora needs, can't be deleted or changed there. Names with accents are not listed by the console.
+
 ## Transfer
 
 > [!WARNING]
@@ -123,8 +133,8 @@ The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.5-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.5.5-components.zip` | Seven build outputs for developers |
+| **`NUPlay-Aurora-0.5.6-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.5.6-components.zip` | Seven build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 

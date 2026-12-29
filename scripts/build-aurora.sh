@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the main application only. No SD release is generated.
 set -euo pipefail
-[[ -f Makefile.hybrid && -f VERSION && $(cat VERSION) == 0.5.5 ]] || { echo "Ejecuta desde la raíz limpia 0.5.5"; exit 2; }
+[[ -f Makefile.hybrid && -f VERSION && $(cat VERSION) == 0.5.6 ]] || { echo "Ejecuta desde la raíz limpia 0.5.6"; exit 2; }
 cores=$(realpath "${1:?Indica el directorio de resultados cores}")
 [[ -f $cores/resumen.txt ]] || { echo "Falta resumen.txt de cores"; exit 2; }
 for task in gb gba md nes saturn snes frontends enlace-parcial; do

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ -s patches/flycast.patch && -d third_party/flycast && $(cat VERSION) == 0.5.5 ]] || { echo "Ejecuta desde la raíz limpia 0.5.5"; exit 2; }
+[[ -s patches/flycast.patch && -d third_party/flycast && $(cat VERSION) == 0.5.6 ]] || { echo "Ejecuta desde la raíz limpia 0.5.6"; exit 2; }
 out="${AURORA_RUN:?Use bash switch2.sh}/flycast"
 mkdir "$out"
 echo "Resultados en $out"
