@@ -15,7 +15,9 @@
 #include "sigcmd.h"
 #include "util.h"
 #include "nsp_core.h"
+#include "show.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,20 +34,19 @@
 
 extern const uint8_t icon_loader[], icon_loader_end[];
 
-// NUPlay's own screens, drawn by it before it started this: the whole screen, then the window once for each step.
-typedef struct { char magic[8]; uint32_t w, h, x, y, pw, ph, n, zero; } Frames;
 static Frames fr;
 static uint32_t *fr_px;
-static int fr_shown = -1;
+static PlatThread *fr_thread;
+static atomic_int fr_step, fr_goal, fr_stop;  // (the window shown, how far the bar has to go in thousandths, and the end)
 
 static void frames_load(void) {
     char p[300];
     plat_sd_path(FRAMES, p, sizeof(p));
     FILE *f = fopen(p, "rb");
     if (!f) return;
-    bool ok = fread(&fr, 1, sizeof(fr), f) == sizeof(fr) && !memcmp(fr.magic, "NUPHOME1", 8) && fr.w == 1920 && fr.h == 1080 &&
-              fr.pw && fr.ph && fr.pw <= fr.w && fr.ph <= fr.h && fr.x <= fr.w - fr.pw && fr.y <= fr.h - fr.ph && fr.n && fr.n <= 8;
-    size_t n = ok ? (size_t)fr.w * fr.h + (size_t)fr.pw * fr.ph * fr.n : 0;
+    setvbuf(f, NULL, _IONBF, 0);
+    bool ok = fread(&fr, 1, sizeof(fr), f) == sizeof(fr) && frames_ok(&fr);
+    size_t n = ok ? FRAMES_PX(fr) : 0;
     fr_px = ok ? malloc(n * 4) : NULL;
     if (fr_px && fread(fr_px, 4, n, f) != n) {
         free(fr_px);
@@ -54,23 +55,39 @@ static void frames_load(void) {
     fclose(f);
 }
 
+static void frame(float full) {
+    Canvas *c = plat_frame_begin();
+    if (c && c->px) {
+        if (fr_px) show_draw(c->px, c->stride, &fr, fr_px, atomic_load(&fr_step), full, plat_ms());
+        else for (int y = 0; y < c->h; y++) memset(c->px + (size_t)y * c->stride, 0, (size_t)c->w * 4);
+    }
+    plat_frame_end();
+}
+
+// Only this thread draws once it is started: whatever the rest is waiting for, the bar moves.
+static void drawing(void *arg) {
+    (void)arg;
+    float full = 0;
+    while (!atomic_load(&fr_stop)) {
+        float goal = (float)atomic_load(&fr_goal) / 1000;
+        full += goal > full ? (goal - full) * 0.12f : 0;
+        frame(full);
+        plat_sleep_ms(16);
+    }
+    for (int twice = 0; twice < 2; twice++) frame(1);  // (what stays on the screen until NUPlay draws)
+}
+
+// Where the bar is when each step starts.
+static const int STEP_AT[] = {30, 150, 300, 930, 1000};
+
 static void step(int s) {
     static uint64_t at;
-    if (s == fr_shown) return;
+    if (s == atomic_load(&fr_step) && at) return;
     if (at) for (uint64_t gone = plat_ms() - at; gone < 350; gone = 350) plat_sleep_ms((int)(350 - gone));  // (long enough to be read)
-    fr_shown = s;
+    atomic_store(&fr_step, s);
+    atomic_store(&fr_goal, STEP_AT[s]);
     plat_loop();
-    for (int twice = 0; twice < 2; twice++) {
-        Canvas *c = plat_frame_begin();
-        if (!c || !c->px) break;
-        for (int y = 0; y < c->h; y++) {
-            if (!fr_px) memset(c->px + (size_t)y * c->stride, 0, (size_t)c->w * 4);
-            else memcpy(c->px + (size_t)y * c->stride, fr_px + (size_t)y * fr.w, (size_t)c->w * 4);
-        }
-        const uint32_t *w = fr_px ? fr_px + (size_t)fr.w * fr.h + (size_t)fr.pw * fr.ph * (s < (int)fr.n ? s : (int)fr.n - 1) : NULL;
-        for (uint32_t y = 0; w && y < fr.ph; y++) memcpy(c->px + (size_t)(fr.y + y) * c->stride + fr.x, w + (size_t)y * fr.pw, fr.pw * 4);
-        plat_frame_end();
-    }
+    if (!fr_thread) frame((float)STEP_AT[s] / 1000);
     at = plat_ms();
 }
 
@@ -224,8 +241,9 @@ void dlc_beside_clear(const char *dir, uint64_t program_id) { (void)dir; (void)p
 void lib_learn_editions(char *unread, size_t n) { if (n) unread[0] = 0; }
 
 static bool installing(float frac, const char *text) {
-    (void)frac;
     (void)text;
+    int now = STEP_AT[2] + (int)((frac < 0 ? 0 : frac > 1 ? 1 : frac) * (float)(STEP_AT[3] - STEP_AT[2]));
+    if (now > atomic_load(&fr_goal)) atomic_store(&fr_goal, now);
     return true;
 }
 
@@ -341,6 +359,7 @@ int main(int argc, char **argv) {
     }
     frames_load();
     bool up = plat_init();
+    if (up) fr_thread = plat_thread_start(drawing, NULL);
     if (up && adding != removing) {
         ss_paths_set(DIR, DIR);
         app_log("NUPlay's icon on the HOME menu (SeedSwap %s): %s", SEEDSWAP_VERSION, adding ? "add" : "remove");
@@ -352,6 +371,10 @@ int main(int argc, char **argv) {
     }
     vfs_delete(VFS_SD, FRAMES);
     if (!plat_run_next(menu)) app_log("ERROR %s couldn't be started again", menu);
+    if (fr_px) atomic_store(&fr_step, (int)fr.n - 1);  // (back to NUPlay, which takes a few seconds to open)
+    atomic_store(&fr_stop, 1);
+    if (fr_thread) plat_thread_join(fr_thread);
+    else if (up) frame(1);
     if (up) plat_exit();
     free(fr_px);
     return 0;

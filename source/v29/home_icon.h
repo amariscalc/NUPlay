@@ -8,7 +8,11 @@
 static void draw(void);static int present(void);
 enum {HI_OFF,HI_NEEDS,HI_ASK,HI_RUN,HI_RESTART,HI_DONE,HI_REMOVE,HI_GONE,HI_FAILED};
 enum {HI_NOT,HI_ADDED,HI_WAITING};
-#define HI_STEPS 5
+#define HI_STEPS 5  /* (the last: all of them done) */
+#define HI_BAR_X 410
+#define HI_BAR_Y 428
+#define HI_BAR_W 460
+#define HI_BAR_H 10
 static int hi,hi_pos,hi_step,hi_state,hi_taking,hi_no_keys,hi_no_game,hi_finish;static char hi_why[600];
 static const char *hi_title;
 /* a text in lines of the window's width: where the next one goes */
@@ -42,11 +46,15 @@ static void hi_draw(void){
   text(427,403,430,T("ban it if it goes online. Keep it offline."),F_TEXT,WHITE);
   pop_button(409,T("Cancel"),!hi_pos,ACCENT);pop_button(647,T("Add it"),hi_pos==1,RED);return;}
  if(hi==HI_RUN){
-  text(409,232,464,hi_taking?T("Removing NUPlay..."):T("Adding NUPlay..."),F_HEAD,WHITE);
+  int steps=hi_taking?1:HI_STEPS-1,back=hi_step>steps;  /* (the last one, while NUPlay opens again) */
+  text(409,232,464,back?T("Going back to NUPlay..."):hi_taking?T("Removing NUPlay..."):T("Adding NUPlay..."),F_HEAD,WHITE);
   const char *s[HI_STEPS-1]={T("Look for the Switch 2 game"),T("Make the icon"),T("Install it in the console"),T("Check that it is right")};
-  if(hi_taking)hi_line(290,3,T("Delete its icon from the console"),NULL);
-  else for(int i=0;i<HI_STEPS-1;i++)hi_line(290+i*40,i<hi_step?1:i==hi_step?3:2,s[i],NULL);
-  text(409,474,464,T("Don't turn the console off."),F_BOLD,ACCENT);return;}
+  if(back)text(409,276,464,T("This takes a few seconds."),F_TEXT,MUTED);
+  else if(hi_taking)hi_line(284,hi_step?1:3,T("Delete its icon from the console"),NULL);
+  else for(int i=0;i<HI_STEPS-1;i++)hi_line(280+i*36,i<hi_step?1:i==hi_step?3:2,s[i],NULL);
+  box(BOX_FILL,HI_BAR_X,HI_BAR_Y,HI_BAR_W,HI_BAR_H,HI_BAR_H/2.f,0,C(44,56,78),255);
+  text(409,466,464,T("Don't touch the console or turn it off."),F_BOLD,ACCENT);
+  text(409,494,464,T("It may take a while. It isn't hung."),F_TEXT,MUTED);return;}
  if(hi==HI_RESTART){
   text(409,232,464,T("Restart the console to go on"),F_HEAD,WHITE);
   text(409,276,464,T("The kaiHEN plugin is on the card. Only this time:"),F_TEXT,MUTED);
@@ -128,14 +136,18 @@ static void hi_back(void){
  else if(!strcmp(s,"plugin"))hi_fail("The kaiHEN plugin that lets the icon open didn't start. Turn the console off, load kaiHEN and try again.");
  else{hi_fail(d);if(hi_state==HI_ADDED)hi_title=T("The icon could not be changed");}
  char m[700];snprintf(m,sizeof(m),"HOME icon: %.40s %.600s",s,d);input_log(m,0,0,0);}
-/* what nuplay-home shows while it works: this screen, and its window at each step */
+/* what nuplay-home shows while it works (home-icon/source/show.h): this screen, its window at each step and on the way back, and where
+ * the bar goes. Written in one piece: row by row it takes the card seconds. */
 static int hi_frames(void){
- struct {char magic[8];uint32_t w,h,x,y,pw,ph,n,zero;} f={"",W,H,(uint32_t)sp(350),(uint32_t)sp(160),(uint32_t)sp(580),(uint32_t)sp(420),hi_taking?1:HI_STEPS,0};memcpy(f.magic,"NUPHOME1",8);
- FILE *o=fopen(HI_DIR "/frames.bin","wb");if(!o)return 0;
- int gpu=using_gpu,ok=fwrite(&f,1,sizeof(f),o)==sizeof(f);using_gpu=0;hi=HI_RUN;  /* (drawn whole here, without the GPU's sky) */
- for(hi_step=0;ok&&hi_step<(int)f.n;hi_step++){draw();if(!hi_step)ok=fwrite(screen,4,(size_t)W*H,o)==(size_t)W*H;
-  for(uint32_t y=0;ok&&y<f.ph;y++)ok=fwrite(screen+(size_t)(f.y+y)*W+f.x,4,f.pw,o)==f.pw;}
- using_gpu=gpu;hi_step=0;if(fclose(o))ok=0;if(!ok)remove(HI_DIR "/frames.bin");return ok;}
+ struct {char magic[8];uint32_t w,h,x,y,pw,ph,n,bx,by,bw,bh,color;} f={"",W,H,(uint32_t)sp(350),(uint32_t)sp(160),(uint32_t)sp(580),(uint32_t)sp(420),hi_taking?3:HI_STEPS+1,
+  (uint32_t)sp(HI_BAR_X),(uint32_t)sp(HI_BAR_Y),(uint32_t)sp(HI_BAR_W),(uint32_t)sp(HI_BAR_H),ACCENT};memcpy(f.magic,"NUPHOME2",8);
+ size_t all=sizeof(f)+((size_t)W*H+(size_t)f.pw*f.ph*f.n)*4;unsigned char *b=malloc(all),*p=b;if(!b)return 0;
+ int gpu=using_gpu;using_gpu=0;hi=HI_RUN;memcpy(p,&f,sizeof(f));p+=sizeof(f);  /* (drawn whole here, without the GPU's sky) */
+ for(hi_step=0;hi_step<(int)f.n;hi_step++){draw();if(!hi_step){memcpy(p,screen,(size_t)W*H*4);p+=(size_t)W*H*4;}
+  for(uint32_t y=0;y<f.ph;y++){memcpy(p,screen+(size_t)(f.y+y)*W+f.x,(size_t)f.pw*4);p+=(size_t)f.pw*4;}}
+ using_gpu=gpu;hi_step=0;
+ FILE *o=fopen(HI_DIR "/frames.bin","wb");int ok=0;if(o){setvbuf(o,NULL,_IONBF,0);ok=fwrite(b,1,all,o)==all;if(fclose(o))ok=0;}
+ free(b);if(!ok)remove(HI_DIR "/frames.bin");return ok;}
 #ifdef HOST_TEST
 static const unsigned char hi_nro[4]="NRO",hi_nro_end[1];
 #define HI_NRO_SIZE ((size_t)4)
@@ -151,6 +163,7 @@ static int hi_program(void){size_t n=HI_NRO_SIZE,got=0;
 static int hi_start(int taking){
  char argv[600];hi_taking=taking;mkdir(HI_DIR,0777);remove(HI_DIR "/result.txt");dirty=1;
  if(!envHasNextLoad()){hi_fail("Open NUPlay from hbmenu to change this.");return 0;}
+ hi=HI_RUN;hi_step=0;draw();present();  /* (seen at once: what follows takes a moment) */
  if(!hi_program()){hi_fail("The SD card can't be written.");return 0;}
  hi_frames();
  snprintf(argv,sizeof(argv),"\"%s\" \"do=%s\" \"menu=%s\"",HI_NRO,taking?"remove":"add",ROOT "/NUPlay.nro");
@@ -158,7 +171,7 @@ static int hi_start(int taking){
  if(R_FAILED(r)){char m[100];snprintf(m,sizeof(m),T("Next-load failed: %08X"),(unsigned)r);hi_fail(m);return 0;}
  FILE *b=fopen(ROOT "/back-to.txt","w");if(b){fputs("homeicon\n",b);fclose(b);}
  input_log(taking?"HOME icon: remove":"HOME icon: add",0,0,0);
- hi=HI_RUN;draw();present();return 1;}
+ return 1;}
 static void hi_open(void){
  struct stat st;hi_look();hi_pos=hi_no_keys=hi_no_game=0;hi_why[0]=0;hi_title=NULL;hi_finish=hi_state==HI_WAITING;dirty=1;
  if(hi_state==HI_ADDED){if(hi_running()==hi_app()){hi_fail("NUPlay is open from its icon now. Close it and open it from hbmenu to change this.");hi_title=T("NUPlay is in the HOME menu");}else hi=HI_REMOVE;}

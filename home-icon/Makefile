@@ -30,7 +30,7 @@ all: $(BUILD)/nuplay-home.nro
 $(BUILD):
 	mkdir -p $@
 
-$(BUILD)/main.o: source/main.c $(HEADERS) | $(BUILD)
+$(BUILD)/main.o: source/main.c source/show.h $(HEADERS) | $(BUILD)
 	$(PREFIX)gcc $(CFLAGS) -Iseedswap -Iforwarder -c $< -o $@
 
 $(BUILD)/ss_compat_%.o: seedswap/compat/%.c $(HEADERS) | $(BUILD)

@@ -39,7 +39,10 @@ def clean(c, what):
 
 
 # put, look inside, put again, take off
-c = Card(); assert c.run('add') == ('added', 'Demo Game'); first = c.console(); assert len(first) == 5 and c.added() and c.verification()
+# (with NUPlay's screens this once: show.h draws them, and the bar)
+c = Card(); c.home.mkdir(parents=True, exist_ok=True)
+(c.home / 'frames.bin').write_bytes(struct.pack('<8s12I', b'NUPHOME2', 1920, 1080, 525, 240, 870, 630, 6, 615, 642, 690, 15, 0xffffe268) + bytes((1920 * 1080 + 870 * 630 * 6) * 4))
+assert c.run('add') == ('added', 'Demo Game') and not (c.home / 'frames.bin').exists(); first = c.console(); assert len(first) == 5 and c.added() and c.verification()
 key = bytes.fromhex((c.d / 'sd/switch/prod.keys').read_text().split('\n')[0].split('= ')[1])
 kinds = {}
 for f in (c.d / 'home/nand/contents').iterdir():
