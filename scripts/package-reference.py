@@ -59,7 +59,7 @@ def main():
     parser.add_argument('reference',type=Path)
     args=parser.parse_args()
     version=Path('VERSION').read_text().strip()
-    check(version=='0.5.6','VERSION')
+    check(version=='0.6.0','VERSION')
     dist=Path('dist')
     components=dist/f'NUPlay-Aurora-{version}-components.zip'
     verified(args.reference)

@@ -4,7 +4,7 @@
 set -euo pipefail
 commit=fae8a27ba3c8f63ec5d3188f96c0ef63ca4f7f8b
 repository=https://github.com/Olmectron/toronja.git
-[[ -f patches/toronja/nuplay.patch && $(cat VERSION) == 0.5.6 ]] || { echo "Ejecuta desde la raíz limpia 0.5.6"; exit 2; }
+[[ -f patches/toronja/nuplay.patch && $(cat VERSION) == 0.6.0 ]] || { echo "Ejecuta desde la raíz limpia 0.6.0"; exit 2; }
 out="${AURORA_RUN:?Use bash switch2.sh}/3ds"
 mkdir "$out"
 echo "Resultados en $out"
