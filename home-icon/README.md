@@ -1,6 +1,6 @@
 # NUPlay's icon on the HOME menu
 
-`nuplay-home.nro` puts an icon of NUPlay on the console's HOME menu, or takes it off. NUPlay carries it inside and starts it from **Settings → NUPlay in the HOME menu**; it is a program of its own, and starts NUPlay again when it ends. **Not tested on a console yet.**
+`nuplay-home.nro` puts an icon of NUPlay on the console's HOME menu, or takes it off. NUPlay carries it inside and starts it from **Settings → NUPlay in the HOME menu**; it is a program of its own, and starts NUPlay again when it ends. Tested on a console with firmware 23.0.1 and kaiHEN 20261201.1.
 
 The icon is a small title installed in the console's memory (about 0.3 MB). Opening it needs kaiHEN 20261201.1 or newer, loaded, with its LayeredFS on and the `seedswap-sig` plugin, which is put on the card the first time and starts with kaiHEN after a restart. Installing titles can damage the console or get it banned: keep it offline and back it up.
 
