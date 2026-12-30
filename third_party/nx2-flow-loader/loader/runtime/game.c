@@ -1675,6 +1675,8 @@ static void byml_scan_heaps(const u8 *b, u64 size, u64 map, u64 *vam_kb, u64 *fi
         s64 sz_kb = 0;
         if (!byml_size_kb(b, size, sk, sv, &sz_kb)) continue;
         const int is_vam = (size - at > 20) && !memcmp(b + at, "VirtualAddressMemory", 21);
+        if ((size - at > 7) && !memcmp(b + at, "Program", 8) && sz_kb > 0)
+            nx2_log("[game] the game's own table of heaps has %u KB for its program\n", (u64)sz_kb);
         if (is_vam) {
             if (sz_kb > 0) *vam_kb = (u64)sz_kb;
         } else if (!byml_get(b, size, entry_val, "Parent", &pv)) {

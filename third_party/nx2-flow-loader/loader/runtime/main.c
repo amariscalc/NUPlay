@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "nx2.h"
+#include "memory_said.h"
 #include "preselected.h"
 #include "remote.h"
 
@@ -480,6 +481,15 @@ int main(int argc, char **argv) {
                     nx2_log("[compat] the game is told of %u MB, not %u: the compat code's block of %u MB comes from the same heap\n",
                             room >> 20, most >> 20, nx2_compat_block >> 20);
                     most = room;
+                }
+                // (NUPlay: a Switch game with a table of heaps, told of what a Switch has; memory_said.h)
+                if (nx2_compat && !nx2_told_from && nx2_game_apart_mb) {
+                    extern u64 nx2_own_program(void);
+                    const u64 own = nx2_own_program(), told = nx2_switch_told(most, own, (u64)nx2_game_apart_mb << 20);
+                    if (told < most)
+                        nx2_log("[compat] this game has a table of heaps: told of %u MB, not %u, as on a Switch (its program is %u MB)\n",
+                                told >> 20, most >> 20, own >> 20);
+                    most = told;
                 }
             }
 #endif

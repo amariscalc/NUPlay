@@ -29,3 +29,6 @@ version:
 A NUP file that holds a Switch game's program (its `main.npdm` says 01..., not 04...) is run with the Switch 2's code for Switch games,
 as an NSP of one already was (`game.c`, `nup_title.h`); `compat=off` in the game's `game.cfg` leaves it out. Before, it was started as
 a Switch 2 game and ended itself.
+
+A Switch game with a table of heaps (`System/HeapSize`) is told of the Switch's 3285 MB, its program in them, and not of all that is
+free (`memory_said.h`, `main.c`, `peek.c`); `memory=` in `game.cfg` still says otherwise. The log names the first 40 files it opens.

@@ -9,6 +9,7 @@
 #include <switch.h>
 
 #include "nx2.h"
+#include "memory_said.h"
 
 enum { KEEP = 16, TEXT = 96 };
 
@@ -39,14 +40,33 @@ static void *real(const char *name, void **cache) {
 static void *real_open, *real_abort, *real_query, *real_read;
 static int dump_next;  // (a HeapDef file was just opened: what is read from it next is written to the log, in hex)
 
-typedef struct {
-    u64 available, used, heap, heap_allocated, program, stacks;
-    s32 threads;
-} memory_info;
-static void query_memory(memory_info *info) {  // (what the game is told of memory, as nn::os sums it up)
-    void (*f)(memory_info *) = real(QUERY_MEMORY, &real_query);
+// (NUPlay: whether this game's program is said to be its own modules, memory_said.h)
+static int program_own(void) {
+#ifdef NX2_LOADER
+    extern int nx2_compat;
+    extern u32 nx2_game_apart_mb;
+    return nx2_compat && nx2_game_apart_mb;
+#else
+    return 0;
+#endif
+}
+u64 nx2_own_program(void) {  // (the game's, without the Switch 2's code for Switch games, and 2 MB, as svc.c reckons it)
+    u64 bytes = 2ull << 20;
+    for (unsigned k = 0; k < nx2_module_count; k++)
+        if (strncmp(nx2_modules[k].name, "compat", 6)) bytes += nx2_modules[k].end;
+    return (bytes + 0xFFFFF) & ~0xFFFFFull;
+}
+static void query_memory(nx2_memory_info *info) {  // (what the game is told of memory, as nn::os sums it up)
+    void (*f)(nx2_memory_info *) = real(QUERY_MEMORY, &real_query);
     if (f) f(info);
-    if (info)
+    static u32 said;
+    if (f && info && program_own()) {
+        const nx2_memory_info was = *info;
+        if (nx2_memory_said(info, nx2_own_program()) && said < 4)
+            nx2_log("[compat] nn::os::QueryMemoryInfo said available %u MB, used %u MB, heap %u MB, program %u KB: told as a Switch would\n",
+                    was.available >> 20, was.used >> 20, was.heap >> 20, was.program >> 10);
+    }
+    if (info && (nx2_debug || said++ < 4))
         nx2_log("[peek] nn::os::QueryMemoryInfo: available %u MB, used %u MB, heap %u MB (%u MB of it given out), program %u MB, stacks %u KB, %u threads\n",
                 info->available >> 20, info->used >> 20, info->heap >> 20, info->heap_allocated >> 20, info->program >> 20, info->stacks >> 10,
                 (u64)info->threads);
@@ -57,7 +77,8 @@ static u32 open_file(void *handle, const char *path, int mode) {
     copy(p, path);
     u32 (*f)(void *, const char *, int) = real(OPEN_FILE, &real_open);
     const u32 rc = f ? f(handle, path, mode) : 0x202;
-    nx2_log("[peek] nn::fs::OpenFile \"%s\" (mode %u): %x\n", p, (u64)mode, (u64)rc);
+    static u32 said;  // (NUPlay: with no <folder>/debug, the first ones only)
+    if (nx2_debug || __atomic_fetch_add(&said, 1, __ATOMIC_RELAXED) < 40) nx2_log("[peek] nn::fs::OpenFile \"%s\" (mode %u): %x\n", p, (u64)mode, (u64)rc);
     for (const char *c = p; *c; c++)
         if (c[0] == 'H' && c[1] == 'e' && c[2] == 'a' && c[3] == 'p' && c[4] == 'D' && c[5] == 'e' && c[6] == 'f') dump_next = 1;
     return rc;
@@ -108,6 +129,10 @@ static void abort_impl(void) {
 }
 
 void *nx2_peek_override(const char *name) {
+    if (program_own()) {
+        if (!strcmp(name, QUERY_MEMORY)) return query_memory;
+        if (!strcmp(name, OPEN_FILE)) return open_file;
+    }
     if (!nx2_debug) return NULL;
     if (!strcmp(name, OPEN_FILE)) return open_file;
     if (!strcmp(name, STRCMP)) return compare;
