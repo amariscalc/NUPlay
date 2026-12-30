@@ -10,12 +10,12 @@ MAIN = r'''
 #include "memory_said.h"
 #define MB(n) ((uint64_t)(n)<<20)
 int main(void){
- /* as in the log of 2026-12-30: 4714 MB told, 1750 apart, modules of 72 MB with 2 to spare */
- uint64_t told=nx2_switch_told(MB(4714),MB(72),MB(1750));
- assert(told<=MB(3213)&&told>MB(3210));
- assert(nx2_switch_told(MB(2000),MB(72),MB(1750))==MB(2000));      /* never more than there was */
- assert(nx2_switch_told(MB(4714),MB(72),MB(3100))==MB(4714));      /* no room for a heap: left alone */
- uint64_t heap=told-MB(1750);
+ /* the console of 2026-12-31: a total of 128 + told + 3072 MB, of which nnCompat keeps 3072 + 512 */
+ uint64_t told=nx2_switch_told(MB(4714)),avail=MB(128)+told+MB(3072)-MB(3072)-MB(512);
+ assert(avail==MB(3285));
+ assert(nx2_switch_told(MB(2000))==MB(2000));                      /* never more than there was */
+ uint64_t heap=avail-MB(74)-MB(1750);
+ assert(heap>=MB(1212));                                           /* its fixed heaps fit */
  nx2_memory_info a={MB(3285),heap+MB(128),heap,0,MB(128),MB(1),1};
  assert(nx2_memory_said(&a,MB(72)));
  assert(a.available==MB(3285)&&a.program==MB(72)&&a.used==heap+MB(72)&&a.heap==heap);

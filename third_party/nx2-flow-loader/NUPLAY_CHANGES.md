@@ -32,3 +32,6 @@ a Switch 2 game and ended itself.
 
 A Switch game with a table of heaps (`System/HeapSize`) is told of the Switch's 3285 MB, its program in them, and not of all that is
 free (`memory_said.h`, `main.c`, `peek.c`); `memory=` in `game.cfg` still says otherwise. The log names the first 40 files it opens.
+
+After a fault, `crash.txt` also has the registers and the callers from the console's report of it, and nothing else of that report
+(`fault_said.h`, `erpt.c`).

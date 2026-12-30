@@ -14,11 +14,11 @@ typedef struct {
     int32_t threads;
 } nx2_memory_info;
 
-// What the game may be told of besides its program: the Switch's memory less the program (`own`: the game's own modules), if that
-// leaves a heap beside what is kept `apart`; else `most`, as it was.
-static inline uint64_t nx2_switch_told(uint64_t most, uint64_t own, uint64_t apart) {
-    if (own + apart + (256ull << 20) > NX2_SWITCH_MEMORY) return most;
-    const uint64_t told = (NX2_SWITCH_MEMORY - own) & ~0x1FFFFFull;
+// What the game may be told of besides its program (the 128 MB svc.c adds): the Switch 2's code for Switch games takes its own block
+// (added in svc.c) and 512 MB more from the total, as on its console (6869 MB: 3072, 512 and 3285; game.c), and tells the game of the
+// rest, which is then the Switch's 3285 MB. Told of 512 less, Wonder had a heap of 1004 MB for heaps of 1212, and faulted as it loaded.
+static inline uint64_t nx2_switch_told(uint64_t most) {
+    const uint64_t told = NX2_SWITCH_MEMORY + (512ull << 20) - (128ull << 20);
     return told < most ? told : most;
 }
 
