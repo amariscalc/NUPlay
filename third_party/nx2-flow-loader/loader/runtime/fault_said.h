@@ -44,4 +44,54 @@ static inline int nx2_fault_said(const uint8_t *b, size_t size, char *to, size_t
     }
     return found;
 }
+
+// The end of the value at `at`, whatever its kind; 0 when it isn't whole or isn't of a kind a report has.
+static inline size_t nx2_report_past(const uint8_t *b, size_t size, size_t at) {
+    uint64_t v, count = 0, bytes = 0;
+    if (at >= size) return 0;
+    const uint8_t kind = b[at];
+    const size_t number = nx2_report_number(b, size, at, &v);
+    if (number) return number;
+    size_t p = at + 1;
+    if (kind >= 0xE0 || (kind >= 0xC0 && kind <= 0xC3)) return p;
+    if (kind >= 0xD0 && kind <= 0xD3) bytes = 1ull << (kind - 0xD0);
+    else if ((kind & 0xE0) == 0xA0) bytes = kind & 31;
+    else if ((kind & 0xF0) == 0x90) count = kind & 15;
+    else {
+        const size_t n = kind == 0xC4 || kind == 0xD9 ? 1 : kind == 0xC5 || kind == 0xDA || kind == 0xDC ? 2 : 0;
+        if (!n || size - p < n) return 0;
+        for (size_t k = 0; k < n; k++) v = k ? v << 8 | b[p + k] : b[p];
+        p += n;
+        if (kind == 0xDC) count = v;
+        else bytes = v;
+    }
+    if (bytes > size - p) return 0;
+    p += bytes;
+    for (; count; count--) {
+        if (p >= size || (b[p] & 0xF0) == 0x90 || b[p] == 0xDC) return 0;  // (no list in a list)
+        if (!(p = nx2_report_past(b, size, p))) return 0;
+    }
+    return p;
+}
+
+// A report with none of the names above: the names it does have, without their values, so that the right ones can be known.
+static inline int nx2_report_names(const uint8_t *b, size_t size, char *to, size_t room) {
+    int found = 0;
+    size_t len = 0, p = 1;
+    if (room) to[0] = 0;
+    if (size < 4) return 0;
+    if (b[0] == 0xDE) p = 3;
+    else if ((b[0] & 0xF0) != 0x80) return 0;
+    while (p < size) {
+        size_t l = b[p] & 31, at = p + 1;
+        if (b[p] == 0xD9 && size - p > 2) l = b[p + 1], at = p + 2;
+        else if ((b[p] & 0xE0) != 0xA0) break;
+        if (l > size - at || len + l + 2 >= room) break;
+        for (size_t k = 0; k < l; k++) if (b[at + k] < 33 || b[at + k] > 126) return found;
+        to[len++] = ' ', memcpy(to + len, b + at, l), len += l, to[len] = 0;
+        found++;
+        if (!(p = nx2_report_past(b, size, at + l))) break;
+    }
+    return found;
+}
 #endif

@@ -9,7 +9,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MAIN = r'''
 #include "fault_said.h"
 int main(int c,char**v){static uint8_t b[65536];char out[2048];FILE*f=fopen(v[1],"rb");size_t n=fread(b,1,sizeof b,f);
-fclose(f);(void)c;printf("%d%s",nx2_fault_said(b,n,out,sizeof out),out);return 0;}
+fclose(f);printf("%d%s",nx2_fault_said(b,n,out,sizeof out),out);
+if(c>2){printf("|%d",nx2_report_names(b,n,out,sizeof out));printf("%s",out);}return 0;}
 '''
 
 
@@ -27,14 +28,16 @@ def array(values):
 
 
 class FaultSaidTest(unittest.TestCase):
-    def said(self, report):
+    def said(self, report, *more):
         with tempfile.TemporaryDirectory() as folder:
             base = pathlib.Path(folder)
             (base / "main.c").write_text(MAIN)
             (base / "report").write_bytes(report)
-            subprocess.run(["gcc", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-I",
-                            ROOT / "third_party/nx2-flow-loader/loader/runtime", "-o", base / "said", base / "main.c"], check=True)
-            return subprocess.run([base / "said", base / "report"], check=True, capture_output=True, text=True).stdout
+            if not getattr(FaultSaidTest, "built", None):
+                FaultSaidTest.built = tempfile.mkdtemp()
+                subprocess.run(["gcc", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-I",
+                                ROOT / "third_party/nx2-flow-loader/loader/runtime", "-o", FaultSaidTest.built + "/said", base / "main.c"], check=True)
+            return subprocess.run([FaultSaidTest.built + "/said", base / "report", *more], check=True, capture_output=True, text=True).stdout
 
     def test_only_the_fault(self):
         report = (b"\xde\x00\x05" + name("ErrorCode") + name("2168-0002") + name("SerialNumber") + name("XKW000SECRET") +
@@ -50,6 +53,14 @@ class FaultSaidTest(unittest.TestCase):
         for size in range(len(whole)):
             self.said(whole[:size])
         self.assertEqual(self.said(b"\x81" + name("ErrorCode") + name("2168-0002")), "0")
+
+    def test_names_without_values(self):
+        report = (b"\xde\x00\x07" + name("ErrorCode") + name("2168-0001") + name("SerialNumber") + name("XKW000SECRET") + name("Flag") + b"\xc3" +
+                  name("List") + b"\xdc\x00\x02" + name("SECRET1") + name("SECRET2") + name("Bin") + b"\xc4\x03abc" + name("N") + u64(5) +
+                  b"\xd9\x28" + b"L" * 40 + b"\xd3" + bytes(8))
+        self.assertEqual(self.said(report, "names"), "0|7 ErrorCode SerialNumber Flag List Bin N " + "L" * 40)
+        for size in range(len(report)):
+            self.assertNotIn("SECRET", self.said(report[:size], "names"))
 
 
 if __name__ == "__main__":

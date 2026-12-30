@@ -70,7 +70,11 @@ int nx2_erpt_last(char *to, size_t size, s64 from, s64 to_time) {
                             have += more;
                         }
                         const size_t said = strlen(to);
-                        if (!nx2_fault_said(all, have, to + said, size - said)) snprintf(to + said, size - said, " (no registers in its report of %u bytes)", (unsigned)have);
+                        if (!nx2_fault_said(all, have, to + said, size - said)) {
+                            const int n = snprintf(to + said, size - said, " (no registers in its report of %u bytes; the names it has:", (unsigned)have);
+                            const size_t on = said + (size_t)(n > 0 ? n : 0);
+                            if (on + 2 < size) nx2_report_names(all, have, to + on, size - on - 1), strcat(to, ")");
+                        }
                     }
                     found = 1;
                     break;

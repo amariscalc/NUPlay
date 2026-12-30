@@ -276,7 +276,7 @@ void nx2_log_start(void) {
         if (fscanf(left, "%lld", &began) != 1) began = 0;
         fclose(left);
 #ifdef __SWITCH2__
-        static char record[2048];  // (NUPlay: with the registers and the callers, fault_said.h)
+        static char record[16384];  // (NUPlay: with the registers and the callers, fault_said.h)
         struct stat st;
         const s64 ended = began && !stat(NX2_F("log.txt"), &st) && st.st_mtime > began ? (s64)st.st_mtime : 0;
         int nx2_erpt_last(char *to, size_t size, s64 from, s64 to_time);
