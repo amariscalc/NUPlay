@@ -927,7 +927,8 @@ int plat_layeredfs(void) {
     u32 on = 0;
     if (R_FAILED(hen_open(&hen))) return -1;
     Result rc = serviceDispatchOut(&hen, HEN_GET_LAYEREDFS_STATUS, st);
-    Result sig = serviceDispatchOut(&hen, HEN_GET_SIGNATURE_PATCHES, on);
+    // (NUPlay: from kaiHEN 1.0.0 on, that number is another command, AddGameModules, and its answer isn't about signatures)
+    Result sig = plat_hen_protocol() >= 15 ? HEN_UNKNOWN_COMMAND : serviceDispatchOut(&hen, HEN_GET_SIGNATURE_PATCHES, on);
     serviceClose(&hen);
     if (R_FAILED(rc)) return g_level = -1;
     g_hen_patches = R_SUCCEEDED(sig);
