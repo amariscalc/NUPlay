@@ -2739,10 +2739,18 @@ void *nx2_nvn_watch(const char *name) {
     // 17, by ptichalouf, after nx2-relink's pull request 27 by cosminneamtiu, which made the native way the rule.)
     if (!nogpu && !nx2_nvnlock) {
         f = fopen(NX2_F("nvnnative"), "rb");
-        if (f) {
+#ifdef NX2_LOADER
+        // (NUPlay: Cyberpunk 2077, version 393216, ended with 2168-0001 as it asked for these functions, and starts with them unwatched;
+        // seen on a console, 2026-12-31)
+        extern u64 nx2_game_title_id;
+        const int unwatched = nx2_game_title_id == 0x0400ddb020648000ull;
+#else
+        const int unwatched = 0;
+#endif
+        if (f || unwatched) {
             static int said;
-            fclose(f);
-            if (!said++) nx2_log("[nvn] <folder>/nvnnative: the game's driver is not watched, and the log has no line of how fast the game runs\n");
+            if (f) fclose(f);
+            if (!said++) nx2_log(unwatched ? "[nvn] this game's driver is not watched: it doesn't start with it watched\n" : "[nvn] <folder>/nvnnative: the game's driver is not watched, and the log has no line of how fast the game runs\n");
             return NULL;
         }
     }

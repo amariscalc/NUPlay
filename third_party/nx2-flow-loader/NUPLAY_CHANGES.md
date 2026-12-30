@@ -41,3 +41,6 @@ has the Edition's Switch 2 program (`nup_upgrade.h`, `game.c`); `upgrade=off` in
 Switch's whatever title its package was given. Not tried with a whole NUP file yet.
 
 A fault's report with none of the known register names has the names of its fields, without their values, in `crash.txt`.
+
+Cyberpunk 2077's calls to the graphics driver are not watched, as with an empty file `nvnnative` in its folder (`nvnwatch.c`): it ended
+at its start with them watched. The overlay is not available in it.
