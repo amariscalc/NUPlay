@@ -20,6 +20,10 @@ static int nd_set(const char *file,int on){
  else{memmove(nd_games+i,nd_games+i+1,(size_t)(nd_n-i-1)*sizeof(nd_games[0]));nd_n--;}
  FILE *f=fopen(ND_LIST,"w");if(!f)return 0;int ok=1;for(int k=0;k<nd_n;k++)if(fprintf(f,"%s\n",nd_games[k])<0)ok=0;
  return !fclose(f)&&ok;}
+/* The same loader starts the Switch 2 games. The one of 0.6.0 and before (.nx2/nx2-game.nro on the card) is kept for a game that went
+ * better with it: those are in the same list, as "sw2:<file>". */
+static int nd_old(const char *file){char k[300];snprintf(k,sizeof(k),"sw2:%s",file);k[255]=0;return nd_find(k)>=0;}
+static int nd_old_set(const char *file,int on){char k[300];snprintf(k,sizeof(k),"sw2:%s",file);k[255]=0;return nd_set(k,on);}
 /* what the loader is given: the file itself (NSP, XCI), or the folder it was unpacked into (the loader doesn't read NSZ and XCZ) */
 static int nd_path(const char *file,char *out,size_t cap){
  const char *kind=ns1_kind(file);char folder[300];int n;if(!kind)return 0;

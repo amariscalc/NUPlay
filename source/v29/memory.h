@@ -1,12 +1,13 @@
 /* Memory for the games NUPlay opens. Two amounts are fixed for a program when it starts, by its title's main.npdm: the memory for
  * graphics (0x10, a limit) and the system's for the program's own mappings (0x14). A game opened by NUPlay has those of the title
- * NUPlay is open over, and may end as it starts for lack of them (Ocarina of Time: 96 and 24 MB; over Bananza there are 48 and 0).
+ * NUPlay is open over, and may end as it starts for lack of them (Ocarina of Time: 96 and 24 MB, Mario Kart World: 192 and
+ * 64; over Bananza there are 48 and 0).
  * So it is looked at before a game is opened, and the title can be prepared: kaiHEN's LayeredFS takes a main.npdm from
  * /kaihen/contents/<title>/exefs when what Nintendo signed in it is the title's own, and these two numbers aren't in that part.
  * It counts from the title's next start. MEM_DIR has a note for each title prepared. NUPlay's icon asks for them by itself. */
 #define MEM_DIR ROOT "/memory"
 #define MEM_GRAPHICS (320u<<20)
-#define MEM_SYSTEM (24u<<20)
+#define MEM_SYSTEM (64u<<20)
 #define MEM_MOST 0x1FE00000u  /* (the kernel's) */
 enum {MEM_OFF,MEM_ASK,MEM_DONE,MEM_AGAIN,MEM_ICON,MEM_SWITCH1,MEM_FAILED};
 static int mem,mem_pos,mem_go;static uint32_t mem_gfx,mem_sys,mem_has_gfx,mem_has_sys;static char mem_why[100];
@@ -27,6 +28,13 @@ static int mem_needs(const char *nup){  /* what the game was made for */
 static void mem_file(char *p,size_t n,uint64_t id){snprintf(p,n,SD_PREFIX "/kaihen/contents/%016" PRIx64 "/exefs/main.npdm",id&~0xfffull);}
 static void mem_note(char *p,size_t n,uint64_t id){snprintf(p,n,MEM_DIR "/%016" PRIx64 ".txt",id&~0xfffull);}
 static int mem_prepared(uint64_t id){char p[200],q[200];struct stat st;mem_file(p,sizeof(p),id);mem_note(q,sizeof(q),id);return !stat(p,&st)&&!stat(q,&st);}
+/* the system memory a game does with: what it was made for, or MEM_SYSTEM (Xenoblade Chronicles, made for 96 MB, plays with 64) */
+static uint32_t mem_sys_least(void){return mem_sys<MEM_SYSTEM?mem_sys:MEM_SYSTEM;}
+/* prepared, and with enough for this game (0.6.0's first test versions gave 24 MB for the system) */
+static int mem_prepared_well(uint64_t id){
+ char p[200];uint8_t m[0x18];if(!mem_prepared(id))return 0;
+ mem_file(p,sizeof(p),id);FILE *f=fopen(p,"rb");if(!f)return 0;int ok=fread(m,1,sizeof(m),f)==sizeof(m);fclose(f);
+ return ok&&g_le32(m+0x10)>=(mem_gfx<MEM_MOST?mem_gfx:MEM_MOST)&&g_le32(m+0x14)>=mem_sys_least();}
 /* a title's exefs folder with nothing in it but what NUPlay put (dump.h) */
 static int mem_only(uint64_t id){
  char p[200];if(!mem_prepared(id))return 0;
@@ -69,9 +77,9 @@ static int mem_prepare(void){
 /* before a game is opened: 1 when the player is asked first. "Open anyway" is remembered until the game ends in a fault */
 static int mem_check(const char *nup,const char *home,time_t crash){
  char p[300];struct stat st;
- if(mem_go||!mem_has()||!mem_needs(nup)||(mem_has_gfx>=mem_gfx&&(mem_has_sys||!mem_sys)))return 0;
+ if(mem_go||!mem_has()||!mem_needs(nup)||(mem_has_gfx>=mem_gfx&&mem_has_sys>=mem_sys_least()))return 0;
  snprintf(p,sizeof(p),"%s/open-anyway.txt",home);if(!stat(p,&st)&&(crash==(time_t)-1||st.st_mtime>crash))return 0;
- uint64_t id=mem_title();mem=mem_icon()?MEM_ICON:id>>56!=4?MEM_SWITCH1:mem_prepared(id)?MEM_AGAIN:MEM_ASK;mem_pos=1;dirty=1;return 1;}
+ uint64_t id=mem_title();mem=mem_icon()?MEM_ICON:id>>56!=4?MEM_SWITCH1:mem_prepared_well(id)?MEM_AGAIN:MEM_ASK;mem_pos=1;dirty=1;return 1;}
 static void mem_draw(void){
  char a[80],b[80];int y=364;ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);pop_panel(380,186,520,346);
  if(mem==MEM_DONE){
@@ -84,7 +92,7 @@ static void mem_draw(void){
  text(409,232,464,T("This game may lack memory"),F_HEAD,WHITE);
  text(409,266,464,T("It may close as it starts."),F_TEXT,MUTED);
  snprintf(a,sizeof(a),T("%u of %u MB"),mem_has_gfx>>20,mem_gfx>>20);snprintf(b,sizeof(b),T("%u of %u MB"),mem_has_sys>>20,mem_sys>>20);
- hi_line(300,mem_has_gfx>=mem_gfx,T("Graphics"),a);hi_line(330,mem_has_sys||!mem_sys,T("System"),b);
+ hi_line(300,mem_has_gfx>=mem_gfx,T("Graphics"),a);hi_line(330,mem_has_sys>=mem_sys_least(),T("System"),b);
  if(mem==MEM_ASK)hi_text(y,T("The game NUPlay is open over gives it. NUPlay can prepare that game with a file in /kaihen/contents to give more. The game itself isn't changed."),F_TEXT,MUTED,4);
  else if(mem==MEM_AGAIN)hi_text(y,T("The game NUPlay is open over is already prepared. Close it and open it again. If you did, check that kaiHEN's LayeredFS is on."),F_TEXT,MUTED,4);
  else if(mem==MEM_ICON)hi_text(y,T("NUPlay's icon was made before it asked for more. Open NUPlay from hbmenu and, in Settings, remove the icon and add it again."),F_TEXT,MUTED,4);

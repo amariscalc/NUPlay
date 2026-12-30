@@ -846,7 +846,7 @@ static void run_load_view(void){char p[420];memset(&run_tail,0,sizeof(run_tail))
 static void run_refresh(void){
  if(selected<0||selected>=narch){memset(&run_port,0,sizeof(run_port));memset(&run_tail,0,sizeof(run_tail));run_loader=run_game_ok=0;return;}
  port_status(ROOT "/ports.txt",files[selected],&run_port);
- run_loader=hb_valid(LOADER_NRO);
+ run_loader=1;  /* (it is inside NUPlay: direct.h) */
  if(run_loader){
   char p[420];snprintf(run_nup,sizeof(run_nup),"%s/%s",ARCHIVES,files[selected]);
   run_game_ok=game_info(run_nup,&run_game);
@@ -1410,8 +1410,10 @@ static int run_launch_loader(void){
  char argv[1200];GameCfg c;int cfg=game_cfg(run_home,run_game.home_hex,&c,1);uint64_t old=game_old_files(run_home,1);
  FILE *rl=fopen(ROOT "/run.log","a");
  if(rl){time_t t=time(NULL);fprintf(rl,"[%lld] game archive=%s folder=%s game.cfg=%s mine=[%s] known=[%s]%s\n",(long long)t,files[selected],run_game.home_hex,cfg?"ok":"NOT WRITTEN",c.mine,c.known,old?" (0.31's map and cache removed)":"");}
- if(!game_args(argv,sizeof(argv),LOADER_NRO,run_nup,ROOT "/NUPlay.nro",c.room)){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The launch line is too long (a shorter file name?)");dirty=1;return 0;}
- Result r=envSetNextLoad(LOADER_NRO,argv);
+ const char *loader=nd_old(files[selected])&&hb_valid(LOADER_NRO)?LOADER_NRO:ND_NRO;
+ if(!strcmp(loader,ND_NRO)){mkdir(ND_DIR,0777);if(!nd_program()){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The SD card can't be written.");dirty=1;return 0;}}
+ if(!game_args(argv,sizeof(argv),loader,run_nup,ROOT "/NUPlay.nro",c.room)){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The launch line is too long (a shorter file name?)");dirty=1;return 0;}
+ Result r=envSetNextLoad(loader,argv);
  if(rl){fprintf(rl,"  %s\n  envSetNextLoad rc=%08X\n",argv,(unsigned)r);fclose(rl);}
  if(R_FAILED(r)){snprintf(run_msg,sizeof(run_msg),T("Next-load failed: %08X"),(unsigned)r);dirty=1;return 0;}
  {HomeGame h;if(home_of_archive(selected,&h))home_played(&h);}
@@ -1734,6 +1736,7 @@ static int pop_keys(uint64_t k,int dx,int dy){
   int what=row[pop_pos];
   if(what==POP_PLAY){pop=POP_NONE;return home_play(&pop_game);}
   if(what==POP_COVER){pop=POP_NONE;cov_begin(pop_game.where,pop_game.file,pop_game.name,home_dir(pop_game.where));return 0;}
+  if(what==POP_WAY&&pop_game.where==HOME_SW2){nd_old_set(pop_game.file,!nd_old(pop_game.file));return 0;}
   if(what==POP_WAY){nd_set(pop_game.file,nd_find(pop_game.file)<0);return 0;}
   if(what==POP_LOVE){home_love(&pop_game);pop=POP_NONE;if(tab==HOME_TAB)home_refresh();return 0;}
   if(pop_game.where==HOME_SW1&&ns1_put_back_waits()){pop=POP_FAILED;snprintf(pop_why,sizeof(pop_why),"First press - in Switch 1 to put the last game back.");return 0;}

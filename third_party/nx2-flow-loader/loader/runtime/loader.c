@@ -593,6 +593,35 @@ static u64 *slot(const Nx2Module *m, u64 off) {
 // (game.c: how many modules were taken from a mod's exefs folder. Only with one are a mod's pointers and branches into other
 // modules looked for, here and in whole.c: a game without such a mod is mapped and relocated as it always was.)
 int nx2_mod_modules;
+#ifdef NX2_LOADER
+// (NUPlay, from N Launcher and S2-Loader (flex36ty, MIT): Mario Kart World sets its SDK's heap to 6300 MB and then asks it for one
+// block of 7206. The heap is made larger first.)
+static u32 (*kart_block)(void **, u64), (*kart_heap_set)(u64);
+static u64 (*kart_heap)(void);
+static u32 kart_allocate(void **at, u64 size) {
+    if (size >> 20 != 7206) return kart_block(at, size);
+    const u64 want = 7280ull << 20, was = kart_heap();
+    if (was < want) {
+        const u32 rc = kart_heap_set(want);
+        const u64 is = kart_heap();
+        nx2_log("[heap] the game wants one block of 7206 MB: its heap made %u MB, from %u (%x)\n", is >> 20, was >> 20, (u64)rc);
+        if (rc || is < size) {
+            *at = NULL;
+            return rc ? rc : 0x1003;
+        }
+    }
+    const u32 rc = kart_block(at, size);
+    nx2_log("[heap] the block of 7206 MB: %x\n", (u64)rc);
+    return rc;
+}
+static void *kart_override(const Nx2Module *m, const char *name) {
+    if (nx2_game_title_id != 0x0400c3f00006e000ull || strcmp(m->name, "main") || strcmp(name, "_ZN2nn2os19AllocateMemoryBlockEPmm")) return NULL;
+    kart_block = (u32 (*)(void **, u64))nx2_symbol(name);
+    kart_heap_set = (u32 (*)(u64))nx2_symbol("_ZN2nn2os17SetMemoryHeapSizeEm");
+    kart_heap = (u64 (*)(void))nx2_symbol("_ZN2nn2os17GetMemoryHeapSizeEv");
+    return kart_block && kart_heap_set && kart_heap ? (void *)kart_allocate : NULL;
+}
+#endif
 static void apply_rela(const Nx2Module *m, const Rela *r, u64 count) {
     for (u64 i = 0; i < count; i++, r++) {
         u64 *p = slot(m, r->offset);
@@ -647,6 +676,9 @@ static void apply_rela(const Nx2Module *m, const Rela *r, u64 count) {
 #if defined(__SWITCH2__) || defined(NX2_LOADER)
             if (!s->shndx) {  // an import the port answers itself (gl2.c; a Switch 1's loader: override1.c)
                 void *mine = nx2_override(name);
+#ifdef NX2_LOADER
+                if (!mine) mine = kart_override(m, name);
+#endif
                 if (mine) v = mine, overridden++;
             } else if (!strncmp(name, "_ZN5movie", 9) || !strncmp(name, "_ZN2nn4diag6detail21GetProcessName", 34) ||
                        !strcmp(name, "_ZN2nn2vi6detail13InternalLayer34SetNextSwapIntervalForNativeWindowEi")) {

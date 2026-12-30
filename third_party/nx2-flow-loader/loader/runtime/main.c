@@ -452,6 +452,15 @@ int main(int argc, char **argv) {
                 most = (u64)nx2_game_cfg_mb << 20;
             }
 #endif
+#ifdef NX2_LOADER
+            // (NUPlay, from N Launcher's list: Kirby and the Forgotten Land's Switch 2 Edition wants to be told of 8960 MB at least)
+            if (nx2_game_title_id == 0x04004d300c5ae001ull && !nx2_told_from && most < (8960ull << 20)) {
+                most = 8960ull << 20;
+                nx2_log("[nx2] this game is told of 8960 MB, the least it starts with\n");
+            }
+            // (and Drag x Drive takes a heap of all it is told of: 8192 MB, which there always are)
+            if (nx2_game_title_id == 0x040041601d83a000ull && !nx2_told_from && most > (8192ull << 20)) most = 8192ull << 20;
+#endif
             {  // (<folder>/told: the game is told of this many MB, whatever there is. A try, for a game that sizes itself by it.)
                 FILE *t = fopen(NX2_F("told"), "rb");
                 if (t) {

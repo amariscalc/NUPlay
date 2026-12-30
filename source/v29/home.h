@@ -280,7 +280,7 @@ static int pop,pop_pos;static HomeGame pop_game;static uint64_t pop_size;static 
 #define POP_ROW_Y(i) (303+(i)*56)
 #define POP_BUTTON_Y 455
 /* the rows its menu has: a cover is looked for only where one can be */
-static int pop_rows(int *row){int n=0;for(int i=0;i<POP_ROWS;i++)if((i!=POP_COVER||cov_can(pop_game.where))&&(i!=POP_WAY||pop_game.where==HOME_SW1))row[n++]=i;return n;}
+static int pop_rows(int *row){int n=0;for(int i=0;i<POP_ROWS;i++)if((i!=POP_COVER||cov_can(pop_game.where))&&(i!=POP_WAY||pop_game.where==HOME_SW1||pop_game.where==HOME_SW2))row[n++]=i;return n;}
 static int pop_open(void){
  Gone d;char folder[1100];if(!home_chosen(&pop_game))return 0;
  pop_size=gone_list(&pop_game,&d,folder,sizeof(folder))?d.bytes:0;free(d.path);
@@ -298,7 +298,7 @@ static void pop_draw(void){
   int loads=0,row[POP_ROWS],rows=pop_rows(row);pop_panel(POP_X,POP_Y,400,128+rows*56);home_tile(2*HOME_ROW,&pop_game,POP_X+25,POP_Y+25,64,&loads);
   text(POP_X+105,240,275,pop_game.name,F_BOLD,WHITE);snprintf(v,sizeof(v),"%s · %s",home_console(pop_game.where),size);text(POP_X+105,269,275,v,F_TEXT,MUTED);
   int loved=home_loved(pop_game.where,pop_game.file);
-  const char *name[POP_ROWS]={T("Play"),nd_find(pop_game.file)>=0?T("Mode: direct (test)"):T("Mode: with a donor"),loved?T("Remove from favourites"):T("Add to favourites"),T("Download cover"),T("Delete from the card")};
+  const char *name[POP_ROWS]={T("Play"),pop_game.where==HOME_SW2?nd_old(pop_game.file)?T("Loader: previous"):T("Loader: new"):nd_find(pop_game.file)>=0?T("Mode: direct (test)"):T("Mode: with a donor"),loved?T("Remove from favourites"):T("Add to favourites"),T("Download cover"),T("Delete from the card")};
   static const int ic[POP_ROWS]={I_PLAY,I_SW1,I_STAR,I_COVER,I_BIN};
   for(int j=0;j<rows;j++){int i=row[j],y=POP_ROW_Y(j),on=j==pop_pos;uint32_t c=on?C(7,19,28):i==POP_BIN?RED:WHITE;
    if(on)box(BOX_FILL,POP_X+21,y,358,56,12,0,i==POP_BIN?RED:ACCENT,255);

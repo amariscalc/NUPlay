@@ -539,6 +539,7 @@ static const char *const lang_es[][2]={
  {"The game's program could not be read (%s).","No se pudo leer el programa del juego (%s)."},
  {"Mode: with a donor","Modo: con donante"},
  {"Mode: direct (test)","Modo: directo (pruebas)"},
+ {"Loader: new","Cargador: nuevo"},{"Loader: previous","Cargador: anterior"},
  {"Direct","Directo"},
  {"NSZ and XCZ: start it once with a donor first","NSZ y XCZ: ábrelo antes una vez con donante"},
  {"Your prod.keys are missing in /switch","Falta tu prod.keys en /switch"},

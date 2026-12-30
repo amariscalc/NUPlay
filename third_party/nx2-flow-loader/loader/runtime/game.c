@@ -766,6 +766,27 @@ static int module_load_nso(unsigned k, const char *name, u8 *nso, u64 nso_size, 
         const IpsLogCtx ctx = {name, bid_hex};
         patched = nx2_ips_apply_dir(patches_dir, build_id, img, image_size, segs, 3, ips_log_cb, (void *)&ctx);
     }
+    // (NUPlay, from N Launcher's list: numbers of two games that ask for more memory for their graphics than there is here. Each for
+    // one build only, and only where the instructions are still the game's own: a patch of the player's goes first.)
+    if (!strcmp(name, "main")) {
+        static const struct {
+            const char *build;
+            u32 count, at[2], was[2], now[2];
+            const char *what;
+        } graphics[] = {
+            {"659CB288B5C5B2B49853ADD616C0D5BF4EA4E1BA", 2, {0x019EB098u, 0x01AF1AFCu}, {0xD2A45E0Cu, 0xF2A77409u}, {0xD2A05E0Cu, 0xF2A37409u},
+             "Hyrule Warriors: Age of Imprisonment, 512 MB less for its graphics (found by Kupie)"},
+            {"AE47A0F46AFA8322153BC8541855A9083CE9AADB", 1, {0x02EF5E90u}, {0xB94092C8u}, {0x52A08008u},
+             "ELDEN RING, 64 MB for its graphics' start (found by fsmirne)"},
+        };
+        for (u32 g = 0; g < sizeof graphics / sizeof *graphics; g++) {
+            int same = !strcasecmp(bid_hex, graphics[g].build);
+            for (u32 j = 0; same && j < graphics[g].count; j++)
+                same = graphics[g].at[j] + 4ull <= image_size && r32(img + graphics[g].at[j]) == graphics[g].was[j];
+            for (u32 j = 0; same && j < graphics[g].count; j++) w32(img + graphics[g].at[j], graphics[g].now[j]);
+            if (same) nx2_log("[game] %s\n", graphics[g].what);
+        }
+    }
     if (nx2_compat && !strcmp(name, "compat1")) {
         const char *how = "game.cfg's compat_memory";
         // (as large as the memory allows, above. Less when game.cfg says so; never more than fits, up to 3072: over a Switch title
@@ -1904,6 +1925,11 @@ int nx2_nup_meta_startup_user_account(const u8 *meta, u64 meta_size, int first_f
     return 0;
 }
 
+// (NUPlay, from N Launcher: a Switch 2 Edition's NUP file can have two programs, a Switch game's code for it (01..., or 04...000) and
+// the game itself (04...001). The Switch 2's goes over the Switch's, and a higher program number over a lower one, before a
+// package's kind and version are looked at.)
+static u32 title_rank(u64 title) { return (title >> 56) == 0x04 ? 0x10u | (u32)(title & 0xF) : (u32)(title & 0xF); }
+
 // 0: the game of this NUP file is ready to be started: its modules unpacked, its files' image made, its folder there.
 int nx2_game_open(const char *path) {
     if (nup_open(path)) return -1;
@@ -1917,14 +1943,18 @@ int nx2_game_open(const char *path) {
         if (p.kind <= 1) {
             if (count >= 16) continue;
             u32 at = count++;
+            const u32 rank = title_rank(p.title);
             for (; at; at--) {  // (kept in order: the game first, an update after any of an earlier version)
                 const Package before = nup_package(layers[at - 1]);
-                if (before.kind < p.kind || (before.kind == p.kind && before.version <= p.version)) break;
+                const u32 before_rank = title_rank(before.title);
+                if (before_rank < rank) break;
+                if (before_rank == rank && (before.kind < p.kind || (before.kind == p.kind && before.version <= p.version))) break;
                 layers[at] = layers[at - 1];
             }
             layers[at] = k;
-            if (!p.kind && !base_title && p.title) base_title = p.title;
-            else if (p.kind == 1 && p.title && (!update_title || p.version >= update_title_ver)) update_title = p.title, update_title_ver = p.version;
+            if (!p.kind && p.title && (!base_title || rank > title_rank(base_title))) base_title = p.title;
+            else if (p.kind == 1 && p.title && (!update_title || rank > title_rank(update_title) || (rank == title_rank(update_title) && p.version >= update_title_ver)))
+                update_title = p.title, update_title_ver = p.version;
         } else if (p.kind == 2) {
             const u32 index = (u32)(p.title & 0xFFF);
             if (!index) {

@@ -214,9 +214,10 @@ static bool donor_find(Donor *d, char *why, size_t whyn) {
 
 // Room for the games NUPlay opens, which have what the title they are started over asks for in its main.npdm: the memory for graphics
 // (0x10, a limit) and the system's for a program's own mappings (0x14, taken from the title's, so no more than is needed). Many donors
-// ask for little (48 and 0 MB: Ocarina of Time, made for 96 and 24, ended as it started). Nintendo's signature isn't over these numbers.
+// ask for little (48 and 0 MB: Ocarina of Time, made for 96 and 24, ended as it started;
+// Mario Kart World is made for 192 and 64). Nintendo's signature isn't over these numbers.
 #define ROOM_GRAPHICS (320u << 20)
-#define ROOM_SYSTEM (24u << 20)
+#define ROOM_SYSTEM (64u << 20)
 static uint32_t word(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static void put_word(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> 8 * i); }
 static void more_room(Donor *d) {
