@@ -28,6 +28,11 @@ https://github.com/Olmectron/nx2-flow, pinned commit e4f12c1e2d3b2a3b335f5820084
 (GPL-2.0-or-later), so the program as a whole is shared under GPL-2.0-or-later. NUPlay writes it to the card and starts it as a
 separate program; it is not linked with NUPlay.
 
+## Dumping a cartridge (source/v29/dump.h, dump_console.h)
+NUPlay's own code. The NUP file is written from the format's specification (https://github.com/a55uka/nup, SPEC.md, MIT). How the
+console gives a game's files to homebrew was learnt from kaiHEN's documentation, and from YADT (https://github.com/porwao/YADT,
+GPL-3.0) and KaiDump: no code of either is in NUPlay. It uses libkaihen's header (ISC). No key and no game file is part of it.
+
 ## NUPlay Switch 1 (switch1/nuplay-switch1.nro): nx2-flow's menu code (Olmectron, GPL-2.0-or-later)
 https://github.com/Olmectron/nx2-flow, pinned commit 31751b73660212e32d2559f2358077d3b5b545f7 (release 0.3.2), in its own folder
 (third_party/nx2-flow-s1: the game loader's pin above is unchanged).
