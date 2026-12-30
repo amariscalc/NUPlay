@@ -1740,7 +1740,7 @@ static int pop_keys(uint64_t k,int dx,int dy){
   if(what==POP_PLAY){pop=POP_NONE;return home_play(&pop_game);}
   if(what==POP_COVER){pop=POP_NONE;cov_begin(pop_game.where,pop_game.file,pop_game.name,home_dir(pop_game.where));return 0;}
   if(what==POP_WAY&&pop_game.where==HOME_SW2){nd_old_set(pop_game.file,!nd_old(pop_game.file));return 0;}
-  if(what==POP_WAY){nd_set(pop_game.file,nd_find(pop_game.file)<0);return 0;}
+  if(what==POP_WAY){if(nd_bits(pop_game.file)==32){nd_set(pop_game.file,0);pop=POP_FAILED;snprintf(pop_why,sizeof(pop_why),"It is a 32-bit game: only with a donor. The direct mode runs 64-bit games.");return 0;}nd_set(pop_game.file,nd_find(pop_game.file)<0);return 0;}
   if(what==POP_LOVE){home_love(&pop_game);pop=POP_NONE;if(tab==HOME_TAB)home_refresh();return 0;}
   if(pop_game.where==HOME_SW1&&ns1_put_back_waits()){pop=POP_FAILED;snprintf(pop_why,sizeof(pop_why),"First press - in Switch 1 to put the last game back.");return 0;}
   pop=POP_DELETE;pop_pos=0;return 0;}
