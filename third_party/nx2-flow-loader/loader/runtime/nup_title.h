@@ -34,4 +34,7 @@ static inline uint64_t nx2_resolve_title_id(uint64_t base_title, uint64_t update
     return npdm_program_id;
 }
 
+// (NUPlay) Whether a program is a Switch game's, by its main.npdm's ProgramId: 01..., where a Switch 2 program's is 04...
+static inline int nx2_switch_program(uint64_t npdm_program_id) { return (npdm_program_id >> 56) == 0x01; }
+
 #endif

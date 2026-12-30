@@ -25,3 +25,7 @@ version:
 - Hyrule Warriors: Age of Imprisonment and ELDEN RING, one build of each: less memory for their graphics (`game.c`);
 - Kirby and the Forgotten Land's Switch 2 Edition is told of 8960 MB, and Drag x Drive of 8192 (`main.c`);
 - Red Dead Redemption's questions about paths of its saved data are answered (`gl2.c`).
+
+A NUP file that holds a Switch game's program (its `main.npdm` says 01..., not 04...) is run with the Switch 2's code for Switch games,
+as an NSP of one already was (`game.c`, `nup_title.h`); `compat=off` in the game's `game.cfg` leaves it out. Before, it was started as
+a Switch 2 game and ended itself.

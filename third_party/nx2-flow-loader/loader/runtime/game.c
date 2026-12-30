@@ -1991,14 +1991,14 @@ int nx2_game_open(const char *path) {
     u64 npdm_pid = 0;
     int got_npdm = 0, bits32 = 0;
     u32 sysres_bytes = 0;
-    {  // what its own description asks of the console (and its ProgramId if the NUP packages have title 0)
+    {  // what its own description asks of the console (and its ProgramId: the title when the NUP packages have title 0, and whether it is a Switch program)
         const s64 npdm = nup_find(with_code.exefs, "main.npdm");
         u8 head[0x20];
         int got_head = 0;
         if (npdm >= 0) {
             const NupFile f = nup_file((u64)npdm);
             if (!f.codec && f.size >= sizeof head) {
-                if (!base_title && !update_title && f.size <= (1u << 20)) {
+                if (f.size <= (1u << 20)) {
                     u8 *raw = nx2_big_alloc(f.size, 0);
                     if (raw && !nup_read(f.at, raw, f.size)) {
                         memcpy(head, raw, sizeof head), got_head = 1;
@@ -2014,14 +2014,14 @@ int nx2_game_open(const char *path) {
                 u8 *packed = nx2_big_alloc(f.kept, 0), *raw = nx2_big_alloc(f.size, 0);
                 if (packed && raw && !nup_read(f.at, packed, f.kept) && ZSTD_decompress(raw, f.size, packed, f.kept) == f.size) {
                     memcpy(head, raw, sizeof head), got_head = 1;
-                    if (!base_title && !update_title) npdm_pid = nx2_npdm_program_id(raw, (size_t)f.size);
+                    npdm_pid = nx2_npdm_program_id(raw, (size_t)f.size);
                 }
                 nx2_big_free(raw), nx2_big_free(packed);
             } else if (f.codec == 2 && f.size >= sizeof head && f.size <= (1u << 20) && f.kept && f.kept <= (2u << 20)) {
                 u8 *scratch = nx2_big_alloc(NX2_LZ4B_MAX_BLOCK, 0), *raw = nx2_big_alloc(f.size, 0);
                 if (scratch && raw && !nx2_lz4b_read_whole(lz4b_nup_read, NULL, f.at, f.kept, raw, f.size, scratch)) {
                     memcpy(head, raw, sizeof head), got_head = 1;
-                    if (!base_title && !update_title) npdm_pid = nx2_npdm_program_id(raw, (size_t)f.size);
+                    npdm_pid = nx2_npdm_program_id(raw, (size_t)f.size);
                 }
                 nx2_big_free(raw), nx2_big_free(scratch);
             }
@@ -2086,6 +2086,14 @@ int nx2_game_open(const char *path) {
         if (!nx2_compat && nup.nsp && (title >> 56) == 0x01 && strcmp(no, "off")) {
             nx2_compat = 1;
             nx2_log("[game] a Switch game's NSP or unpacked folder (%016x): run with the Switch 2's code for Switch games\n", title);
+        }
+        // (NUPlay: a NUP file can hold a Switch game too. By the program's own main.npdm, not the packages' titles: a Switch 2
+        // Edition's may be under the Switch game's title. Started as a Switch 2 game, Super Mario Bros. Wonder's Switch program
+        // ended itself right after its first file; log, 2026-12-30)
+        if (!nx2_compat && !nup.nsp && nx2_switch_program(npdm_pid) && strcmp(no, "off")) {
+            nx2_compat = 1;
+            nx2_log("[game] this NUP file has a SWITCH game's program (%016x), not a Switch 2 game's or Edition's: run with the Switch 2's "
+                    "code for Switch games (game.cfg compat=off leaves it out)\n", npdm_pid);
         }
         if (nx2_compat && !strcmp(no, "off")) nx2_compat = 0, nx2_log("[game] game.cfg compat=off\n");
     }
