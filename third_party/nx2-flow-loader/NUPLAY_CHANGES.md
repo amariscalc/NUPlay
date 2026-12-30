@@ -13,3 +13,15 @@ Only what the loader is built from is here. What NUPlay changed (December 2026):
 - the version says `0.3.2-nuplay` (`tools/build_loader.py`).
 
 No file of Nintendo's, and no key, is part of it.
+
+Since December 30, 2026 NUPlay starts Switch 2 games with it too (before, with a loader 0.3.1 of its own file). For them, taken
+from [N Launcher](https://github.com/davidkalil10/n-launcher)'s `tools/runtime_patches.py` (David Kalil) and written again for this
+version:
+
+- Mario Kart World: its SDK's heap is made larger before the one block of 7206 MB it asks for (`loader.c`; first found by
+  [S2-Loader](https://github.com/flex36ty/S2-Loader), flex36ty, MIT);
+- a NUP file with two programs (a Switch 2 Edition's): the Switch 2's goes over the Switch's, and a higher program number over a
+  lower one (`game.c`, `title_rank`);
+- Hyrule Warriors: Age of Imprisonment and ELDEN RING, one build of each: less memory for their graphics (`game.c`);
+- Kirby and the Forgotten Land's Switch 2 Edition is told of 8960 MB, and Drag x Drive of 8192 (`main.c`);
+- Red Dead Redemption's questions about paths of its saved data are answered (`gl2.c`).

@@ -102,6 +102,14 @@ Shows the Switch 2 cartridge that is in the console and dumps it to a NUP file i
 - The file has the cartridge's version. To include an update installed on the console, open hbmenu over that same game before dumping it. DLC is not included.
 - Switch 1 cartridges can't be dumped here. If something fails, the details are in `/switch/NUPlay/dump-log.txt`.
 
+## Copy of the NAND
+
+**Settings, Copy of the NAND** keeps the console's internal memory in `/NAND/<date>/` on the SD card. It only reads it, and it can't put it back. The essential part (startup and calibration) takes less than 100 MB; the whole copy, about as much as the console has ever held. What was never used is skipped, and the rest goes in parts under 4 GB, each checked after it is written.
+
+- It can be stopped and gone on with later. If the card fills up, move the finished parts to a computer and go on.
+- To check it on a computer: `shasum -a 256 -c SHA256SUMS`. To join its parts: `zstd -dc USERDATA.*.zst > USERDATA.bin` (238 GiB).
+- The main partition is encrypted with keys that stay in the console. Don't share the copy: it is your console's only.
+
 ## Memory for Switch 2 games
 
 A Switch 2 game has the graphics and system memory of the title Aurora is open over, and some close as they start for lack of it. Aurora's icon on the HOME menu already asks for enough. From hbmenu, Aurora tells you when a game may lack memory and can prepare the Switch 2 game it is open over; close that game and open it again, once for each. It writes `/kaihen/contents/<title id>/exefs/main.npdm`, which also counts when you play that game normally with kaiHEN: delete that file to undo it.

@@ -65,7 +65,7 @@ c.run('add'); shutil.rmtree(c.d / 'home/nand'); assert c.run('add')[0] == 'added
 # a donor that asks for no memory of the system's
 c = Card(); f = c.d / f'programs/{GAME}/main.npdm'; b = bytearray(f.read_bytes()); b[0x0c] = 7; struct.pack_into('<II', b, 0x10, 48 << 20, 0)
 f.unlink(); f.write_bytes(b); assert c.run('add') == ('added', 'Demo Game')
-raws = [x.read_bytes() for x in (c.d / 'home/nand/contents').iterdir()]; assert [room(x) for x in raws if b'SW2FWD01' in x] == [(0x37, 320, 24)]
+raws = [x.read_bytes() for x in (c.d / 'home/nand/contents').iterdir()]; assert [room(x) for x in raws if b'SW2FWD01' in x] == [(0x37, 320, 64)]
 assert (c.home / f'hosts/{GAME}/main.npdm').read_bytes() == b  # (the donor's permissions are kept as they are)
 # what is missing
 c = Card(); (c.d / 'sd/switch/prod.keys').unlink(); assert c.run('add')[0] == 'nokeys'; clean(c, 'nokeys')

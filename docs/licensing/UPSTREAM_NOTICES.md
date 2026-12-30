@@ -26,12 +26,19 @@ https://github.com/Olmectron/nx2-flow, pinned commit 189e85fd9cc8c291eff2ad361f9
 https://github.com/Olmectron/nx2-flow, pinned commit e4f12c1e2d3b2a3b335f58200845f58c4d4df7c5 (loader 0.3.2), in its own folder
 (third_party/nx2-flow-loader, with what NUPlay changed in NUPLAY_CHANGES.md). It is built with nx2-flow's menu/source/usb
 (GPL-2.0-or-later), so the program as a whole is shared under GPL-2.0-or-later. NUPlay writes it to the card and starts it as a
-separate program; it is not linked with NUPlay.
+separate program; it is not linked with NUPlay. It starts the Switch 2 games as well.
+What it does for some of those games comes from N Launcher's tools/runtime_patches.py (https://github.com/davidkalil10/n-launcher,
+MIT, Copyright (c) 2026 David Kalil Braga) and S2-Loader (https://github.com/flex36ty/S2-Loader, MIT): the list is in
+NUPLAY_CHANGES.md. Their license is the MIT text below.
 
 ## Dumping a cartridge (source/v29/dump.h, dump_console.h)
 NUPlay's own code. The NUP file is written from the format's specification (https://github.com/a55uka/nup, SPEC.md, MIT). How the
 console gives a game's files to homebrew was learnt from kaiHEN's documentation, and from YADT (https://github.com/porwao/YADT,
 GPL-3.0) and KaiDump: no code of either is in NUPlay. It uses libkaihen's header (ISC). No key and no game file is part of it.
+
+## Copy of the NAND (source/v29/nand.h)
+NUPlay's own code. Which partitions a Switch 2 lets be read was learnt from cheeky-nands (https://github.com/s8n/cheeky-nands, MIT);
+no code of it is in NUPlay.
 
 ## NUPlay Switch 1 (switch1/nuplay-switch1.nro): nx2-flow's menu code (Olmectron, GPL-2.0-or-later)
 https://github.com/Olmectron/nx2-flow, pinned commit 31751b73660212e32d2559f2358077d3b5b545f7 (release 0.3.2), in its own folder

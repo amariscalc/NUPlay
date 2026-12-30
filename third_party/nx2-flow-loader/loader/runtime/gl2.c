@@ -788,6 +788,61 @@ static u32 read_file_for_sd_saves(u64 *out_read, u64 handle, s64 offset, void *b
 }
 #endif
 
+#ifdef NX2_GAME_MB
+// (NUPlay, from N Launcher: Red Dead Redemption asks what a path of its saved data is after it let that go, and with paths no file
+// can have, and ends when the answer isn't "there is none". The saved data is there again while it asks; such a path isn't found.)
+static char save_name[32];
+static u8 save_user[16];
+static int save_there;
+static u32 save_busy;
+static void save_hold(void) { while (__atomic_exchange_n(&save_busy, 1, __ATOMIC_ACQUIRE)) svcSleepThread(10000); }
+static void save_free(void) { __atomic_store_n(&save_busy, 0, __ATOMIC_RELEASE); }
+static u32 (*real_mount_save)(const char *, const void *);
+static u32 mount_save_noted(const char *name, const void *user) {
+    const u32 rc = real_mount_save(name, user);
+    if (!rc && name && user && strlen(name) < sizeof save_name) {
+        save_hold();
+        strcpy(save_name, name), memcpy(save_user, user, 16), save_there = 1;
+        save_free();
+    }
+    return rc;
+}
+static void (*real_unmount)(const char *);
+static void unmount_noted(const char *name) {
+    save_hold();
+    if (name && save_there && !strcmp(name, save_name)) save_there = 0;
+    save_free();
+    real_unmount(name);
+}
+static u32 (*real_entry_type)(void *, const char *);
+static u32 entry_type(void *out, const char *path) {
+    char clean[512];
+    const char *colon = path ? strchr(path, ':') : NULL;
+    if (!colon || strlen(path) >= sizeof clean) return real_entry_type(out, path);
+    if (strpbrk(colon + 1, ":*?<>|\"")) return 0x202;
+    if (strchr(path, '\\')) {
+        u32 n = 0;
+        for (const char *c = path; *c; c++) {
+            const char x = *c == '\\' ? '/' : *c;
+            if (x != '/' || !n || clean[n - 1] != '/') clean[n++] = x;
+        }
+        clean[n] = 0, path = clean, colon = strchr(path, ':');
+    }
+    const size_t len = colon - path;
+    if (real_mount_save && real_unmount) {
+        save_hold();
+        if (save_name[0] && !save_there && strlen(save_name) == len && !memcmp(path, save_name, len)) {
+            const u32 again = real_mount_save(save_name, save_user), rc = real_entry_type(out, path);
+            if (!again) real_unmount(save_name);
+            save_free();
+            return rc;
+        }
+        save_free();
+    }
+    return real_entry_type(out, path);
+}
+#endif
+
 // A Switch game's performance configuration (nn::oe::SetPerformanceConfiguration): the console's own for a Switch (0x10000 and
 // on, 0x20000 and on) are refused a program in some Switch 2 titles' place (apm answers 0x160a, and the SDK ends the game for it),
 // and taken in others'. They are asked of apm here, not through the SDK: one refused is kept and told back to the game, and the
@@ -934,6 +989,13 @@ void *nx2_override(const char *name) {
         if (!strcmp(name, "_ZN2nn2fs15GetSaveDataSizeEPlS1_RKNS_7account3UidE")) {
             real_get_save_data_size = (u32 (*)(s64 *, s64 *, const void *))nx2_symbol(name);
             if (real_get_save_data_size) return get_save_data_size_watched;
+        }
+        if (nx2_game_title_id >> 56 == 0x04) {
+            if (!strcmp(name, "_ZN2nn2fs13MountSaveDataEPKcRKNS_7account3UidE") && (real_mount_save = (u32 (*)(const char *, const void *))nx2_symbol(name)))
+                return mount_save_noted;
+            if (!strcmp(name, "_ZN2nn2fs7UnmountEPKc") && (real_unmount = (void (*)(const char *))nx2_symbol(name))) return unmount_noted;
+            if (!strcmp(name, "_ZN2nn2fs12GetEntryTypeEPNS0_18DirectoryEntryTypeEPKc") && (real_entry_type = (u32 (*)(void *, const char *))nx2_symbol(name)))
+                return entry_type;
         }
         if (!strcmp(name, "_ZN2nn2fs20ExtendDeviceSaveDataEll"))
             return nx2_extend_device_save_data;
