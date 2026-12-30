@@ -44,7 +44,7 @@ static uint64_t dm_up(uint64_t v){return (v+15)&~15ull;}
 /* ---- the console's part: dm_open (0 no cartridge, 1 opened, -1 dm_why), reading, and the file on the card ---- */
 #define DM_EXEFS_MAX 64
 static struct {char name[64];uint64_t size;} dm_exe[DM_EXEFS_MAX];static int dm_nexe;
-static int dm_open(void);static void dm_shut(void);static int dm_inserted(void);  /* 1, 0, or -1: the console doesn't say */
+static int dm_open(void);static void dm_shut(void);static int dm_inserted(void);  /* 0, a number of the cartridge's, or -1: the console doesn't say */
 static int dm_read(int kind,uint64_t src,uint64_t off,void *b,size_t n);  /* (src: the file's number in dm_exe, or its place in the romfs) */
 static int dm_make(uint64_t size);static int dm_write(uint64_t at,const void *b,size_t n);static int dm_close(void);
 #ifdef HOST_TEST
@@ -258,14 +258,14 @@ static int dm_fits(void){return !space_total||dm_need()<=space_free;}
 static void dm_watch(void){
  if(dm==DM_RUN){dm_tick();return;}
  double t=now();
- if(tab!=DUMP_TAB){if(dm){dm_stop(DM_OFF);dm_inserted_end();}dm_enter=0;return;}
+ if(tab!=DUMP_TAB){if(dm)dm_stop(DM_OFF);dm_enter=0;return;}
  if(!dm){if(!dm_enter)dm_enter=t;if(t-dm_enter>.4){dm_card_in=dm_inserted();dm_tries=0;dm_seen_at=t;dm_begin();}return;}
  if(t-dm_seen_at<1)return;
  dm_seen_at=t;int in=dm_inserted(),was=dm_card_in;dm_card_in=in;
  if(in<0)return;
  if(!in){if(dm!=DM_NOCARD&&dm!=DM_DONE)dm_stop(DM_NOCARD);return;}
- if(!was)dm_tries=0;
- if(was!=1||(dm==DM_NOCARD&&dm_tries<8)){dm_tries++;dm_begin();dm_seen_at=now();}}
+ if(was!=in)dm_tries=0;
+ if(was!=in||(dm==DM_NOCARD&&dm_tries<8)){dm_tries++;dm_begin();dm_seen_at=now();}}
 static void dm_show(void){  /* the game that was dumped, in its list */
  char name[200];snprintf(name,sizeof(name),"%s",ftp_base(dm_to));change_tab(0);content_focus=1;
  for(int i=0;i<narch;i++)if(!strcmp(files[i],name))select_archive(i);

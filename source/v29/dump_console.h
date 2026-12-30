@@ -211,8 +211,12 @@ static int dm_write(uint64_t at,const void *b,size_t n){return dm_ok("write",fsF
 static int dm_close(void){
  if(!dm_out_open)return 1;
  int ok=dm_ok("its size",fsFileSetSize(&dm_out_f,(s64)dm_end));ok=dm_ok("flush",fsFileFlush(&dm_out_f))&&ok;fsFileClose(&dm_out_f);dm_out_open=0;return ok;}
-static FsDeviceOperator dm_dev;static int dm_dev_open;
-static int dm_inserted(void){bool in=false;
- if(!dm_dev_open){if(R_FAILED(fsOpenDeviceOperator(&dm_dev)))return -1;dm_dev_open=1;}
- return R_SUCCEEDED(fsDeviceOperatorIsGameCardInserted(&dm_dev,&in))?in:-1;}
-static void dm_inserted_end(void){if(dm_dev_open)fsDeviceOperatorClose(&dm_dev);dm_dev_open=0;}
+/* Whether there is a cartridge, and which: from the console's list of its games. Never from fsp-srv's device operator: the Switch 2
+ * doesn't have the Switch 1's commands for the slot, and hangs up on whoever asks, which here is the session the SD card is on. */
+static int dm_inserted(void){
+ static NcmApplicationContentMetaKey k;NcmContentMetaDatabase db;s32 total=0,n=0;int in=0;
+ if(R_FAILED(ncmInitialize()))return -1;
+ if(R_SUCCEEDED(ncmOpenContentMetaDatabase(&db,NcmStorageId_GameCard))){
+  if(R_SUCCEEDED(ncmContentMetaDatabaseListApplication(&db,&total,&n,&k,1,NcmContentMetaType_Application))&&n>0)in=1|(int)((k.application_id>>8)&0x3ffffffe);
+  ncmContentMetaDatabaseClose(&db);}
+ ncmExit();return in;}
