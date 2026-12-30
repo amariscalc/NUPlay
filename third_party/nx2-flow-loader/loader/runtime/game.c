@@ -33,6 +33,7 @@
 #include "nupparts.h"  // (a NUP file kept in parts, for a card that takes no file of 4 GB)
 #include "nup_toc.h"   // (the table of contents held to its own size, before anything is read through it)
 #include "nup_title.h"
+#include "nup_upgrade.h"  // (a Switch 2 Edition's upgrade pack, told from other add-on content)
 #include "keep.h"
 #include "pace.h"
 #include "xmod.h"      // (a mod's static hooks: the ways out of main's code)
@@ -131,6 +132,7 @@ static struct {
     const u8 *packages, *dirs, *files, *pool;
     int nsp;     // (an NSP read in place, nsp.c: its table made in memory, its reads there)
     int remote;  // (a file of a USB drive or a PC: remote.c's number for it + 1)
+    Nx2NupLayout layout;
 } nup;
 static u32 nup_lock;
 int nx2_nsp_named(const char *path);
@@ -309,6 +311,7 @@ table:;
         nx2_log("[game] its table of contents doesn't hold together (%u packages, %u folders, %u files)\n", (u64)n, lay.ndirs, lay.nfiles);
         return -1;
     }
+    nup.layout = lay;
     nup.ndirs = lay.ndirs, nup.nfiles = lay.nfiles, nup.pool_size = lay.pool_size, nup.children_at = lay.children_at;
     nup.packages = nup.toc + 0x30, nup.dirs = nup.toc + lay.dirs_at, nup.files = nup.toc + lay.files_at, nup.pool = nup.toc + lay.pool_at;
     if (nx2_nup_entries_ok(nup.toc, nup.toc_size, &lay)) {
@@ -1931,12 +1934,39 @@ int nx2_nup_meta_startup_user_account(const u8 *meta, u64 meta_size, int first_f
 // the game itself (04...001). The Switch 2's goes over the Switch's, and a higher program number over a lower one, before a
 // package's kind and version are looked at.)
 static u32 title_rank(u64 title) { return (title >> 56) == 0x04 ? 0x10u | (u32)(title & 0xF) : (u32)(title & 0xF); }
+// (NUPlay: the program's own id, out of its main.npdm; 0 when the package has none or it can't be read)
+static u64 package_program(const Package *p) {
+    const s64 npdm = p->exefs == NONE ? -1 : nup_find(p->exefs, "main.npdm");
+    if (npdm < 0) return 0;
+    const NupFile f = nup_file((u64)npdm);
+    if (f.size < 0x80 || f.size > (1u << 20) || (f.codec && (!f.kept || f.kept > (2u << 20)))) return 0;
+    u8 *raw = nx2_big_alloc(f.size, 0), *packed = NULL;
+    int ok = 0;
+    if (raw && !f.codec) ok = !nup_read(f.at, raw, f.size);
+    else if (raw && f.codec == 1) {
+        packed = nx2_big_alloc(f.kept, 0);
+        ok = packed && !nup_read(f.at, packed, f.kept) && ZSTD_decompress(raw, f.size, packed, f.kept) == f.size;
+    } else if (raw && f.codec == 2) {
+        packed = nx2_big_alloc(NX2_LZ4B_MAX_BLOCK, 0);
+        ok = packed && !nx2_lz4b_read_whole(lz4b_nup_read, NULL, f.at, f.kept, raw, f.size, packed);
+    }
+    const u64 id = ok ? nx2_npdm_program_id(raw, (size_t)f.size) : 0;
+    nx2_big_free(packed), nx2_big_free(raw);
+    return id;
+}
+// (NUPlay: a package's place among the others by its program where that is a Switch 2 one, whatever title the package was given: a
+// Switch 2 Edition's two programs can both be under the application's)
+static u32 package_rank(const Package *p) {
+    const u32 by_title = title_rank(p->title);
+    const u64 program = nup.npackages > 1 && !nup.nsp ? package_program(p) : 0;
+    return (program >> 56) == 0x04 && title_rank(program) > by_title ? title_rank(program) : by_title;
+}
 
 // 0: the game of this NUP file is ready to be started: its modules unpacked, its files' image made, its folder there.
 int nx2_game_open(const char *path) {
     if (nup_open(path)) return -1;
     // the packages that make the game: its own, then its updates by their versions; and any add-on content (kind 2) by index and version
-    u32 layers[16], count = 0;
+    u32 layers[16], ranks[16], count = 0;
     u32 aoc_pkgs[NX2_AOC_MAX * 2], aoc_pkg_count = 0;
     u64 base_title = 0, update_title = 0;
     u32 update_title_ver = 0;
@@ -1945,15 +1975,15 @@ int nx2_game_open(const char *path) {
         if (p.kind <= 1) {
             if (count >= 16) continue;
             u32 at = count++;
-            const u32 rank = title_rank(p.title);
+            const u32 rank = title_rank(p.title), place = package_rank(&p);
             for (; at; at--) {  // (kept in order: the game first, an update after any of an earlier version)
                 const Package before = nup_package(layers[at - 1]);
-                const u32 before_rank = title_rank(before.title);
-                if (before_rank < rank) break;
-                if (before_rank == rank && (before.kind < p.kind || (before.kind == p.kind && before.version <= p.version))) break;
-                layers[at] = layers[at - 1];
+                const u32 before_rank = ranks[at - 1];
+                if (before_rank < place) break;
+                if (before_rank == place && (before.kind < p.kind || (before.kind == p.kind && before.version <= p.version))) break;
+                layers[at] = layers[at - 1], ranks[at] = ranks[at - 1];
             }
-            layers[at] = k;
+            layers[at] = k, ranks[at] = place;
             if (!p.kind && p.title && (!base_title || rank > title_rank(base_title))) base_title = p.title;
             else if (p.kind == 1 && p.title && (!update_title || rank > title_rank(update_title) || (rank == title_rank(update_title) && p.version >= update_title_ver)))
                 update_title = p.title, update_title_ver = p.version;
@@ -2280,6 +2310,23 @@ int nx2_game_open(const char *path) {
             nx2_log("[game] control.nacp: save data %u KB, journal %u KB, startup_user_account %d\n", (u64)nx2_game_save_data_size >> 10, (u64)nx2_game_save_journal_size >> 10, (s64)nx2_game_startup_user_account);
     }
 
+    // (NUPlay: a Switch 2 Edition's upgrade pack, nup_upgrade.h: which add-on content it is, 0 when there is none to lay. game.cfg's
+    // "upgrade": "off" leaves it to the game alone; "dlc=off" leaves it out as any other)
+    u32 upgrade = 0;
+    if (aoc_pkg_count && nx2_edition_program(npdm_pid)) {
+        char no[8], dlc[8];
+        setting("upgrade", no, sizeof no);
+        setting("dlc", dlc, sizeof dlc);
+        for (u32 k = 0; k < aoc_pkg_count && !upgrade; k++) {
+            const Package p = nup_package(aoc_pkgs[k]);
+            if (p.romfs != NONE && nx2_nup_upgrade_pack(nup.toc, &nup.layout, p.romfs)) upgrade = (u32)(p.title & 0xFFF);
+        }
+        if (upgrade && (!strcmp(no, "off") || !strcmp(dlc, "off"))) {
+            nx2_log("[game] the upgrade pack (add-on content %u) isn't laid over the game's files: game.cfg says so\n", (u64)upgrade);
+            upgrade = 0;
+        } else if (!upgrade) nx2_log("[game] a Switch 2 Edition's program, and none of its add-on content is its upgrade pack\n");
+    } else if (nx2_edition_program(npdm_pid) && !nup.nsp)
+        nx2_log("[game] a Switch 2 Edition's program with no add-on content in the NUP file: its upgrade pack has to be in the game's own files\n");
     // the files: each package's over the ones before, then the user's own folder
     {
         u32 max_dirs = 1, max_files = 0;
@@ -2304,6 +2351,17 @@ int nx2_game_open(const char *path) {
         }
         nx2_log("[game] files: %u of %s (version %u)%s\n", (u64)(roms[0].replaced + roms[0].added), p.kind ? "an update" : "the game", (u64)p.version,
                 roms[0].replaced ? ", some in place of earlier ones" : "");
+    }
+    for (u32 k = 0; k < aoc_pkg_count && upgrade; k++) {  // (in their order: a later version of the pack over an earlier one)
+        const Package p = nup_package(aoc_pkgs[k]);
+        if ((u32)(p.title & 0xFFF) != upgrade || p.romfs == NONE) continue;
+        roms[0].replaced = roms[0].added = 0;
+        if (lay_nup(&roms[0], p.romfs, 0, 0)) {
+            nx2_log("[game] the files of the upgrade pack (package %u) couldn't be listed (no memory, or a table that doesn't hold together)\n", (u64)aoc_pkgs[k]);
+            return -1;
+        }
+        nx2_log("[game] files: %u of the Switch 2 upgrade pack %x (version %u) over the game's: %u in place of the game's, %u more\n",
+                (u64)(roms[0].replaced + roms[0].added), p.title, (u64)p.version, (u64)roms[0].replaced, (u64)roms[0].added);
     }
     {  // (game.cfg cores=wide: a Switch game made for three cores given the Switch 2's six; svc.c. The overlay switches it too.)
         char said[8];

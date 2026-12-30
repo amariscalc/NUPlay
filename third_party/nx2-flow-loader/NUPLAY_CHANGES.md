@@ -35,3 +35,7 @@ free (`memory_said.h`, `main.c`, `peek.c`); `memory=` in `game.cfg` still says o
 
 After a fault, `crash.txt` also has the registers and the callers from the console's report of it, and nothing else of that report
 (`fault_said.h`, `erpt.c`).
+
+A Switch 2 Edition's upgrade pack (add-on content with `System/AocUpgradeVersion.txt`) is laid over the game's files when the NUP file
+has the Edition's Switch 2 program (`nup_upgrade.h`, `game.c`); `upgrade=off` in `game.cfg` leaves it out. That program goes over the
+Switch's whatever title its package was given. Not tried with a whole NUP file yet.
