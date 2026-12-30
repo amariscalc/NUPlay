@@ -75,6 +75,7 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Home · <kbd>+</kbd> Exit Aurora |
 | Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
+| Dump game | <kbd>A</kbd> Dump · <kbd>B</kbd> Cancel while it dumps |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
 | Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips), renderer and [NUPlay's icon on the HOME menu](home-icon/README.md) · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
 
@@ -93,6 +94,21 @@ The apps for YouTube, video, music and radio that are on the card, each with its
 - <kbd>A</kbd> opens a folder, <kbd>B</kbd> goes up, <kbd>X</kbd> uses the chosen folder and <kbd>Y</kbd> goes back to the usual one. The folder you choose is read in place of the usual one, and no game is moved. Saves, states and BIOS files stay in `/switch/GAMES/emulators/`.
 - <kbd>-</kbd> opens the options: new folder, copy, cut, paste and delete. Deleting and overwriting ask first, and a copy can be cancelled. There is no recycle bin.
 - The folders of the system and of kaiHEN, and those Aurora needs, can't be deleted or changed there. Names with accents are not listed by the console.
+
+## Dump game
+
+Shows the Switch 2 cartridge that is in the console and dumps it to a NUP file in your Switch 2 folder, ready to play from Aurora without the cartridge. Only for your own cartridges and your own use.
+
+- The file has the cartridge's version. To include an update installed on the console, open hbmenu over that same game before dumping it. DLC is not included.
+- Switch 1 cartridges can't be dumped here. If something fails, the details are in `/switch/NUPlay/dump-log.txt`.
+
+## Memory for Switch 2 games
+
+A Switch 2 game has the graphics and system memory of the title Aurora is open over, and some close as they start for lack of it. Aurora's icon on the HOME menu already asks for enough. From hbmenu, Aurora tells you when a game may lack memory and can prepare the Switch 2 game it is open over; close that game and open it again, once for each. It writes `/kaihen/contents/<title id>/exefs/main.npdm`, which also counts when you play that game normally with kaiHEN: delete that file to undo it.
+
+## Switch 1 games without a donor (experimental)
+
+In a Switch 1 game's options, **Mode: direct (test)** starts its NSP or XCI as it is, without unpacking it or using an installed game in its place. It needs your own `/switch/prod.keys`, and only 64-bit games work. The donor stays the usual mode.
 
 ## Transfer
 
@@ -171,6 +187,8 @@ Thanks to the emulator teams above and the contributors to libounce, ounce-devki
 | [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
 
 These apps are the work of their authors and are not included in Aurora.
+
+**Switch 1 games started directly** · with the game loader of [NX2 Flow](https://github.com/Olmectron/nx2-flow) by Olmectron, [with changes](third_party/nx2-flow-loader/NUPLAY_CHANGES.md).
 
 **Icon on the HOME menu** · made with [SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) by Hinoaaaaaf212, SW2 NRO Forwarder by ImDella and nxflow_home by viejunerd (GPL-2.0), and ounce-hbloader (ISC). The changed sources are in [home-icon](home-icon/README.md).
 
