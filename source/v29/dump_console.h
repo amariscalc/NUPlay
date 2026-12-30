@@ -144,7 +144,7 @@ static void dm_about(const DmContent *c,u64 program){
 /* a mod kaiHEN lays over the game would go in as if it were its own */
 static int dm_modded(u64 id){
  static const char *const part[]={"exefs","exefs.nsp","romfs","romfs.bin"};struct stat st;char p[200];
- for(int i=0;i<4;i++){snprintf(p,sizeof(p),SD_PREFIX "/kaihen/contents/%016" PRIx64 "/%s",(uint64_t)id,part[i]);if(!stat(p,&st)){dm_log("a mod: %s",p);return 1;}}
+ for(int i=0;i<4;i++){snprintf(p,sizeof(p),SD_PREFIX "/kaihen/contents/%016" PRIx64 "/%s",(uint64_t)id,part[i]);if(!stat(p,&st)&&(i||!mem_only(id))){dm_log("a mod: %s",p);return 1;}}
  return 0;}
 static int dm_no(const char *why){snprintf(dm_why,sizeof(dm_why),"%s",why);return -1;}
 static int dm_nope(const char *fmt){char s[300];snprintf(s,sizeof(s),fmt,dm_code());return dm_no(s);}
@@ -175,7 +175,8 @@ static int dm_open(void){
  if(joined&&!dm_romfs_open(&newer,1)){joined=0;if(dm_data_open)fsStorageClose(&dm_data_st);dm_data_open=0;}
  dg.id=prog.program;dg.joined=joined;dg.version=joined?update.key.version:base.key.version;dg.left_out=updated&&!joined?update.key.version:0;
  if(!joined&&!dm_romfs_open(&prog,0))return dm_nope(T("The game's data could not be opened (%s)."));
- if(!dm_exefs_open(joined?&newer:&prog,NcmStorageId_GameCard,app,updated))return dm_nope(T("The game's program could not be opened (%s)."));
+ mem_aside(prog.program,1);int opened=dm_exefs_open(joined?&newer:&prog,NcmStorageId_GameCard,app,updated);mem_aside(prog.program,0);
+ if(!opened)return dm_nope(T("The game's program could not be opened (%s)."));
  if(!dm_exefs_list())return dm_nope(T("The game's program could not be read (%s)."));
  if((joined&&dm_control(&update,newer.offset,&ctrl))||dm_control(&base,prog.offset,&ctrl))dm_about(&ctrl,prog.program);
  char npdm[]="main.npdm";dg.npdm=dm_whole(&dm_code_fs,npdm,0x100000,&dg.npdm_n);

@@ -53,6 +53,8 @@ for f in (c.d / 'home/nand/contents').iterdir():
 assert set(kinds) == {0, 1, 2}
 at = kinds[0].find(b'SW2FWD01'); assert at > 0
 assert kinds[0][at + 8:].split(b'\0')[0] == b'sdmc:/switch/NUPlay/NUPlay.nro' and kinds[0][at + 520:].split(b'\0')[0] == b'"sdmc:/switch/NUPlay/NUPlay.nro"'
+def room(raw): m = raw.find(b'META'); assert m > 0; return raw[m + 0x0c], *(x >> 20 for x in struct.unpack_from('<II', raw, m + 0x10))
+assert room(kinds[0]) == (0x37, 320, 64)  # (the donor's own, where it asks for more)
 assert b'NUPlay Aurora\0' in kinds[2] and b'\xff\xd8\xff' in kinds[2]
 assert c.run('add')[0] == 'added' and c.console() == first
 assert c.run('add', OWN_PROGRAM=APP)[0] == 'open' and c.run('remove', OWN_PROGRAM=APP)[0] == 'open' and c.console() == first
@@ -60,6 +62,11 @@ assert c.run('remove')[0] == 'removed'; clean(c, 'removed'); assert c.run('remov
 # deleted from the HOME menu itself: what it left on the card goes, and it can be put again
 c.run('add'); shutil.rmtree(c.d / 'home/nand'); assert c.run('remove')[0] == 'removed'; clean(c, 'deleted from HOME')
 c.run('add'); shutil.rmtree(c.d / 'home/nand'); assert c.run('add')[0] == 'added' and c.console() == first
+# a donor that asks for no memory of the system's
+c = Card(); f = c.d / f'programs/{GAME}/main.npdm'; b = bytearray(f.read_bytes()); b[0x0c] = 7; struct.pack_into('<II', b, 0x10, 48 << 20, 0)
+f.unlink(); f.write_bytes(b); assert c.run('add') == ('added', 'Demo Game')
+raws = [x.read_bytes() for x in (c.d / 'home/nand/contents').iterdir()]; assert [room(x) for x in raws if b'SW2FWD01' in x] == [(0x37, 320, 24)]
+assert (c.home / f'hosts/{GAME}/main.npdm').read_bytes() == b  # (the donor's permissions are kept as they are)
 # what is missing
 c = Card(); (c.d / 'sd/switch/prod.keys').unlink(); assert c.run('add')[0] == 'nokeys'; clean(c, 'nokeys')
 c = Card(); assert c.run('add', APPS='0100000000001000=Old Game')[0] == 'nodonor'; assert c.run('add', PROGRAMS=None)[0] == 'nodonor'; clean(c, 'nodonor')

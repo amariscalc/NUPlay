@@ -44,6 +44,7 @@ static uint64_t dm_up(uint64_t v){return (v+15)&~15ull;}
 /* ---- the console's part: dm_open (0 no cartridge, 1 opened, -1 dm_why), reading, and the file on the card ---- */
 #define DM_EXEFS_MAX 64
 static struct {char name[64];uint64_t size;} dm_exe[DM_EXEFS_MAX];static int dm_nexe;
+static int mem_only(uint64_t id);static void mem_aside(uint64_t id,int away);
 static int dm_open(void);static void dm_shut(void);static int dm_inserted(void);  /* 0, a number of the cartridge's, or -1: the console doesn't say */
 static int dm_read(int kind,uint64_t src,uint64_t off,void *b,size_t n);  /* (src: the file's number in dm_exe, or its place in the romfs) */
 static int dm_make(uint64_t size);static int dm_write(uint64_t at,const void *b,size_t n);static int dm_close(void);

@@ -212,6 +212,25 @@ static bool donor_find(Donor *d, char *why, size_t whyn) {
     return ok;
 }
 
+// Room for the games NUPlay opens, which have what the title they are started over asks for in its main.npdm: the memory for graphics
+// (0x10, a limit) and the system's for a program's own mappings (0x14, taken from the title's, so no more than is needed). Many donors
+// ask for little (48 and 0 MB: Ocarina of Time, made for 96 and 24, ended as it started). Nintendo's signature isn't over these numbers.
+#define ROOM_GRAPHICS (320u << 20)
+#define ROOM_SYSTEM (24u << 20)
+static uint32_t word(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static void put_word(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> 8 * i); }
+static void more_room(Donor *d) {
+    uint8_t *m = d->npdm;
+    uint32_t graphics = word(m + 0x10), sys = word(m + 0x14);
+    if (graphics < ROOM_GRAPHICS) put_word(m + 0x10, ROOM_GRAPHICS);
+    if (sys < ROOM_SYSTEM && (m[0x0c] & 0x0f) == 7) {  // (64-bit code in 39 bits of addresses, as every game with system memory)
+        put_word(m + 0x14, ROOM_SYSTEM);
+        m[0x0c] |= 0x30;
+    }
+    app_log("the icon's memory: graphics %u MB (the donor's %u), system %u MB (%u), flags %02x", (unsigned)(word(m + 0x10) >> 20),
+            (unsigned)(graphics >> 20), (unsigned)(word(m + 0x14) >> 20), (unsigned)(sys >> 20), m[0x0c]);
+}
+
 static bool pick_app(uint64_t before, const Donor *d, uint64_t *app, char *err, size_t errn) {
     if (before && before >= d->in.pid_min && before <= d->in.pid_max && home_is_ours(before)) {
         *app = before;
@@ -290,6 +309,7 @@ static void add(const char *menu) {
         goto done;
     }
     if (!pick_app(before, &d, &app, err, sizeof(err))) { result("fail", err); goto done; }
+    more_room(&d);
     if (!whole(WORK_NPDM, d.npdm, d.n)) {
         snprintf(err, sizeof(err), "The SD card can't be written (%s).", vfs_last_error());
         result("fail", err);

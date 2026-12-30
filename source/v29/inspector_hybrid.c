@@ -1187,6 +1187,7 @@ static int media_chosen(void);
 #include "home_icon.h"
 static void select_archive(int i);static void archives_read(void);static void change_tab(int t);
 #include "dump.h"
+#include "memory.h"
 static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
@@ -1194,6 +1195,7 @@ static void bar_for(void){
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
  if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(fold_on){if(fold_n)bar_add(fold_names[fold_pos].name[0]=='/'?T("A Choose"):T("A Open"),A);bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
+ if(mem){if(mem==MEM_DONE||mem==MEM_FAILED)bar_add(T("A Close"),A);else{bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}return;}
  if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
@@ -1342,6 +1344,7 @@ static void draw(void){
  clock_draw();if(pop)pop_draw();
  if(cov)cov_draw();
  if(hi)hi_draw();
+ if(mem)mem_draw();
  bar_for();bar_draw();
 }
 #ifdef UI_PREVIEW
@@ -1403,6 +1406,7 @@ static int run_launch_loader(void){
  if(!run_game_ok){snprintf(run_msg,sizeof(run_msg),T("This NUP can't be run: %s"),T(run_game.why));dirty=1;return 0;}
  if(!envHasNextLoad()){snprintf(run_msg,sizeof(run_msg),"Current loader does not support next-load (start from hbmenu)");dirty=1;return 0;}
  mkdir(LOADER_DIR,0777);mkdir(run_home,0777);
+ if(mem_check(run_nup,run_home,run_port.crash?run_port.crash_time:(time_t)-1))return 0;
  char argv[1200];GameCfg c;int cfg=game_cfg(run_home,run_game.home_hex,&c,1);uint64_t old=game_old_files(run_home,1);
  FILE *rl=fopen(ROOT "/run.log","a");
  if(rl){time_t t=time(NULL);fprintf(rl,"[%lld] game archive=%s folder=%s game.cfg=%s mine=[%s] known=[%s]%s\n",(long long)t,files[selected],run_game.home_hex,cfg?"ok":"NOT WRITTEN",c.mine,c.known,old?" (0.31's map and cache removed)":"");}
@@ -1756,6 +1760,7 @@ static int touch_grid(int x,int y,int cols,int step_x,int top,int step_y,int sid
 static uint64_t touch_action(int x,int y){
  if(cov)return cov_touch(x,y);
  if(hi)return hi_touch(x,y);
+ if(mem)return mem_touch(x,y);
  if(dm==DM_RUN){uint64_t b=bar_hit(x,y);return b?b:dm_touch(x,y);}
  if(fold_on)return fold_touch(x,y);
  if(pop)return pop_touch(x,y);
@@ -1870,6 +1875,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
   if((k&HidNpadButton_Plus)&&fop!=FOP_RUN&&dm!=DM_RUN){closing_self=hi_from_icon();input_log(closing_self?"exit: to HOME":"exit: to the loader",0,0,0);break;}
+  if(mem){if(mem_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
   if(hi){if(hi_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
   if(dm==DM_RUN){if(k&HidNpadButton_B)dm_cancel();k=0;}
   dm_watch();
