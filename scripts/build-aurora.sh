@@ -16,7 +16,7 @@ set -eo pipefail
 mkdir -p /work/{reports-v29,third_party,build-emu/multicore}
 cd /work
 cp -a /src/{source,AuroraExtras,home-icon,Makefile.hybrid,VERSION} /src/scripts/{build-nuplay-hybrid.sh,generate.py} .
-cp -a /src/third_party/{stb-nx2,zstd-v1.5.7} third_party/
+cp -a /src/third_party/{stb-nx2,zstd-v1.5.7,nx2-flow-loader} third_party/
 export PATH="/opt/devkitpro/devkitA64/bin:$PATH"
 for id in gb gba md nes saturn snes; do
   for obj in "$id-isolated.o" "frontend_$id.o"; do
@@ -35,6 +35,9 @@ test -s "$z/zstddeclib.c"
 rm -rf home-icon/build home-icon/loader/build
 make -C home-icon -j4
 cp home-icon/build/nuplay-home.nro .
+# nx2-flow's game loader, with NUPlay's folders: it starts Switch 1 games directly.
+python3 third_party/nx2-flow-loader/loader/tools/build_loader.py --out /work/direct >/dev/null
+cp /work/direct/nx2-game.nro nuplay-direct.nro
 export VERSION=$(cat VERSION)
 python3 generate.py
 cd /out

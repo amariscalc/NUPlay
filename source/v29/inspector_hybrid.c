@@ -591,6 +591,7 @@ static char ns1_status[200];
 #define NS1_LEFT ROOT "/switch1/put-back-left.txt"
 static int ns1_have,ns1_wait;
 static void ns1_refresh_ui(void){ns1_refresh(NS1_DIR);ns1_reset_art();ns1_status[0]=0;struct stat st;ns1_have=!stat(NS1_NRO,&st)&&S_ISREG(st.st_mode);ns1_wait=!stat(NS1_LEFT,&st);}
+#include "direct.h"
 
 #define SWITCH1_TAB 10
 #define HOME_TAB 11
@@ -1195,7 +1196,7 @@ static void bar_for(void){
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
  else if(tab==HOME_TAB){if(home_n[home_row]){bar_add(T("A Play"),A);bar_add(T("X Options"),X);}else bar_add(T("A Games"),A);}
  else if(tab==0){if(narch>0){bar_add(T("A Open"),A);bar_add(T("- Play"),M);bar_add(T("X Options"),X);}bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
- else if(tab==SWITCH1_TAB){if(ns1_have&&ns1_count)bar_add(T("A Play"),A);if(ns1_count)bar_add(T("X Options"),X);if(ns1_wait)bar_add(T("- Put back"),M);bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
+ else if(tab==SWITCH1_TAB){if(ns1_count&&(ns1_have||nd_find(ns1_files[ns1_pos])>=0))bar_add(T("A Play"),A);if(ns1_count)bar_add(T("X Options"),X);if(ns1_wait)bar_add(T("- Put back"),M);bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
  else if(tab==5){bar_add(T("A Change"),A);bar_add(T("X Animations"),X);bar_add(T("Y GPU"),Y);bar_add(T("B Home"),B);}
  else if(tab==TRANSFER_TAB){
   bar_add(!xfer_mode?(xfer.on?T("A Stop FTP"):T("A Start FTP")):xfer_row==2?T("A Cancel copy"):mtp_running?T("A Stop MTP"):T("A Start MTP"),A);
@@ -1273,7 +1274,7 @@ static void draw_switch1(void){
   const char *kind=ns1_kind(ns1_files[i]);
   if(ns1_ready[i]&&!ns1_ends(ns1_files[i],".nuplay"))snprintf(s,sizeof(s),T("%s - Ready"),kind);
   else snprintf(s,sizeof(s),"%s",ns1_ready[i]?T("Ready"):kind);
-  badge(x+9,y+GRID_BOX-34,s,ns1_ready[i]?GREEN:WHITE);
+  badge(x+9,y+GRID_BOX-34,nd_find(ns1_files[i])>=0?T("Direct"):s,nd_find(ns1_files[i])>=0?ACCENT:ns1_ready[i]?GREEN:WHITE);
   ns1_title(i,s,sizeof(s));text(x,y+GRID_BOX+27,GRID_BOX+26,s,on?F_BOLD:F_BODY,on?WHITE:MUTED);}
  if(!ns1_count){text(LEFT,170,WIDE,T("No NSP / NSZ / XCI files found"),F_BODY,WHITE);snprintf(v,sizeof(v),T("Copy them to %s/ (whole, or in parts: .001, .002...); your prod.keys to /switch/."),sd_less(fold_now(HOME_SW1)));text(LEFT,204,WIDE,v,F_SMALL,MUTED);}
 }
@@ -1608,7 +1609,8 @@ static int ns1_handoff(const char *play,char *msg,size_t cap){
 }
 static int ns1_launch(int restore){
  if(!restore&&(ns1_pos<0||ns1_pos>=ns1_count)){snprintf(ns1_status,sizeof(ns1_status),"No game selected");return 0;}
- if(!ns1_handoff(restore?NULL:ns1_files[ns1_pos],ns1_status,sizeof(ns1_status)))return 0;
+ int direct=!restore&&nd_find(ns1_files[ns1_pos])>=0;
+ if(!(direct?nd_handoff(ns1_files[ns1_pos],ns1_status,sizeof(ns1_status)):ns1_handoff(restore?NULL:ns1_files[ns1_pos],ns1_status,sizeof(ns1_status)))){dirty=1;return 0;}
  FILE *b=fopen(ROOT "/back-to.txt","w");if(b){fprintf(b,"switch1 %d\n",ns1_pos);fclose(b);}  /* (NUPlay opens there again) */
  {HomeGame h;if(!restore&&home_of_switch1(ns1_pos,&h))home_played(&h);}
  input_log(restore?"switch 1 put-back handoff requested":"switch 1 handoff requested",0,ns1_pos,0);return 1;
@@ -1722,6 +1724,7 @@ static int pop_keys(uint64_t k,int dx,int dy){
   int what=row[pop_pos];
   if(what==POP_PLAY){pop=POP_NONE;return home_play(&pop_game);}
   if(what==POP_COVER){pop=POP_NONE;cov_begin(pop_game.where,pop_game.file,pop_game.name,home_dir(pop_game.where));return 0;}
+  if(what==POP_WAY){nd_set(pop_game.file,nd_find(pop_game.file)<0);return 0;}
   if(what==POP_LOVE){home_love(&pop_game);pop=POP_NONE;if(tab==HOME_TAB)home_refresh();return 0;}
   if(pop_game.where==HOME_SW1&&ns1_put_back_waits()){pop=POP_FAILED;snprintf(pop_why,sizeof(pop_why),"First press - in Switch 1 to put the last game back.");return 0;}
   pop=POP_DELETE;pop_pos=0;return 0;}
@@ -1834,12 +1837,13 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
 #ifndef HOST_TEST
  int power=R_SUCCEEDED(psmInitialize());
 #endif
- home_load(&home_recent);home_load(&home_favs);archives_read();hi_look();change_tab(HOME_TAB);content_focus=1;boot_note();clock_poll();
+ home_load(&home_recent);home_load(&home_favs);nd_load();archives_read();hi_look();change_tab(HOME_TAB);content_focus=1;boot_note();clock_poll();
  int came_back=0;
  {FILE *b=fopen(ROOT "/back-to.txt","r");int sy=0,pos=0;  /* back from an emulator: its list again, on its game */
   if(b){came_back=1;char line[64]="";if(fgets(line,sizeof(line),b)){if(sscanf(line,"emulators %d %d",&sy,&pos)==2&&sy>=0&&sy<EMU_SYSTEMS){emu_sys=sy;emu_pos=pos;change_tab(EMU_TAB);content_focus=1;}
    else if(sscanf(line,"switch1 %d",&pos)==1){change_tab(SWITCH1_TAB);if(pos>=0&&pos<ns1_count)ns1_pos=pos;content_focus=1;}}fclose(b);remove(ROOT "/back-to.txt");
-   if(!strncmp(line,"homeicon",8)){change_tab(5);content_focus=1;hi_back();}}}  /* ("home": it is there already) */  /* (and from a Switch game) */
+   if(!strncmp(line,"homeicon",8)){change_tab(5);content_focus=1;hi_back();}}  /* ("home": it is there already) */  /* (and from a Switch game) */
+  int at=0;char why[200];ns1_refresh_ui();if(nd_back(&at,why,sizeof(why))){change_tab(SWITCH1_TAB);content_focus=1;ns1_pos=at;snprintf(ns1_status,sizeof(ns1_status),"%s",why);}}  /* (a game started directly that couldn't start) */
  input_log("ready",0,0,0);
  if(!motion||came_back)input_log(came_back?"no intro: back from a game":"no intro: animations off",0,0,0);
  uint64_t previous=motion&&!came_back?intro_run():0,previous_dirs=0;  /* (no opening on the way back from a game) */

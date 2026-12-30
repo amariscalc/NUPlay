@@ -30,6 +30,7 @@ developed by independent open-source projects.
 | SeedSwap 1.13.0 (Hinoaaaaaf212), changed | NUPlay's icon on the HOME menu, GPL-2.0-only |
 | SW2 NRO Forwarder (ImDella) and nxflow_home (viejunerd) | NUPlay's icon on the HOME menu, GPL-2.0-only |
 | ounce-hbloader, changed | The program inside that icon, ISC |
+| nx2-flow's game loader 0.3.2 (Olmectron), changed | Starts Switch 1 games directly (experimental), MIT, with GPL-2.0-or-later USB code |
 | RetroArch | External emulation frontend |
 | libounce | Nintendo Switch 2 homebrew development |
 | ounce-mtp | USB MTP file transfers |

@@ -22,6 +22,12 @@ https://github.com/Olmectron/nx2-flow, pinned commit 189e85fd9cc8c291eff2ad361f9
   is part of NUPlay Switch 1, a program of its own (below).
 - NUPlay itself does not link the loader. It starts it through hbmenu's next-load API, with the arguments the loader's docs/layout.md describes.
 
+## Switch 1 games started directly (nuplay-direct.nro, inside NUPlay.nro): nx2-flow's game loader (Olmectron, MIT)
+https://github.com/Olmectron/nx2-flow, pinned commit e4f12c1e2d3b2a3b335f58200845f58c4d4df7c5 (loader 0.3.2), in its own folder
+(third_party/nx2-flow-loader, with what NUPlay changed in NUPLAY_CHANGES.md). It is built with nx2-flow's menu/source/usb
+(GPL-2.0-or-later), so the program as a whole is shared under GPL-2.0-or-later. NUPlay writes it to the card and starts it as a
+separate program; it is not linked with NUPlay.
+
 ## NUPlay Switch 1 (switch1/nuplay-switch1.nro): nx2-flow's menu code (Olmectron, GPL-2.0-or-later)
 https://github.com/Olmectron/nx2-flow, pinned commit 31751b73660212e32d2559f2358077d3b5b545f7 (release 0.3.2), in its own folder
 (third_party/nx2-flow-s1: the game loader's pin above is unchanged).
