@@ -21,3 +21,4 @@ static int dm_read(int kind,uint64_t src,uint64_t off,void *b,size_t n){
 static int dm_make(uint64_t size){(void)size;return (dm_out_f=fopen(dm_part,"wb+"))!=NULL;}
 static int dm_write(uint64_t at,const void *b,size_t n){return !fseeko(dm_out_f,(off_t)at,SEEK_SET)&&fwrite(b,1,n,dm_out_f)==n;}
 static int dm_close(void){int ok=1;if(dm_out_f){if(dm_end)ok=!fflush(dm_out_f)&&!ftruncate(fileno(dm_out_f),(off_t)dm_end);if(fclose(dm_out_f))ok=0;}dm_out_f=NULL;return ok;}
+static int dm_test_in=1;static int dm_inserted(void){return dm_test_in;}static void dm_inserted_end(void){}

@@ -211,3 +211,8 @@ static int dm_write(uint64_t at,const void *b,size_t n){return dm_ok("write",fsF
 static int dm_close(void){
  if(!dm_out_open)return 1;
  int ok=dm_ok("its size",fsFileSetSize(&dm_out_f,(s64)dm_end));ok=dm_ok("flush",fsFileFlush(&dm_out_f))&&ok;fsFileClose(&dm_out_f);dm_out_open=0;return ok;}
+static FsDeviceOperator dm_dev;static int dm_dev_open;
+static int dm_inserted(void){bool in=false;
+ if(!dm_dev_open){if(R_FAILED(fsOpenDeviceOperator(&dm_dev)))return -1;dm_dev_open=1;}
+ return R_SUCCEEDED(fsDeviceOperatorIsGameCardInserted(&dm_dev,&in))?in:-1;}
+static void dm_inserted_end(void){if(dm_dev_open)fsDeviceOperatorClose(&dm_dev);dm_dev_open=0;}
