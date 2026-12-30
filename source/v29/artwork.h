@@ -1,3 +1,4 @@
+#include <strings.h>
 /* Native metadata and artwork reader. No filesystem extraction. */
 #define ART_CAP (4u*1024u*1024u)
 #define ART_EDGE 2048
@@ -35,6 +36,29 @@ typedef struct {char title[128],publisher[96],display[32],buildid[65];uint64_t i
 static void meta_text(char *d,size_t cap,const uint8_t *s,size_t n){if(!n||n>=cap)return;for(size_t i=0;i<n;i++)if(s[i]<32||s[i]==127)return;memcpy(d,s,n);d[n]=0;}
 static int image_magic(const uint8_t *b,size_t n){return (n>=2&&b[0]==255&&b[1]==216)||(n>=8&&!memcmp(b,"\x89PNG\r\n\x1a\n",8));}
 static void meta_image(Artwork *a,const uint8_t *b,size_t n){if(a->art||!image_magic(b,n))return;int w=0,h=0;unsigned char *v=image_decode(b,n,&w,&h);if(!v)return;int edge=w<h?w:h,ox=(w-edge)/2,oy=(h-edge)/2;for(int y=0;y<THUMB;y++)for(int x=0;x<THUMB;x++){size_t i=((size_t)(oy+y*edge/THUMB)*w+ox+x*edge/THUMB)*4;const unsigned char *q=v+i;a->pixels[y*THUMB+x]=(uint32_t)q[0]|((uint32_t)q[1]<<8)|((uint32_t)q[2]<<16)|((uint32_t)q[3]<<24);}a->art=1;image_free(v);}
+/* the localized icons' record (type 0x000A): a language's tag (a byte of length before it) and its image (its size before it), one after the
+ * other: the American English one, else the first that can be shown */
+static void meta_icons(Artwork *a,const uint8_t *b,size_t n){
+ for(int pass=0;pass<2&&!a->art;pass++)for(size_t p=0;p<n&&!a->art;){
+  size_t tag=b[p++];if(tag>n-p||n-p-tag<4)break;
+  const uint8_t *t=b+p;p+=tag;uint32_t k=le32(b+p);p+=4;if(k>n-p)break;
+  if(pass||(tag==5&&!strncasecmp((const char*)t,"en-us",5)))meta_image(a,b+p,k);
+  p+=k;}}
+/* a package's own facts. words: its name, maker and version too, where none is known yet */
+static void meta_block(Artwork *a,const uint8_t *m,uint32_t ms,int words){
+ int meta=-1;for(size_t p=0;p+8<=ms;){unsigned typ=m[p]|((unsigned)m[p+1]<<8);uint32_t k=le32(m+p+4);p+=8;if(k>ms-p)break;if(meta<0&&k>=4&&!memcmp(m+p,"META",4))meta=(int)typ;p+=k;}
+ /* (the control data, NACP, is the entry after the program's description, META: nx2-flow's menu, nup.cpp; its languages at 0x302C) */
+ int zero=meta==0;if(meta<0)meta=0;
+ for(size_t p=0;p+8<=ms;){unsigned typ=m[p]|((unsigned)m[p+1]<<8);uint32_t k=le32(m+p+4);p+=8;if(k>ms-p)break;const uint8_t *b=m+p;
+  if(words&&!a->langs&&(int)typ==meta+1&&k>=0x3030)a->langs=le32(b+0x302C)&0x3FFFF;
+  if((typ==2||typ==3||typ==4)&&image_magic(b,k))meta_image(a,b,k);
+  else if(words&&typ==4&&!a->display[0])meta_text(a->display,sizeof(a->display),b,k);
+  else if(words&&typ==5&&!a->title[0])meta_text(a->title,sizeof(a->title),b,k);
+  else if(words&&typ==6&&!a->publisher[0])meta_text(a->publisher,sizeof(a->publisher),b,k);
+  else if(words&&typ==7&&k==32&&!a->buildid[0]){for(unsigned j=0;j<32;j++)snprintf(a->buildid+j*2,3,"%02x",b[j]);}
+  p+=k;}
+ for(size_t p=0;!a->art&&p+8<=ms;){unsigned typ=m[p]|((unsigned)m[p+1]<<8);uint32_t k=le32(m+p+4);p+=8;if(k>ms-p)break;if(typ==(zero?9u:10u))meta_icons(a,m+p,k);p+=k;}}
+#define META_CAP (16u*1024u*1024u)  /* (an icon for each language can be there) */
 static int artwork_read(const char *path,Artwork *a){
  memset(a,0,sizeof(*a));FILE *f=fopen(path,"rb");if(!f)return 0;uint8_t h[128],digest[32],*toc=NULL,*m=NULL;int ok=0;Hash hash;
  if(fseeko(f,0,SEEK_END))goto end;
@@ -45,13 +69,12 @@ static int artwork_read(const char *path,Artwork *a){
  const uint8_t *r=toc+48;for(uint32_t i=0;i<pk;i++)if(toc[48+(uint64_t)i*64+24]==0){r=toc+48+(uint64_t)i*64;break;}
  if(r[24]>=5)goto end;
  a->id=le64(r);a->size=size;a->packages=pk;a->version=le32(r+20);a->kind=r[24];a->standalone=r[25]&1;a->ok=1;ok=1;
- uint64_t pos=le64(r+32);uint32_t ms=le32(r+40);if(!ms||ms>ART_CAP||pos<off+n||!within(pos,ms,size))goto end;
- m=malloc(ms);if(!m||fseeko(f,(off_t)pos,SEEK_SET)||fread(m,1,ms,f)!=ms)goto end;
- {int meta=-1;for(size_t p=0;p+8<=ms;){unsigned typ=m[p]|((unsigned)m[p+1]<<8);uint32_t k=le32(m+p+4);p+=8;if(k>ms-p)break;if(meta<0&&k>=4&&!memcmp(m+p,"META",4))meta=(int)typ;p+=k;}
-  /* (the control data, NACP, is the entry after the program's description, META: nx2-flow's menu, nup.cpp; its languages at 0x302C) */
-  if(meta<0)meta=0;
-  for(size_t p=0;p+8<=ms;){unsigned typ=m[p]|((unsigned)m[p+1]<<8);uint32_t k=le32(m+p+4);p+=8;if(k>ms-p)break;if((int)typ==meta+1&&k>=0x3030)a->langs=le32(m+p+0x302C)&0x3FFFF;p+=k;}}
- for(size_t p=0;p+8<=ms;){unsigned typ=m[p]|((unsigned)m[p+1]<<8),res=m[p+2]|((unsigned)m[p+3]<<8);uint32_t k=le32(m+p+4);p+=8;if(res||k>ms-p)break;const uint8_t *b=m+p;
-  if((typ==2||typ==3||typ==4)&&image_magic(b,k))meta_image(a,b,k);else if(typ==4)meta_text(a->display,sizeof(a->display),b,k);else if(typ==5)meta_text(a->title,sizeof(a->title),b,k);else if(typ==6)meta_text(a->publisher,sizeof(a->publisher),b,k);else if(typ==7&&k==32){for(unsigned j=0;j<32;j++)snprintf(a->buildid+j*2,3,"%02x",b[j]);}p+=k;}
+ /* the game's own package first, then the others until there is a picture: the games', the updates', and the add-on content's (a Switch 2
+  * Edition's NUP can have its picture in any of them, 2026-12-30) */
+ for(int pass=-1;pass<5&&(pass<0||!a->art||(pass<2&&!a->title[0]));pass++)for(uint32_t i=0;i<pk;i++){
+  const uint8_t *q=toc+48+(uint64_t)i*64;if(pass<0?q!=r:q==r||q[24]!=pass)continue;
+  uint64_t pos=le64(q+32);uint32_t ms=le32(q+40);if(!ms||ms>META_CAP||pos<off+n||!within(pos,ms,size))continue;
+  free(m);m=malloc(ms);if(!m||fseeko(f,(off_t)pos,SEEK_SET)||fread(m,1,ms,f)!=ms)continue;
+  meta_block(a,m,ms,pass<=1);}
  end:free(m);free(toc);fclose(f);return ok;
 }

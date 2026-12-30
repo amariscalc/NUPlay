@@ -108,7 +108,7 @@ static void home_cover_load(EmuCover *c,const HomeGame *g){
  snprintf(stem,sizeof(stem),"%s",g->file);char *dot=strrchr(stem,'.');if(dot)*dot=0;
  for(int k=0;k<6&&!c->px;k++){snprintf(p,sizeof(p),"%s/covers/%s.%s",k<3?home_dir(g->where):GAMES_DIR,ftp_base(stem),ext[k%3]);cover_read(c,p);}
  if(c->px)return;
- if(g->where==HOME_SW2){static Artwork a;home_path(g,p,sizeof(p));artwork_read(p,&a);home_cover_art(c,&a);return;}
+ if(g->where==HOME_SW2){static Artwork a;home_path(g,p,sizeof(p));cover_find(p,&a);home_cover_art(c,&a);return;}
  if(ns1_folder_for(g->file,stem,sizeof(stem))){snprintf(p,sizeof(p),"%s/%s/icon.jpg",NS1_DIR,ns1_ends(g->file,".nuplay")?g->file:stem);cover_read(c,p);}
  snprintf(stem,sizeof(stem),"%s",g->file);size_t n=strlen(stem);if(n>4&&!strcasecmp(stem+n-4,".001"))stem[n-4]=0;
  for(int k=0;k<6&&!c->px;k++){if(k==3&&(dot=strrchr(stem,'.')))*dot=0;snprintf(p,sizeof(p),"%s/%s.%s",NS1_DIR,stem,ext[k%3]);cover_read(c,p);}}

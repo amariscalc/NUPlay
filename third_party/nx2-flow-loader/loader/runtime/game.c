@@ -507,8 +507,8 @@ static void ips_log_cb(const char *rel_path, Nx2IpsStatus status, const Nx2IpsRe
 }
 
 static int module_load_nso(unsigned k, const char *name, u8 *nso, u64 nso_size, const char *patches_dir);
-// A module's file in the NUP, read whole; NULL: it can't be read, or isn't one.
-static u8 *module_bytes(const char *name, u64 file) {
+// A file of the NUP, read whole; NULL: it can't be read.
+static u8 *file_bytes(u64 file) {
     const NupFile f = nup_file(file);
     u8 *nso = nx2_big_alloc(f.size, 0);
     int read = -1;
@@ -523,12 +523,33 @@ static u8 *module_bytes(const char *name, u64 file) {
     } else if (nso && !f.codec) {
         read = nup_read(f.at, nso, f.size) ? -1 : 0;
     }
-    if (read || f.size < 0x100 || memcmp(nso, "NSO0", 4)) {
+    if (!read) return nso;
+    nx2_big_free(nso);
+    return NULL;
+}
+// A module's file in the NUP, read whole; NULL: it can't be read, or isn't one.
+static u8 *module_bytes(const char *name, u64 file) {
+    const NupFile f = nup_file(file);
+    u8 *nso = file_bytes(file);
+    if (!nso || f.size < 0x100 || memcmp(nso, "NSO0", 4)) {
         nx2_log("[game] %s: not a module's file (%u KB)\n", name, f.size >> 10);
         nx2_big_free(nso);
         return NULL;
     }
     return nso;
+}
+// NUPlay: a package's display version from its metadata, else from the control.nacp some packers keep beside its exefs and romfs.
+static void package_display_version(const Package *p, char out[16]) {
+    if (p->meta_size && p->meta_size <= (8u << 20) && p->meta_at <= nup.size && p->meta_size <= nup.size - p->meta_at) {
+        u8 *meta = nx2_big_alloc(p->meta_size, 0);
+        if (meta && !nup_read(p->meta_at, meta, p->meta_size)) nx2_nup_meta_display_version(meta, p->meta_size, out);
+        nx2_big_free(meta);
+    }
+    const s64 file = out[0] ? -1 : nup_find(p->root, "control.nacp");
+    if (file < 0 || nup_file((u64)file).size != 0x4000) return;
+    u8 *nacp = file_bytes((u64)file);
+    if (nacp) memcpy(out, nacp + 0x3060, 15), out[15] = 0;
+    nx2_big_free(nacp);
 }
 // One module, from its file in the NUP: its image in memory (the bss not there), and the row of each table a port has for it.
 static int module_load(unsigned k, const char *name, u64 file, const char *patches_dir) {
@@ -2256,12 +2277,14 @@ int nx2_game_open(const char *path) {
         nx2_game_display_version[0] = 0;
         for (u32 k = count; k > 0 && !nx2_game_display_version[0]; k--) {
             const Package p = nup_package(layers[k - 1]);
-            if (!p.meta_size || p.meta_size > (8u << 20) || p.meta_at > nup.size || p.meta_size > nup.size - p.meta_at) continue;
-            u8 *meta = nx2_big_alloc(p.meta_size, 0);
-            if (meta && !nup_read(p.meta_at, meta, p.meta_size))
-                nx2_nup_meta_display_version(meta, p.meta_size, nx2_game_display_version);
-            nx2_big_free(meta);
+            package_display_version(&p, nx2_game_display_version);
         }
+        for (u32 k = nup.npackages; k > 0 && !nx2_game_display_version[0]; k--) {  // (one of the game's that isn't laid: a base with no files)
+            const Package p = nup_package(k - 1);
+            if (p.kind <= 1) package_display_version(&p, nx2_game_display_version);
+        }
+        if (!nx2_game_display_version[0])
+            nx2_log("[game] the NUP doesn't say the game's display version: the game is told that of the title NUPlay runs as\n");
         if (nx2_game_display_version[0]) nx2_log("[game] display version from NUP: \"%s\"\n", nx2_game_display_version);
         // (the version as nx2-relink's tools name it when a dump shows none, "update 2" from the newest package's number: a
         // hook file made with them says that one, hook.c)
