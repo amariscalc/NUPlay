@@ -1039,7 +1039,13 @@ static void watch(void *arg) {
         // thread no longer stopped to be looked at. Ten stops a second and the card's file flushed as often went with stretches
         // of pictures 33 ms apart, 2026-12-12)
         const int running = RUNNING_ONLY && !nx2_debug && n >= 11 && __atomic_load_n(&nx2_shown, __ATOMIC_RELAXED);
-        svcSleepThread(running ? 2000000000ull : RUNNING_ONLY ? (n < 11 ? 1000000000ull : 100000000ull) : n < 6 ? 1000000000ull : n < 12 ? 5000000000ull : 20000000000ull);  // (the first few looks a second apart: a start that stops at once)
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+        extern int nx2_short_heap_say(void);
+        const u64 pause = nx2_short_heap_say() ? 500000000ull : 2000000000ull;  // (NUPlay: a heap with a hole is looked at more often)
+#else
+        const u64 pause = 2000000000ull;
+#endif
+        svcSleepThread(running ? pause : RUNNING_ONLY ? (n < 11 ? 1000000000ull : 100000000ull) : n < 6 ? 1000000000ull : n < 12 ? 5000000000ull : 20000000000ull);  // (the first few looks a second apart: a start that stops at once)
 #ifdef __SWITCH2__
         fflush(stderr), fsync(fileno(stderr));  // (the host's own messages, to the card: gl2.c)
         // (For a game the system closes with no word: <folder>/pause holds a look's number and, after it, which of the game's

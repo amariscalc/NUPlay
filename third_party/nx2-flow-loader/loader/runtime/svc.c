@@ -5,6 +5,7 @@
 // Runs on the game's threads: no C library, no thread-local storage (see log.c).
 #include <switch.h>
 
+#include "heap_short.h"
 #include "nx2.h"
 #include "spinlock.h"
 #include "preselected.h"
@@ -55,12 +56,116 @@ void nx2_heap_pool(u64 mb) {
     if (got) nx2_log("[vam] the game is told of %u MB of heap now, the pool's %u MB less\n", heap_max >> 20, got >> 20);
 }
 
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+// (NUPlay: a heap with a hole in it, for a game that asks for more than there is; heap_short.h)
+static u64 short_base;
+static nx2_short_heap short_parts;
+static u32 short_map(u64 at, u64 size, u64 *done) {
+    const u64 step = 512ull << 20;
+    for (*done = 0; *done < size;) {
+        const u64 part = size - *done < step ? size - *done : step;
+        const u32 rc = svcMapPhysicalMemory((void *)(at + *done), part);
+        if (rc) return rc;
+        *done += part;
+    }
+    return 0;
+}
+static void short_unmap(u64 at, u64 size) {
+    const u64 step = 512ull << 20;
+    for (u64 k = 0; k < size; k += step) svcUnmapPhysicalMemory((void *)(at + k), size - k < step ? size - k : step);
+}
+static u64 short_heap(u64 size) {  // its address, or 0
+    u64 total = 0, used = 0, from = 0, room = 0;
+    svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
+    svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
+    svcGetInfo(&from, InfoType_AliasRegionAddress, CUR_PROCESS_HANDLE, 0);
+    svcGetInfo(&room, InfoType_AliasRegionSize, CUR_PROCESS_HANDLE, 0);
+    nx2_short_heap p;
+    if (!nx2_short_heap_plan(&p, size, total > used ? total - used : 0)) {
+        nx2_log("[heap] %u MB asked, %u MB free: too much is missing to give the heap with a hole\n", size >> 20, (total > used ? total - used : 0) >> 20);
+        return 0;
+    }
+    const u64 end = from + room;
+    u64 at = 0;
+    for (u64 look = from; look < end;) {  // the first free stretch of that size, on 2 MB
+        MemoryInfo mi;
+        u32 pi;
+        if (R_FAILED(svcQueryMemory(&mi, &pi, look)) || mi.addr + mi.size <= look) break;
+        const u64 begin = ((mi.addr > from ? mi.addr : from) + NX2_SHORT_STEP - 1) & ~(NX2_SHORT_STEP - 1);
+        const u64 stop = mi.addr + mi.size < end ? mi.addr + mi.size : end;
+        if ((mi.type & 0xFF) == MemType_Unmapped && begin < stop && stop - begin >= size) {
+            at = begin;
+            break;
+        }
+        look = mi.addr + mi.size;
+    }
+    if (!at) {
+        nx2_log("[heap] no free stretch of %u MB among %u MB of addresses at %x\n", size >> 20, room >> 20, from);
+        return 0;
+    }
+    u64 head = 0, tail = 0;
+    u32 rc = short_map(at, p.head, &head);
+    if (!rc) rc = short_map(at + p.head + p.hole, p.tail, &tail);
+    if (rc) {
+        nx2_log("[heap] the kernel gave %u MB of %u and then said %x: the heap is refused\n", (head + tail) >> 20, (p.head + p.tail) >> 20, (u64)rc);
+        short_unmap(at, head), short_unmap(at + p.head + p.hole, tail);
+        return 0;
+    }
+    nx2_log("[heap] the game's %u MB are given at %x: %u MB of memory, a hole of %u MB with none from %x to %x, and %u MB more\n", size >> 20, at,
+            p.head >> 20, p.hole >> 20, at + p.head, at + p.head + p.hole, p.tail >> 20);
+    short_parts = p;
+    return at;
+}
+#endif
+
 u64 nx2_heap_left(void) {  // (vam.c)
     const u64 all = heap_max + compat_block(), now = heap_now;
     return all > now ? all - now : 0;
 }
 
 static u32 counts[0xC0];
+
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+// Which parts of that heap the game has written, said in the log as they change (loader.c's watch): if the game ends, how near the hole
+// it had come. Each look tries two places of every 2 MB not yet seen written; the kernel does the reading, as the overlay's meter has it
+// (nvnwatch.c): an address that can't be read is an answer, not a fault. A character for 64 MB: '.' nothing, 1 to 9 a part, '#' all
+// of it, '-' the hole. Returns 1 while there is such a heap.
+int nx2_short_heap_say(void) {
+    static u8 written[8192];
+    static u32 rnd = 1, before, said;
+    const u64 base = __atomic_load_n(&short_base, __ATOMIC_ACQUIRE), all = short_parts.head + short_parts.hole + short_parts.tail;
+    if (!base) return 0;
+    if (!__atomic_load_n(&counts[0x34], __ATOMIC_RELAXED)) return 1;  // (the game's title may not ask the kernel so)
+    const u32 n = (u32)(all / NX2_SHORT_STEP), from = (u32)(short_parts.head / NX2_SHORT_STEP), to = from + (u32)(short_parts.hole / NX2_SHORT_STEP);
+    u32 sum = 0, low = 0, high = n;
+    for (u32 k = 0; k < n && k < sizeof written; k++) {
+        if (k >= from && k < to) continue;
+        for (int t = 0; t < 2 && !written[k]; t++) {
+            rnd = rnd * 1103515245u + 12345u;
+            const u32 rc = svcWaitForAddress((void *)(base + k * NX2_SHORT_STEP + (rnd >> 13) * 4), ArbitrationType_WaitIfEqual, 0, 0);
+            if (rc == 0xFA01 || rc == 0xD401) written[k] = 1;  // (not zero, or lent to something)
+        }
+        if (!written[k]) continue;
+        sum++;
+        if (k < from) low = k + 1;
+        else if (high == n) high = k;
+    }
+    if (sum == before || said >= 400) return 1;
+    before = sum, said++;
+    char map[160];
+    u32 at = 0;
+    for (u32 k = 0; k < n && at + 1 < sizeof map; k += 32) {
+        u32 got = 0, there = 0;
+        for (u32 j = k; j < k + 32 && j < n; j++)
+            if (j < from || j >= to) there++, got += written[j];
+        map[at++] = !there ? '-' : !got ? '.' : got == there ? '#' : (char)('1' + got * 9 / (there + 1));
+    }
+    map[at] = 0;
+    nx2_log("[heap] written: %u MB; the last before the hole ends %u MB from it, the first after it %u MB; [%s]\n", (u64)sum * 2, (u64)(from - low) * 2,
+            (u64)(high - to) * 2, map);
+    return 1;
+}
+#endif
 
 #ifdef NX2_LOADER
 // The memory the game has (the overlay's meters): its heap, after the compat code's block; what it had the kernel map besides; and
@@ -73,6 +178,9 @@ void nx2_game_memory(u64 *at, u64 *heap, u64 *more, u64 *told, int *probe) {
     extern u64 nx2_vam_mapped(void);
     const u64 block = compat_block(), all = heap_now;
     *at = (live_base ? live_base + live_host : (u64)heap_base) + block;
+#ifdef __SWITCH2__
+    if (short_base) *at = short_base;
+#endif
     *heap = all > block ? all - block : 0;
     *more = __atomic_load_n(&phys_mapped, __ATOMIC_RELAXED) + nx2_vam_mapped();
     *told = heap_max;
@@ -1819,6 +1927,18 @@ int nx2_svc(u64 *r, u32 n) {
         const u64 size = r[1];
         if (live_base) {  // (a Switch 2 game's: the kernel's own heap, made larger after the host's part)
             void *at = NULL;
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+            if (!short_base && !heap_now && size > heap_max && !nx2_vam && !nx2_compat && nx2_short_heap_program(nx2_game_title_id)) {
+                short_base = short_heap(size);
+                if (short_base) heap_now = heap_max = size, heap_unclear = 1;  // (a hole can't be looked at: no meter of its use)
+            }
+            if (short_base) {  // (given once and whole: a smaller one asked later is the start of it)
+                r[0] = size > heap_now ? 0x10801 : 0;
+                r[1] = short_base;
+                __atomic_store_n(&heap_size_called, 1, __ATOMIC_RELEASE);
+                return 1;
+            }
+#endif
             // (More than the game was told of: refused with the kernel's own word for it, "limit reached". The SDK turns that
             // and "out of memory" into a result its caller may get, and ends the program on any other: a game that grows its heap
             // until it is refused was ended by the 0xD201 this used to give, which is "out of handles"; reports, 2026-11-25.)
