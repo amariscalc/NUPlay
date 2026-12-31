@@ -2,13 +2,9 @@
  * game's name. The names it has are in covers.bin (scripts/make_cover_index.py), so that only the picture is downloaded. The user
  * sees it before it is saved as covers/<the game's name>.png; until then nothing on the card changes.
  * A Switch 2 game's is its icon, asked for by the game's number (its NUP has it) at nlib (api.nlib.cc, github.com/ghost-land/nlib-api). */
-static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t color){  /* broken between words */
+static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t color){  /* broken between words; the last line has the rest */
  char line[300];int lines=0;
- while(*s&&lines<most){
-  size_t n=strlen(s),cut=n;if(n>=sizeof(line))cut=n=sizeof(line)-1;
-  snprintf(line,sizeof(line),"%.*s",(int)n,s);
-  if(lines<most-1)while(textwidth(line,f)>w){char *sp=strrchr(line,' ');if(!sp)break;*sp=0;cut=(size_t)(sp-line);}
-  text(x,y+lines*25,w,line,f,color);lines++;s+=cut;while(*s==' ')s++;}
+ while(*s&&lines<most){if(++lines==most){text(x,y+(lines-1)*25,w,s,f,color);break;}wrap_line(&s,w,f,line,sizeof(line));text(x,y+(lines-1)*25,w,line,f,color);}
  return lines;}
 #ifdef NX2_NET
 #define CURL_STATICLIB

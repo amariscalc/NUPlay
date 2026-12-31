@@ -17,10 +17,7 @@ static int hi,hi_pos,hi_step,hi_state,hi_taking,hi_no_keys,hi_no_game,hi_finish;
 static const char *hi_title;
 /* a text in lines of the window's width: where the next one goes */
 static int hi_text(int y,const char *s,int font,uint32_t color,int most){
- while(*s&&most--){char line[200];size_t n=0,cut=0;
-  for(;;){size_t k=n;while(s[k]&&s[k]!=' ')k++;if(k>=sizeof(line))k=sizeof(line)-1;
-   memcpy(line,s,k);line[k]=0;if(textwidth(line,font)>464&&cut)break;cut=k;if(!s[k]||k==sizeof(line)-1)break;n=k+1;}
-  memcpy(line,s,cut);line[cut]=0;text(409,y,464,line,font,color);y+=25;s+=cut;while(*s==' ')s++;}
+ while(*s&&most--){char line[200];wrap_line(&s,464,font,line,sizeof(line));text(409,y,464,line,font,color);y+=25;}
  return y;}
 static void hi_line(int y,int state,const char *name,const char *value){  /* state: 1 there, 0 missing, 2 still to do, 3 now */
  uint32_t c=state==1?GREEN:state==0?RED:state==3?ACCENT:C(92,106,128);

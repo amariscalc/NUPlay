@@ -93,7 +93,7 @@ static void home_when(long long when,char *out,size_t cap){
  struct tm x=a;x.tm_hour=12;x.tm_min=x.tm_sec=0;x.tm_isdst=-1;b.tm_hour=12;b.tm_min=b.tm_sec=0;b.tm_isdst=-1;
  long days=lround(difftime(mktime(&b),mktime(&x))/86400);
  if(days<=0)snprintf(out,cap,"%s",T("today"));else if(days==1)snprintf(out,cap,"%s",T("yesterday"));
- else if(days<7)snprintf(out,cap,"%s",T(day[a.tm_wday]));else snprintf(out,cap,T("%d %s"),a.tm_mday,T(month[a.tm_mon]));}
+ else if(days<7)snprintf(out,cap,"%s",T(day[a.tm_wday]));else if(ui_lang==LANG_JA)snprintf(out,cap,"%d月%d日",a.tm_mon+1,a.tm_mday);else snprintf(out,cap,T("%d %s"),a.tm_mday,T(month[a.tm_mon]));}
 
 /* ---- covers: the ten on the screen, and the menu's ---- */
 static EmuCover home_cover[2*HOME_ROW+1];static char home_key[2*HOME_ROW+1][440];
