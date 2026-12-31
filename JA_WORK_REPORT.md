@@ -57,3 +57,47 @@
 
 - NUPlay 本体は従来通り The Unlicense（変更なし、クレジット維持）
 - 追加フォント Noto Sans CJK JP は SIL Open Font License 1.1。全文を `docs/licensing/fonts/NotoSansCJK-OFL.txt` に同梱し、`THIRD_PARTY_LICENSES.md` にも記載した
+
+## 修正ラウンド (2026-12-31、かずま指定の修正表を全件適用)
+
+`source/v29/lang.h` の `lang_ja` のみを変更 (変更行数 47行)。英語キー・スペイン語表・C側呼び出し元は無変更。
+
+| 区分 | 件数 | 内容 |
+| --- | --- | --- |
+| 1. 複数形 `%s` → `%.0s` | 11件 | `%d program%s` / `%u file%s received` / `%d game%s received: ...` / `%u file%s listed` / `%u file%s listed  \|  %u media` / `%d item%s%s` (1つ目のみ。2つ目は上限表示用で維持) / `%"PRIu64" file%s` / `%"PRIu64" folder%s` / `Program  %s, %u module%s ...` / `%d game%s` / `%d game%s, %d unpacked` |
+| 2. 誤訳・意味ずれ | 5件 | フォルダ貼り付け不可 / 未読み込み / ヘッダー上の再生時間 / リフレッシュレート / 3D縦解像度 |
+| 3. 自然な日本語・UI用語 | 27件 | FileZilla案内文、半角英数字、ほか %d 件、接続を検出できません、PCの接続を待っています (2キーとも)、内蔵BIOS系3件、ベース、 本体設定 (the console's / The console's の2キーとも)、読み込む系4件、インデックス系6件、メトリクス、ローダーが自動選択、停止中、別の候補 など |
+| 4. 表記ゆれ統一 | 4件 | `A MTPを開始` / `A MTPを停止` (他の Start/Stop 系は元々「を開始/を停止」形だったため、指定の「を を足す」方向で統一。逆統一は不要だった) / `ドックモード` (携帯モードと対) / NSO行の `成功 / 失敗` |
+
+### %.0s の検証
+
+- 呼び出し元11か所すべてを確認し、`%.0s` の位置の引数が全て `count==1?"":"s"` の複数形サフィックスであることを確認 (格納先: `media.h` 1件、`folders.h` 1件、`inspector_hybrid.c` 9件)。`%d item%s%s` の2つ目の `%s` は `T("  /  display limit reached")` または `""` で、実文字列用なので維持
+- リテラル書式での単体テスト: `gcc -Wformat=2 -Werror` で警告なし、`snprintf("%d プログラム%.0s", 2, "s")` → `2 プログラム` (末尾 s なし) を確認
+- `lang.h` ハーネス (`T()` 経由、LANG_JA で11書式すべてを複数形引数で実行): **PASS**。全て末尾 `s` の出ない日本語文になった
+- なお `-Wformat-nonliteral` は `T(...)` を書式に使う上流既存パターンの性質で、今回の変更とは無関係
+
+### 静的検証 (再実施)
+
+- キー一致: ES/JA とも 470件、順序・集合とも一致、重複キーなし
+- 書式指定子: 全件一致。ただし第1節の11件は意図的な `%.0s` 置換のため、置換分を差し引いて一致を確認 (置換はこの11件以外には存在しないことも確認)
+
+### フォント再生成
+
+- `scripts/make_ui_font.py` を再実行 (材料は前回と同じ Figtree / Julius / DejaVu / Noto Sans CJK JP Regular+Bold)
+- GLYPH_COUNT: 689 → **696** (新規追加14文字: ・ベ候功半択縦蔵補親角解間頭、使用されなくなった7文字: 告属指文決申高 を削除、差し引き +7)
+- `lang_ja` で使う U+3000 以上の文字 366文字すべてがグリフ表に存在することを確認 (不足 0件)。全7フォントで RLE 展開長・送り幅・インク有無を再検証 **PASS**、`font_ui.h` Cハーネス **PASS**、アイコン/ワードマークは従来とバイト同一
+- `font_ui.h` は約6.0 MB。前回同様、GitHub コネクタのサイズ上限 (413) のためフォークへは未push (下記 push 状況参照)。ローカルが完全な成果物
+
+### 文字幅について
+
+- 変更した短いボタンラベルは最大でも +1〜2文字 (例: `A MTP開始` → `A MTPを開始`)。NUPlay のテキスト描画には幅超過時に `...` で切り詰める既存処理があるため致命的なはみ出しにはならない見込みだが、実機での最終確認は未実施
+
+### ビルド状況 (修正ラウンド)
+
+- 本体ビルドは今回も **未実施**。理由は前回と同じ: この VM に Docker が無く (`docker` コマンド自体が無い)、`ounce-devkit` イメージを用意できない
+- 代替として上記の静的検証・`%.0s` リテラルテスト・`T()` ハーネス・フォント検証を実施し全て PASS
+
+### push 状況 (修正ラウンド)
+
+- テキストファイル (`source/v29/lang.h`, `JA_TRANSLATIONS.md`) をフォーク `kazumogux/NUPlay` の `add-japanese` ブランチへ push 済み (リモート commit `fe5ad0eaa770c8e23bb082b065c535ad046a35ec`)。push 後にリモートの `lang.h` と `JA_TRANSLATIONS.md` を取得し、ローカルとバイト一致を確認済み
+- `source/v29/font_ui.h` (約6.0 MB) は今回も GitHub コネクタが HTTP 413 (request body too large) で拒否したため未push。通常の `git push` が使える環境から追加が必要 (ローカル commit `784eda2` に含まれている)
