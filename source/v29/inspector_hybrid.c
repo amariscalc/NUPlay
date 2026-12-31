@@ -938,9 +938,9 @@ static void draw_game_header(void){
  else if(!run_game_ok){snprintf(why,sizeof(why),T("Can't be played: %s"),run_game.why[0]?T(run_game.why):T("not read"));st=why;col=RED;}
  else{st=T("Ready to play");col=GREEN;}
  play_w=0;
- if(!full){tile_art(current_art,LEFT,104,60,I_SW2);text(LEFT+78,121,WIDE-78,title,F_HEAD,WHITE);text(LEFT+78,150,440,v,F_TEXT,MUTED);text_right(RIGHT,150,390,st,F_TEXT,col);return;}
+ if(!full){tile_art(current_art,LEFT,104,60,I_SW2);text(LEFT+78,121,WIDE-78,title,F_HEAD,WHITE);text(LEFT+78,150,440,v,F_TEXT,MUTED);int room=WIDE-78-textwidth(v,F_TEXT)-24;text_right(RIGHT,150,room>390?room:390,st,F_TEXT,col);return;}
  tile_art(current_art,LEFT,112,288,I_SW2);
- text(640,136,RIGHT-640,title,F_TITLE,WHITE);text(640,176,RIGHT-640,v,F_BODY,MUTED);text(640,204,RIGHT-640,st,F_TEXT,col);
+ text(640,136,RIGHT-640,title,F_TITLE,WHITE);text(640,176,RIGHT-640,v,F_BODY,MUTED);text(640,204,RIGHT-640,st,textwidth(st,F_TEXT)>RIGHT-640?F_SMALL:F_TEXT,col);
  play_w=pill(640,228,T("A  Play"),play_ready(),1);
 }
 static void fact(int row,const char *what,const char *value,uint32_t color){int y=310+row*28;text(640,y,140,what,F_BODY,MUTED);text(782,y,RIGHT-782,value,F_BODY,color);}
@@ -1120,9 +1120,10 @@ static void draw_transfer(void){
  if(xfer_mode==0){
   if(xfer.on){if(xfer.port==FTP_USUAL_PORT)snprintf(v,sizeof(v),"ftp://%s",xfer_ip);else snprintf(v,sizeof(v),"ftp://%s:%d",xfer_ip,xfer.port);
    text(LEFT,208,WIDE,T(xfer.status),F_BODY,xfer.cfd>=0?GREEN:ACCENT);text(LEFT,246,WIDE,v,F_HEAD,WHITE);
-   text(LEFT,284,WIDE,T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode."),F_SMALL,MUTED);
+   const char *how=T("In FileZilla, WinSCP or Windows Explorer: that address, any user and password, passive mode.");int two=textwidth(how,F_SMALL)>WIDE;  /* (the Japanese one takes two lines) */
+   for(int i=0;*how&&i<2;i++){char line[300];wrap_line(&how,WIDE,F_SMALL,line,sizeof(line));text(LEFT,two?275+i*18:284,WIDE,line,F_SMALL,MUTED);}
    snprintf(v,sizeof(v),T("The whole SD card is there. Games go in %s/ (send a broken one again to finish it)."),sd_less(ARCHIVES));
-   text(LEFT,308,WIDE,v,F_SMALL,MUTED);}
+   text(LEFT,two?311:308,WIDE,v,F_SMALL,MUTED);}
   else{
    text(LEFT,208,WIDE,xfer.status[0]?T(xfer.status):T("Not running"),F_BODY,xfer.status[0]?RED:MUTED);
    text(LEFT,246,WIDE,T("Wi-Fi / FTP server"),F_HEAD,WHITE);

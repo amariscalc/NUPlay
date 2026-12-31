@@ -22,7 +22,7 @@ static int hi_text(int y,const char *s,int font,uint32_t color,int most){
 static void hi_line(int y,int state,const char *name,const char *value){  /* state: 1 there, 0 missing, 2 still to do, 3 now */
  uint32_t c=state==1?GREEN:state==0?RED:state==3?ACCENT:C(92,106,128);
  box(state==2?BOX_LINE:BOX_FILL,410,y-6,12,12,6,state==2?1.5f:0,c,255);
- text(436,y,value?300:435,name,state==3?F_BOLD:F_BODY,state==2?MUTED:WHITE);if(value)text_right(871,y,130,value,F_TEXT,state==1?MUTED:c);}
+ text(436,y,value?425-(textwidth(value,F_TEXT)<120?textwidth(value,F_TEXT):120):435,name,state==3?F_BOLD:F_BODY,state==2?MUTED:WHITE);if(value)text_right(871,y,130,value,F_TEXT,state==1?MUTED:c);}
 static void hi_draw(void){
  ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);pop_panel(380,186,520,346);
  if(hi==HI_NEEDS){
@@ -38,9 +38,12 @@ static void hi_draw(void){
   text(409,276,464,T("Its icon is installed in the console's memory and"),F_TEXT,MUTED);
   text(409,301,464,T("only opens while kaiHEN is loaded."),F_TEXT,MUTED);
   box(BOX_FILL,409,326,462,104,12,0,C(58,28,38),255);
-  text(427,350,430,T("Risks"),F_BOLD,RED);
-  text(427,378,430,T("It could damage the console, and Nintendo may"),F_TEXT,WHITE);
-  text(427,403,430,T("ban it if it goes online. Keep it offline."),F_TEXT,WHITE);
+  text(427,textwidth(T("It could damage the console, and Nintendo may"),F_TEXT)>430?346:350,430,T("Risks"),F_BOLD,RED);
+  const char *r1=T("It could damage the console, and Nintendo may"),*r2=T("ban it if it goes online. Keep it offline.");
+  if(textwidth(r1,F_TEXT)<=430&&textwidth(r2,F_TEXT)<=430){text(427,378,430,r1,F_TEXT,WHITE);text(427,403,430,r2,F_TEXT,WHITE);}
+  else{  /* never cut: as one text, in three lines */
+   char all[400],line[200];snprintf(all,sizeof(all),"%s %s",r1,r2);const char *s=all;
+   for(int i=0;*s&&i<3;i++){wrap_line(&s,430,F_TEXT,line,sizeof(line));text(427,371+i*22,430,line,F_TEXT,WHITE);}}
   pop_button(409,T("Cancel"),!hi_pos,ACCENT);pop_button(647,T("Add it"),hi_pos==1,RED);return;}
  if(hi==HI_RUN){
   int steps=hi_taking?1:HI_STEPS-1,back=hi_step>steps;  /* (the last one, while NUPlay opens again) */
