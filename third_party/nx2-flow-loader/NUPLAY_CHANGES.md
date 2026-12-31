@@ -46,3 +46,6 @@ A fault's report with none of the known register names has the names of its fiel
 
 Cyberpunk 2077's calls to the graphics driver are not watched, as with an empty file `nvnnative` in its folder (`nvnwatch.c`): it ended
 at its start with them watched. The overlay is not available in it.
+
+Breath of the Wild's Switch 2 Edition asks for one heap of 8920 MB, more than a console has left beside this loader, and doesn't look at
+the refusal. It is given an address range of that size with a hole of what is missing (`heap_short.h`, `svc.c`). Not tried on a console yet.
