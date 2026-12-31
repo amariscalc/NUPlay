@@ -28,6 +28,8 @@ static __attribute__((unused)) void emu_find_nro(const char *list,char *out,size
  }
 }
 
+/* where its games are: its folder, or the one the user chose (folders.h) */
+static const char *emu_games(const EmuSystem *s);
 typedef struct {char rel[400];char name[200];char ext[8];char cover[700];int crypt;} EmuGame;  /* crypt: a 3DS game's, below */
 typedef struct {EmuGame *g;int n;int bios;char bios_name[120];} EmuList;
 
@@ -145,7 +147,7 @@ static void emu_group_discs(const char *dir,const EmuRefs *cands,EmuRefs *refs){
 
 /* one folder: its games into l (rel names start with prefix) */
 static __attribute__((unused)) void emu_scan_dir(const EmuSystem *s,const char *dir,const char *prefix,EmuList *l,int depth){
- DIR *d=opendir(dir);struct dirent *e;EmuRefs refs={0},discs={0};
+ DIR *d=dir_open(dir);struct dirent *e;EmuRefs refs={0},discs={0};
  if(!d)return;
  /* the files the folder's .cue and .m3u files name, first; and the discs that may be one game's */
  while((e=readdir(d))){
@@ -158,7 +160,7 @@ static __attribute__((unused)) void emu_scan_dir(const EmuSystem *s,const char *
  }
  emu_group_discs(dir,&discs,&refs);free(discs.names);
  /* (opened again: libnx's SD card has no rewinddir, it fails with ENOSYS and the second pass would see nothing) */
- closedir(d);d=opendir(dir);
+ closedir(d);d=dir_open(dir);
  if(!d){free(refs.names);return;}
  while((e=readdir(d))&&l->n<EMU_MAX){
   const char *n=e->d_name,*x;char p[1100];struct stat st;
@@ -192,13 +194,13 @@ static __attribute__((unused)) void emu_scan_dir(const EmuSystem *s,const char *
 /* a game's cover: covers/<its name>.png (or .jpg), else beside it (<its name>.png), else its folder's cover.png */
 static void emu_cover_of(const EmuSystem *s,EmuGame *g){
  static const char *ext[]={"png","jpg","jpeg","PNG","JPG"};
- char dir[500],p[700];const char *slash=strrchr(g->rel,'/');struct stat st;
- snprintf(dir,sizeof(dir),"%.80s%s%.*s",s->folder,slash?"/":"",slash?(int)(slash-g->rel):0,g->rel);
+ char dir[700],p[700];const char *slash=strrchr(g->rel,'/');struct stat st;
+ snprintf(dir,sizeof(dir),"%.250s%s%.*s",emu_games(s),slash?"/":"",slash?(int)(slash-g->rel):0,g->rel);
  g->cover[0]=0;
- for(int pass=0;pass<3;pass++)for(size_t k=0;k<sizeof(ext)/sizeof(*ext);k++){
-  if(pass==0)snprintf(p,sizeof(p),"%.250s/covers/%.190s.%s",s->folder,g->name,ext[k]);
-  else if(pass==1)snprintf(p,sizeof(p),"%.250s/%.190s.%s",dir,g->name,ext[k]);
-  else if(slash)snprintf(p,sizeof(p),"%.250s/cover.%s",dir,ext[k]);
+ for(int pass=-1;pass<3;pass++)for(size_t k=0;k<sizeof(ext)/sizeof(*ext);k++){
+  if(pass<=0)snprintf(p,sizeof(p),"%.250s/covers/%.190s.%s",pass?emu_games(s):s->folder,g->name,ext[k]);
+  else if(pass==1)snprintf(p,sizeof(p),"%.480s/%.190s.%s",dir,g->name,ext[k]);
+  else if(slash)snprintf(p,sizeof(p),"%.480s/cover.%s",dir,ext[k]);
   else continue;
   if(!stat(p,&st)&&S_ISREG(st.st_mode)&&st.st_size>0){memcpy(g->cover,p,strlen(p)+1);return;}
  }
@@ -227,10 +229,11 @@ static __attribute__((unused)) int emu_scan(const EmuSystem *s,EmuList *l){
  char b[700];DIR *d;
  if(!l->g){l->g=calloc(EMU_MAX,sizeof(EmuGame));if(!l->g)return 0;}
  l->n=0;l->bios=0;l->bios_name[0]=0;
- emu_scan_dir(s,s->folder,"",l,0);
+ /* (of the card's root, only the games that are loose in it: its folders are the console's, and other programs') */
+ emu_scan_dir(s,emu_games(s),"",l,!strcmp(emu_games(s),SD_PREFIX));
  qsort(l->g,(size_t)l->n,sizeof(EmuGame),emu_icmp);
  for(int i=0;i<l->n;i++)emu_cover_of(s,&l->g[i]);
- for(int i=0;i<l->n;i++){l->g[i].crypt=0;if(!strcmp(s->tag,"3DS")){char p[1000];snprintf(p,sizeof(p),"%.250s/%s",s->folder,l->g[i].rel);l->g[i].crypt=emu_3ds_crypt(p);}}
+ for(int i=0;i<l->n;i++){l->g[i].crypt=0;if(!strcmp(s->tag,"3DS")){char p[1000];snprintf(p,sizeof(p),"%.250s/%s",emu_games(s),l->g[i].rel);l->g[i].crypt=emu_3ds_crypt(p);}}
  snprintf(b,sizeof(b),"%s/bios",s->folder);
  d=s->bios<0?NULL:opendir(b);
  if(d){

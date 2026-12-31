@@ -55,7 +55,7 @@ static void home_love(const HomeGame *g){
  home_save(&home_favs);}
 
 /* ---- one game ---- */
-static const char *home_dir(int where){return where<0?ARCHIVES:emu_systems[where].folder;}
+static const char *home_dir(int where){return where==HOME_SW2?ARCHIVES:where==HOME_SW1?NS1_DIR:emu_games(&emu_systems[where]);}
 static void home_path(const HomeGame *g,char *out,size_t cap){snprintf(out,cap,"%s/%s",home_dir(g->where),g->file);}
 static const char *home_console(int where){  /* its short name, for the line under a cover */
  return where==HOME_SW2?"Switch 2":where==HOME_SW1?"Switch 1":strlen(emu_systems[where].name)<=10?emu_systems[where].name:emu_systems[where].tag;}
@@ -63,7 +63,7 @@ static int home_there(HomeGame *g){
  char p[1100],folder[300];struct stat st;home_path(g,p,sizeof(p));if(!stat(p,&st))return 1;
  /* a Switch game whose file was deleted once it was unpacked is its folder now */
  if(g->where==HOME_SW1&&!ns1_ends(g->file,".nuplay")&&ns1_folder_for(g->file,folder,sizeof(folder))){
-  snprintf(p,sizeof(p),"%s/%s",ARCHIVES,folder);if(ns1_info(p,NULL,0)){snprintf(g->file,sizeof(g->file),"%s",folder);return 1;}}
+  snprintf(p,sizeof(p),"%s/%s",NS1_DIR,folder);if(ns1_info(p,NULL,0)){snprintf(g->file,sizeof(g->file),"%s",folder);return 1;}}
  return 0;}
 static int home_of_archive(int i,HomeGame *g){
  if(i<0||i>=narch)return 0;
@@ -106,12 +106,12 @@ static void home_cover_load(EmuCover *c,const HomeGame *g){
  if(g->where>=0){static EmuGame e;memset(&e,0,sizeof(e));snprintf(e.rel,sizeof(e.rel),"%s",g->file);snprintf(e.name,sizeof(e.name),"%s",g->name);
   emu_cover_of(&emu_systems[g->where],&e);if(e.cover[0])cover_read(c,e.cover);return;}
  snprintf(stem,sizeof(stem),"%s",g->file);char *dot=strrchr(stem,'.');if(dot)*dot=0;
- for(int k=0;k<3&&!c->px;k++){snprintf(p,sizeof(p),"%s/covers/%s.%s",ARCHIVES,ftp_base(stem),ext[k]);cover_read(c,p);}
+ for(int k=0;k<6&&!c->px;k++){snprintf(p,sizeof(p),"%s/covers/%s.%s",k<3?home_dir(g->where):GAMES_DIR,ftp_base(stem),ext[k%3]);cover_read(c,p);}
  if(c->px)return;
  if(g->where==HOME_SW2){static Artwork a;home_path(g,p,sizeof(p));artwork_read(p,&a);home_cover_art(c,&a);return;}
- if(ns1_folder_for(g->file,stem,sizeof(stem))){snprintf(p,sizeof(p),"%s/%s/icon.jpg",ARCHIVES,ns1_ends(g->file,".nuplay")?g->file:stem);cover_read(c,p);}
+ if(ns1_folder_for(g->file,stem,sizeof(stem))){snprintf(p,sizeof(p),"%s/%s/icon.jpg",NS1_DIR,ns1_ends(g->file,".nuplay")?g->file:stem);cover_read(c,p);}
  snprintf(stem,sizeof(stem),"%s",g->file);size_t n=strlen(stem);if(n>4&&!strcasecmp(stem+n-4,".001"))stem[n-4]=0;
- for(int k=0;k<6&&!c->px;k++){if(k==3&&(dot=strrchr(stem,'.')))*dot=0;snprintf(p,sizeof(p),"%s/%s.%s",ARCHIVES,stem,ext[k%3]);cover_read(c,p);}}
+ for(int k=0;k<6&&!c->px;k++){if(k==3&&(dot=strrchr(stem,'.')))*dot=0;snprintf(p,sizeof(p),"%s/%s.%s",NS1_DIR,stem,ext[k%3]);cover_read(c,p);}}
 static void home_tile(int slot,const HomeGame *g,int x,int y,int size,int *loads){
  char key[440];snprintf(key,sizeof(key),"%s/%s",home_tag(g->where),g->file);EmuCover *c=&home_cover[slot];
  if(strcmp(key,home_key[slot])){free(c->px);*c=(EmuCover){0};snprintf(home_key[slot],sizeof(home_key[slot]),"%s",key);
@@ -217,11 +217,11 @@ static void gone_emu(Gone *d,const char *path){
   for(int k=0;k<r.n;k++){snprintf(p,sizeof(p),"%s/%s",dir,r.names[k]);gone_add(d,p);}
   free(r.names);
   const char *name=ftp_base(d->path[i]);size_t stem=(size_t)(emu_ext(name)-name);
-  if(!gone_image(name)||!(o=opendir(dir)))continue;
+  if(!gone_image(name)||!(o=dir_open(dir)))continue;
   while((e=readdir(o)))if(gone_image(e->d_name)&&(size_t)(emu_ext(e->d_name)-e->d_name)==stem&&!strncasecmp(e->d_name,name,stem)){snprintf(p,sizeof(p),"%s/%s",dir,e->d_name);gone_add(d,p);}
   closedir(o);}
  /* a file another game's sheet names too stays */
- if((o=opendir(dir))){EmuRefs r={0};
+ if((o=dir_open(dir))){EmuRefs r={0};
   while((e=readdir(o))){int mine=0;if(!gone_sheet(e->d_name))continue;
    snprintf(p,sizeof(p),"%s/%s",dir,e->d_name);for(int i=0;i<d->n;i++)mine|=!strcasecmp(d->path[i],p);
    if(!mine)gone_refs(p,&r);}
@@ -232,7 +232,7 @@ static void gone_switch1(Gone *d,const HomeGame *g,char *folder,size_t cap){
  char path[1100],dir[1100],mine[300],other[300];home_path(g,path,sizeof(path));folder[0]=0;
  if(ns1_ends(g->file,".nuplay")){snprintf(folder,cap,"%s",path);gone_tree(d,folder,0);return;}
  gone_add(d,path);snprintf(dir,sizeof(dir),"%s",path);char *slash=strrchr(dir,'/');*slash=0;const char *name=slash+1;
- size_t n=strlen(name),stem=n>4&&!strcmp(name+n-4,".001")?n-4:0;DIR *o=opendir(dir);struct dirent *e;
+ size_t n=strlen(name),stem=n>4&&!strcmp(name+n-4,".001")?n-4:0;DIR *o=dir_open(dir);struct dirent *e;
  int shared=0,has=ns1_folder_for(g->file,mine,sizeof(mine));size_t pre=(size_t)(ftp_base(g->file)-g->file);
  size_t plain=(stem?stem:n)-4;  /* its name without .001 and its ending */
  while(o&&(e=readdir(o))){const char *q=e->d_name;size_t l=strlen(q);
@@ -242,7 +242,7 @@ static void gone_switch1(Gone *d,const HomeGame *g,char *folder,size_t cap){
   else if(has&&strcasecmp(q,name)&&ns1_kind(q)&&!ns1_ends(q,".nuplay")&&!ns1_is_update(q)){char rel[700];snprintf(rel,sizeof(rel),"%.*s%s",(int)pre,g->file,q);shared|=ns1_folder_for(rel,other,sizeof(other))&&!strcasecmp(other,mine);}}
  if(o)closedir(o);
  if(!has||shared)return;
- snprintf(path,sizeof(path),"%s/%s",ARCHIVES,mine);if(ns1_info(path,NULL,0)){snprintf(folder,cap,"%s",path);gone_tree(d,folder,0);}}
+ snprintf(path,sizeof(path),"%s/%s",NS1_DIR,mine);if(ns1_info(path,NULL,0)){snprintf(folder,cap,"%s",path);gone_tree(d,folder,0);}}
 static int gone_list(const HomeGame *g,Gone *d,char *folder,size_t cap){
  char path[1100];memset(d,0,sizeof(*d));folder[0]=0;d->path=malloc(GONE_MAX*sizeof(d->path[0]));if(!d->path)return 0;
  home_path(g,path,sizeof(path));
@@ -272,12 +272,15 @@ static int home_delete(const HomeGame *g){
 
 /* ---- the menu of a game, over the screen it was opened on ---- */
 enum {POP_NONE,POP_MENU,POP_DELETE,POP_BUSY,POP_FAILED};
-enum {POP_PLAY,POP_LOVE,POP_BIN,POP_ROWS};
+enum {POP_PLAY,POP_LOVE,POP_COVER,POP_BIN,POP_ROWS};
+static int cov_can(int sys);  /* covers.h */
 static int pop,pop_pos;static HomeGame pop_game;static uint64_t pop_size;static char pop_why[200];
 #define POP_X 440
 #define POP_Y 196
 #define POP_ROW_Y(i) (303+(i)*56)
 #define POP_BUTTON_Y 455
+/* the rows its menu has: a cover is looked for only where one can be */
+static int pop_rows(int *row){int n=0;for(int i=0;i<POP_ROWS;i++)if(i!=POP_COVER||cov_can(pop_game.where))row[n++]=i;return n;}
 static int pop_open(void){
  Gone d;char folder[1100];if(!home_chosen(&pop_game))return 0;
  pop_size=gone_list(&pop_game,&d,folder,sizeof(folder))?d.bytes:0;free(d.path);
@@ -292,12 +295,12 @@ static void pop_draw(void){
  ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);
  char v[300],size[40];fmt_space(size,sizeof(size),pop_size);
  if(pop==POP_MENU){
-  int loads=0;pop_panel(POP_X,POP_Y,400,296);home_tile(2*HOME_ROW,&pop_game,POP_X+25,POP_Y+25,64,&loads);
+  int loads=0,row[POP_ROWS],rows=pop_rows(row);pop_panel(POP_X,POP_Y,400,128+rows*56);home_tile(2*HOME_ROW,&pop_game,POP_X+25,POP_Y+25,64,&loads);
   text(POP_X+105,240,275,pop_game.name,F_BOLD,WHITE);snprintf(v,sizeof(v),"%s · %s",home_console(pop_game.where),size);text(POP_X+105,269,275,v,F_TEXT,MUTED);
   int loved=home_loved(pop_game.where,pop_game.file);
-  const char *name[POP_ROWS]={T("Play"),loved?T("Remove from favourites"):T("Add to favourites"),T("Delete from the card")};
-  static const int ic[POP_ROWS]={I_PLAY,I_STAR,I_BIN};
-  for(int i=0;i<POP_ROWS;i++){int y=POP_ROW_Y(i),on=i==pop_pos;uint32_t c=on?C(7,19,28):i==POP_BIN?RED:WHITE;
+  const char *name[POP_ROWS]={T("Play"),loved?T("Remove from favourites"):T("Add to favourites"),T("Download cover"),T("Delete from the card")};
+  static const int ic[POP_ROWS]={I_PLAY,I_STAR,I_COVER,I_BIN};
+  for(int j=0;j<rows;j++){int i=row[j],y=POP_ROW_Y(j),on=j==pop_pos;uint32_t c=on?C(7,19,28):i==POP_BIN?RED:WHITE;
    if(on)box(BOX_FILL,POP_X+21,y,358,56,12,0,i==POP_BIN?RED:ACCENT,255);
    icon(ic[i],0,POP_X+38,y+16,c,255);text(POP_X+77,y+28,290,name[i],on?F_BOLD:F_BODY,c);}
   return;}
@@ -318,8 +321,8 @@ static void pop_draw(void){
 static __attribute__((unused)) uint64_t pop_touch(int x,int y){
  uint64_t b=bar_hit(x,y);if(b)return b;
  dirty=1;
- if(pop==POP_MENU){if(x<POP_X||x>=POP_X+400||y<POP_Y||y>=POP_Y+296)return HidNpadButton_B;
-  if(y>=POP_ROW_Y(0)&&y<POP_ROW_Y(POP_ROWS)){pop_pos=(y-POP_ROW_Y(0))/56;return HidNpadButton_A;}return 0;}
+ if(pop==POP_MENU){int row[POP_ROWS],rows=pop_rows(row);if(x<POP_X||x>=POP_X+400||y<POP_Y||y>=POP_Y+128+rows*56)return HidNpadButton_B;
+  if(y>=POP_ROW_Y(0)&&y<POP_ROW_Y(rows)){pop_pos=(y-POP_ROW_Y(0))/56;return HidNpadButton_A;}return 0;}
  if(x<380||x>=900||y<206||y>=532)return HidNpadButton_B;
  if(y<POP_BUTTON_Y-6||y>=POP_BUTTON_Y+54)return 0;
  if(x>=409&&x<633){pop_pos=0;return HidNpadButton_A;}

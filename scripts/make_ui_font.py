@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Writes source/v29/font_ui.h: the letters, the icons and the AURORA wordmark of NUPlay's own screens.
 
-  python3 scripts/make_ui_font.py FIGTREE_FILES JULIUS_WOFF2 DEJAVU_TTF
+  python3 scripts/make_ui_font.py FIGTREE_FILES JULIUS_WOFF2 DEJAVU_TTF [NOTO_JP_TTF [NOTO_JP_BOLD_TTF]]
 
 FIGTREE_FILES is the files/ folder of npm's @fontsource-variable/figtree, JULIUS_WOFF2 the latin file of @fontsource/julius-sans-one
 (both under the SIL Open Font License, docs/licensing/fonts/), and DejaVu Sans draws the few characters Figtree lacks.
+NOTO_JP_TTF / NOTO_JP_BOLD_TTF (optional, Noto Sans CJK JP, SIL Open Font License: docs/licensing/fonts/NotoSansCJK-OFL.txt)
+draw the Japanese characters: every character at or above U+3000 used in source/v29/lang.h and in the Settings
+language names of source/v29/inspector_hybrid.c is added to the UI glyph table. Without them those characters
+cannot be drawn, so pass them when building a font_ui.h that includes the Japanese table of lang.h.
 source/v29/font.h stays as it is: the emulators use it. Needs Pillow, numpy, fontTools and brotli."""
 import re, sys, tempfile
 from pathlib import Path
@@ -21,8 +25,16 @@ FONTS = [('text', 18, 500, 0), ('body', 20, 500, 0), ('title', 40, 650, -.6), ('
          ('head', 28, 700, -.4), ('small', 16, 500, 0), ('smallbold', 16, 650, 0)]
 
 old = (root / 'source/v29/font.h').read_text()
-tables = old[old.index('static const uint32_t glyph_codes[]'):old.index('static const unsigned char glyph18_rle[]')]
-codes = [int(n) for n in re.findall(r'\d+', tables[tables.index('{'):tables.index('}')])]
+compose = old[old.index('static const uint32_t glyph_compose[]'):old.index('static const unsigned char glyph18_rle[]')]
+codes = [int(n) for n in re.findall(r'\d+', old[old.index('static const uint32_t glyph_codes[]'):old.index('static const uint32_t glyph_compose[]')])]
+# Japanese (and the CJK punctuation that comes with it): every character at or above U+3000 that the UI texts use.
+# glyph_codes must stay sorted for the binary search in glyph_index(), and U+FFFD stays last: it is the fallback.
+ja_text = (root / 'source/v29/lang.h').read_text(encoding='utf-8') + (root / 'source/v29/inspector_hybrid.c').read_text(encoding='utf-8')
+codes = sorted(set(codes) | {ord(ch) for ch in ja_text if ord(ch) >= 0x3000 and ord(ch) != 0xFFFD} | {0xFFFD})
+def codes_array(codes):
+    lines = [','.join(map(str, codes[i:i + 24])) for i in range(0, len(codes), 24)]
+    return 'static const uint32_t glyph_codes[]={\n' + ',\n'.join(lines) + ',\n};\n'
+tables = codes_array(codes) + '\n' + compose
 tmp = Path(tempfile.mkdtemp())
 
 
@@ -49,8 +61,9 @@ def array(name, values, kind='unsigned char'):
     return f'static const {kind} {name}[]={{\n' + ',\n'.join(lines) + '\n};\n'
 
 
-out = ['/* Written by scripts/make_ui_font.py. Letters: Figtree (SIL OFL 1.1), and DejaVu Sans where it has none.',
-       ' * AURORA: Julius Sans One (SIL OFL 1.1). Runs of (count, coverage). */',
+out = ['/* Written by scripts/make_ui_font.py. Letters: Figtree (SIL OFL 1.1), DejaVu Sans where it has none,',
+       ' * and Noto Sans CJK JP (SIL OFL 1.1) for the Japanese characters. AURORA: Julius Sans One (SIL OFL 1.1).',
+       ' * Runs of (count, coverage). */',
        f'#define GLYPH_COUNT {len(codes)}', tables]
 info = []
 for name, size, weight, space in FONTS:
@@ -59,6 +72,9 @@ for name, size, weight, space in FONTS:
     for part in ('latin', 'latin-ext'):
         p, have = ttf(figtree / f'figtree-{part}-wght-normal.woff2', f'{name}-{part}.ttf', weight)
         faces.append((ImageFont.truetype(str(p), px), have))
+    if len(sys.argv) > 4:  # Japanese: Noto Sans CJK JP, the bold face for the heavy styles when given
+        jp = Path(sys.argv[5]) if weight and weight >= 650 and len(sys.argv) > 5 else Path(sys.argv[4])
+        faces.append((ImageFont.truetype(str(jp), px), set(TTFont(str(jp)).getBestCmap())))
     faces.append((ImageFont.truetype(str(dejavu), round(px * .92)), None))
     base, h = round(px * .98), round(px * 1.26)
     glyphs, adv = [], []
@@ -104,6 +120,12 @@ ICONS = [
     ('STARRED', [star(q / 8 * 2.5, q / 8 * 5.6) for q in range(1, 9)]),  # (small, and filled by one star inside another)
     ('BIN', [[(4, 7), (20, 7)], [(9, 7), (9, 4), (15, 4), (15, 7)], [(6, 7), (7, 20.5), (17, 20.5), (18, 7)], [(10, 11), (10, 16.5)], [(14, 11), (14, 16.5)]]),
     ('MEDIA', [rrect(3, 4.5, 18, 12.5, 2), [(10, 8), (14.6, 10.75), (10, 13.5), (10, 8)], [(8, 20.5), (16, 20.5)]]),
+    ('FOLDER', [[(3, 18.5), (3, 5.5), (9, 5.5), (11.2, 8), (21, 8), (21, 18.5), (3, 18.5)]]),
+    ('FILE', [[(6, 3.5), (14, 3.5), (18, 7.5), (18, 20.5), (6, 20.5), (6, 3.5)], [(14, 3.5), (14, 7.5), (18, 7.5)]]),
+    ('COPY', [rrect(8, 8, 12, 12.5, 2), [(5, 16), (4, 15), (4, 5), (5, 3.8), (15, 3.8), (16, 5)]]),
+    ('CUT', [arc(6, 6.5, 2.7, 0, 360, 33), arc(6, 17.5, 2.7, 0, 360, 33), [(8.2, 8.2), (20, 18.5)], [(8.2, 15.8), (20, 5.5)]]),
+    ('PASTE', [[(9, 5), (5.5, 5), (5.5, 20.5), (18.5, 20.5), (18.5, 5), (15, 5)], rrect(9, 3, 6, 4, 1), [(9, 12), (15, 12)], [(9, 16), (15, 16)]]),
+    ('COVER', [[(12, 3.5), (12, 14.5)], [(7.5, 10), (12, 14.5), (16.5, 10)], [(4, 16), (4, 20.5), (20, 20.5), (20, 16)]]),
 ]
 def draw_icon(lines, side, stroke):
     y, x = np.mgrid[0:side, 0:side]

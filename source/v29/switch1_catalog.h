@@ -75,7 +75,7 @@ static int ns1_cmp(const void *a,const void *b){return strcasecmp(a,b);}
 static void ns1_scan_dir(const char *root,const char *prefix){
  char dir[768];int dn=snprintf(dir,sizeof(dir),"%s%s%.*s",root,*prefix?"/":"",(int)(*prefix?strlen(prefix)-1:0),prefix);
  if(dn<0||(size_t)dn>=sizeof(dir))return;
- DIR *d=opendir(dir);if(!d)return;struct dirent *e;
+ DIR *d=dir_open(dir);if(!d)return;struct dirent *e;
  while(ns1_count<NS1_MAX&&(e=readdir(d))){
   if(e->d_name[0]=='.'||!ns1_kind(e->d_name))continue;
   int valid=1;for(const unsigned char *q=(const unsigned char*)e->d_name;*q;q++)if(*q<32||*q==127||*q=='/'||*q=='\\')valid=0;

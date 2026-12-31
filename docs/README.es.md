@@ -1,7 +1,7 @@
 <p align="center"><img src="images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="../VERSION">v0.5.6</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="../README.md">English</a> &nbsp; · &nbsp; <a href="#primeros-pasos">Primeros pasos</a> &nbsp; · &nbsp; <a href="#emuladores">Emuladores</a> &nbsp; · &nbsp; <a href="#controles">Controles</a> &nbsp; · &nbsp; <a href="#compilar">Compilar</a> &nbsp; · &nbsp; <a href="#transferencias">Transferencias</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Primeros pasos
 
 1. [Compila Aurora](#compilar) o utiliza un paquete para la SD de confianza. Haz una copia de la tarjeta y las partidas antes de actualizar.
-2. Extrae **`NUPlay-Aurora-0.5.5-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
+2. Extrae **`NUPlay-Aurora-0.5.6-SD.zip`** en la raíz de la microSD. Combina la carpeta `switch/` y conserva los directorios ocultos. Debe quedar `/switch/NUPlay/NUPlay.nro`.
 3. Abre Aurora desde **hbmenu** en un entorno homebrew compatible con Switch 2. Al iniciar por primera vez se crean las carpetas de cada sistema.
 4. Añade tus juegos y portadas. En **Emuladores**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
 
@@ -24,6 +24,8 @@ switch/GAMES/emulators/GBA/
 ```
 
 Usa el mismo nombre para el juego y la portada. Aurora busca primero en `covers/`, después junto al juego y por último en la carpeta propia del juego como `cover.png` o `cover.jpg`. Las dos colecciones de Switch comparten `/switch/GAMES/covers/`.
+
+También puedes descargarla desde la consola: en un juego de **Emuladores**, <kbd>X</kbd> y **Descargar portada** (o <kbd>−</kbd> sobre el archivo en el explorador). NUPlay la busca por el nombre del juego en [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) y te la enseña antes de guardarla en `covers/`. Necesita conexión a Internet.
 
 ## Emuladores
 
@@ -84,6 +86,14 @@ Las apps de YouTube, vídeo, música y radio que haya en la tarjeta, cada una co
 - También aparece cualquier otro NRO de Switch 2 que copies en `/switch/NUPlay/multimedia/`.
 - Para cambiar un icono, pon en esa carpeta un PNG o JPG con el nombre del NRO, como `ouncetube.png`.
 
+## Rutas personalizadas y explorador de archivos
+
+<kbd>ZL</kbd> en Switch 2, en Switch 1 o en un emulador abre un explorador en la raíz de la tarjeta, para elegir la carpeta de los juegos de ese sistema. La primera fila de la raíz permite usar la propia raíz de la tarjeta; con un emulador, solo se listan los juegos sueltos en ella, no los de sus carpetas.
+
+- <kbd>A</kbd> abre una carpeta, <kbd>B</kbd> sube, <kbd>X</kbd> usa la carpeta marcada y <kbd>Y</kbd> vuelve a la original. La carpeta elegida sustituye a la de siempre y no se mueve ningún juego. Las partidas, los estados y las BIOS siguen en `/switch/GAMES/emulators/`.
+- <kbd>-</kbd> abre las opciones: nueva carpeta, copiar, cortar, pegar y eliminar. Eliminar y sobrescribir piden confirmación, y una copia se puede cancelar. No hay papelera.
+- Las carpetas del sistema y de kaiHEN, y las que necesita Aurora, no se pueden eliminar ni cambiar desde ahí. La consola no muestra los nombres con acentos.
+
 ## Transferencias
 
 > [!WARNING]
@@ -123,8 +133,8 @@ Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintético
 
 | Archivo | Contenido |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.5-SD.zip`** | Estructura para la tarjeta con diez NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
-| `NUPlay-Aurora-0.5.5-components.zip` | Siete ejecutables compilados para desarrolladores |
+| **`NUPlay-Aurora-0.5.6-SD.zip`** | Estructura para la tarjeta con diez NRO, recursos de RetroArch, avisos y un ejemplo de plugin |
+| `NUPlay-Aurora-0.5.6-components.zip` | Siete ejecutables compilados para desarrolladores |
 | `SHA256SUMS` | Sumas de comprobación de ambos ZIP |
 | `validation.json` | Recuento de archivos y recursos, y hashes de cada ejecutable |
 
