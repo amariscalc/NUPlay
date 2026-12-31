@@ -1419,7 +1419,7 @@ static int run_launch_loader(void){
  char argv[1200];GameCfg c;int cfg=game_cfg(run_home,run_game.home_hex,&c,1);uint64_t old=game_old_files(run_home,1);
  FILE *rl=fopen(ROOT "/run.log","a");
  if(rl){time_t t=time(NULL);fprintf(rl,"[%lld] game archive=%s folder=%s game.cfg=%s mine=[%s] known=[%s]%s\n",(long long)t,files[selected],run_game.home_hex,cfg?"ok":"NOT WRITTEN",c.mine,c.known,old?" (0.31's map and cache removed)":"");}
- const char *loader=nd_old(files[selected])&&hb_valid(LOADER_NRO)?LOADER_NRO:ND_NRO;
+ /* For this update the embedded loader has the verified startup memory correction. A saved\n  * previous-loader preference must not route it back to an older, unpatched loader. The runtime\n  * still validates the display version, main/SDK build IDs and instruction signatures. */\n const int mk8_fixed=run_game.title==UINT64_C(0x0400152000022000)&&run_game.version==UINT32_C(1507328);\n const char *loader=!mk8_fixed&&nd_old(files[selected])&&hb_valid(LOADER_NRO)?LOADER_NRO:ND_NRO;
  if(!strcmp(loader,ND_NRO)){mkdir(ND_DIR,0777);if(!nd_program()){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The SD card can't be written.");dirty=1;return 0;}}
  if(!game_args(argv,sizeof(argv),loader,run_nup,ROOT "/NUPlay.nro",c.room)){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The launch line is too long (a shorter file name?)");dirty=1;return 0;}
  Result r=envSetNextLoad(loader,argv);

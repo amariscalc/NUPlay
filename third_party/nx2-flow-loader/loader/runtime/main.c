@@ -760,6 +760,9 @@ int main(int argc, char **argv) {
         nx2_gl_config();
     }
 #endif
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+    if (live) nx2_mk8_fix_startup_heap(nx2_heap_left());
+#endif
     if (nx2_load()) {  // (the modules couldn't be put in memory: said in the log, and back to where this was started from)
 #ifdef NX2_LOADER
         nx2_log("[nx2] the game's modules couldn't be put in memory\n");

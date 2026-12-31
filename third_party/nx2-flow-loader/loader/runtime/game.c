@@ -23,6 +23,7 @@
 #include <zstd.h>  // (third_party/zstd: Zstandard's own decoder)
 
 #include "nx2.h"
+#include "mk8_heap_profile.h"
 #include "patches.h"
 #include "hhboost.h"
 #include "ips.h"       // (ExeFS .ips / .ips32 binary patches applied to unpacked NSO modules by Build ID)
@@ -48,6 +49,9 @@ char nx2_game_display_version[16];
 char nx2_game_language[8];  // game.cfg's "language": a console language code (it, es-419...) the game is told to use; empty: not set
 int nx2_log_behind;         // game.cfg's logwait=off: the game's threads don't wait for their lines to be on the card
 u64 nx2_game_title_id;
+static int nx2_mk8_401_sdk;  // the exact SDK build seen in the MK8 Deluxe 4.0.1 startup report
+static int mk8_401_main;  // the exact unpatched main build from the same trace
+u64 nx2_mk8_startup_heap_applied;  // nonzero only after verifying and applying the startup patch
 char nx2_mods_code[NX2_MODS_MAX][FS_MAX_PATH];
 unsigned nx2_mods_codes;
 char nx2_game_update_label[16];
@@ -790,6 +794,10 @@ static int module_load_nso(unsigned k, const char *name, u8 *nso, u64 nso_size, 
         const IpsLogCtx ctx = {name, bid_hex};
         patched = nx2_ips_apply_dir(patches_dir, build_id, img, image_size, segs, 3, ips_log_cb, (void *)&ctx);
     }
+    if (!strcmp(name, "sdk") && nx2_game_title_id == 0x0400152000022000ull)
+        nx2_mk8_401_sdk = !patched && !strcasecmp(bid_hex, "A7C2BF20EDBF09BFBB4DEEE8913D793539B76D11");
+    if (!strcmp(name, "main") && nx2_game_title_id == 0x0400152000022000ull)
+        mk8_401_main = !patched && !strcasecmp(bid_hex, "870CBF290B308647CB615E9381C65FB1");
     // (NUPlay, from N Launcher's list: numbers of two games that ask for more memory for their graphics than there is here. Each for
     // one build only, and only where the instructions are still the game's own: a patch of the player's goes first.)
     if (!strcmp(name, "main")) {
@@ -939,6 +947,53 @@ static int module_load_nso(unsigned k, const char *name, u8 *nso, u64 nso_size, 
     nx2_log("[game] %s: %u KB (code %x, read-only data from %x, data from %x, ends at %x, build %s); %u system calls\n", name, image_size >> 10, size[0], mem[1], mem[2],
             nx2_modules[k].end, bid_hex[0] ? bid_hex : "none", (u64)count);
     return 0;
+}
+
+// The startup request is patched in the unpacked image, before nx2_load maps
+// it as executable. We only know this site for the exact 4.0.1 build pair.
+void nx2_mk8_fix_startup_heap(u64 ceiling) {
+    nx2_mk8_startup_heap_applied = 0;
+#ifdef __SWITCH2__
+    extern int nx2_mod_modules;
+    if (nx2_game_title_id != 0x0400152000022000ull ||
+        strcmp(nx2_game_display_version, "4.0.1")) return;
+    if (!mk8_401_main || !nx2_mk8_401_sdk || nx2_mod_modules ||
+        nx2_compat || nx2_told_from || nx2_game_apart_mb || nx2_vam) {
+        nx2_log("[mk8-fix] 4.0.1 startup heap patch skipped: unmatched build or custom memory/modules\n");
+        return;
+    }
+    for (unsigned k = 0; k < nx2_module_count; k++) {
+        if (strcmp(nx2_modules[k].name, "main")) continue;
+        Nx2Image *im = &nx2_images[k];
+        if (!im->image || im->text_size > im->image_size) break;
+        // The budget was computed from the actual kernel heap and already
+        // leaves its normal slack. Also cap by the live process free memory.
+        u64 total = 0, used = 0;
+        if (R_SUCCEEDED(svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0)) &&
+            R_SUCCEEDED(svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0))) {
+            const u64 slack = 32ull << 20;
+            const u64 free = total > used ? total - used : 0;
+            const u64 safe = free > slack ? free - slack : 0;
+            if (safe < ceiling) ceiling = safe;
+        }
+        u64 target = 0;
+        const int patched = nx2_mk8_patch_startup_heap((u8 *)im->image, im->text_size,
+                                                      ceiling, &target);
+        if (patched > 0) {
+            nx2_mk8_startup_heap_applied = target;
+            nx2_log("[mk8-fix] 4.0.1 main startup SetMemoryHeapSize: %u -> %u MB (ceiling %u MB, verified build and instructions)\n",
+                    NX2_MK8_HEAP_ORIGINAL >> 20, target >> 20, ceiling >> 20);
+        } else if (patched < 0) {
+            nx2_log("[mk8-fix] startup heap patch skipped: instruction signature/bounds differ\n");
+        } else {
+            nx2_log("[mk8-fix] startup heap patch skipped: %u MB budget outside tested range\n", ceiling >> 20);
+        }
+        return;
+    }
+    nx2_log("[mk8-fix] startup heap patch skipped: main is not a writable whole image\n");
+#else
+    (void)ceiling;
+#endif
 }
 
 // ---------------------------------------------------------------- the files: an image of them, made as it is read
