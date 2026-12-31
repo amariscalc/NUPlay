@@ -25,7 +25,9 @@ switch/GAMES/emulators/GBA/
 
 Usa el mismo nombre para el juego y la portada. Aurora busca primero en `covers/`, después junto al juego y por último en la carpeta propia del juego como `cover.png` o `cover.jpg`. Las dos colecciones de Switch comparten `/switch/GAMES/covers/`.
 
-También puedes descargarla desde la consola: en un juego de **Emuladores**, <kbd>X</kbd> y **Descargar portada** (o <kbd>−</kbd> sobre el archivo en el explorador). NUPlay la busca por el nombre del juego en [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) y te la enseña antes de guardarla en `covers/`. Necesita conexión a Internet.
+También puedes descargarla desde la consola: en un juego de **Emuladores**, <kbd>X</kbd> y **Descargar portada** (o <kbd>−</kbd> sobre el archivo en el explorador). NUPlay la busca por el nombre del juego en [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) y te la enseña antes de guardarla en `covers/`. Necesita conexión a Internet. En un juego de **Switch 2** la opción es la misma: busca su icono en [nlib](https://github.com/ghost-land/nlib-api) por el número del juego, que lee del NUP.
+
+Para usar una imagen tuya, elige **Añadir carátula desde la SD** en el mismo menú y busca un PNG o JPG. NUPlay guarda una copia cuadrada en `/switch/NUPlay/covers/`, que va por delante de las demás, y no toca tu imagen. **Restaurar portada original** la quita. En los juegos de Switch con carátula propia, también aparta la que haya en `covers/` (queda como `.old`).
 
 ## Emuladores
 

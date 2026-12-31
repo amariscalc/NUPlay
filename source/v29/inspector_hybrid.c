@@ -147,6 +147,7 @@ while(left){
 #include "homebrew.h"
 #include "port.h"
 #include "games.h"
+#include "nup_cover.h"
 #include "ftp.h"
 #include "emus_hybrid.h"
 #include "emu_icons.h"
@@ -424,7 +425,7 @@ static int run(void){report(AURORA_NAME " inspector v" AURORA_VERSION "\nZSTD %s
  for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);i++){char path[256];snprintf(path,sizeof(path),"%s/%s",ROOT,names[i]);report("\n%s\n",names[i]);int r=inspect(path,1);if(r!=(i==0?1:0))ok=0;}
  report("\nSparse archive beyond 4 GiB\n");if(inspect(ROOT "/large.nup",1)!=1)ok=0;
  report("\nSelf-test: %s\n",ok?"PASS":"FAIL");return !ok;}
-int main(int argc,char **argv){if(argc==3&&!strcmp(argv[1],"--game-info")){GameInfo g;int ok=game_info(argv[2],&g);printf("game=%d program=%d kind=%u version=%u title=%s home=%s modules=%u modmb=%" PRIu64 " why=%s\n",ok,g.program,g.kind,g.version,g.title_hex,g.home_hex,g.modules,g.modmb,g.why);return !ok;}if(argc==6&&!strcmp(argv[1],"--game-launch")){games_conf=getenv("NUPLAY_CONF");GameInfo g;int ok=game_info(argv[2],&g);char home[700],a[1200];snprintf(home,sizeof(home),"%s/%s",argv[3],g.home_hex);mkdir(home,0777);GameCfg c;int w=game_cfg(home,g.home_hex,&c,1);uint64_t old=game_old_files(home,1);int fits=game_args(a,sizeof(a),argv[4],argv[2],argv[5],c.room);printf("game=%d home=%s cfg=%d mine=%s known=%s old=%" PRIu64 "\nargs=%s\n",ok,g.home_hex,w,c.mine,c.known,old,a);return ok&&w&&fits?0:1;}if(argc==3&&!strcmp(argv[1],"--port-slug")){char o[PORT_NAME_CAP];port_slug(argv[2],o,sizeof(o));puts(o);return 0;}if(argc==4&&!strcmp(argv[1],"--port-status")){PortStatus p;port_status(argv[3],argv[2],&p);printf("slug=%s nro=%d romfs=%d parts=%u bytes=%" PRIu64 " crash=%d log=%d\n",p.slug,p.nro_ok,p.romfs_ok,p.romfs_parts,p.romfs_bytes,p.crash,p.log);return 0;}if(argc==3&&!strcmp(argv[1],"--port-tail")){PortTail t;if(!port_tail(argv[2],&t))return 1;printf("size=%" PRIu64 " lines=%d\n",t.size,t.count);for(int i=0;i<t.count;i++)printf("|%s\n",t.line[i]);return 0;}if(argc==4&&!strcmp(argv[1],"--details")){DetailInfo d;char *end;errno=0;uint64_t i=strtoull(argv[3],&end,10);if(errno||*end||end==argv[3]||argv[3][0]=='-')return 1;int ok=file_details(argv[2],i,&d);for(int j=0;j<5;j++)puts(d.line[j]);return !ok;}if(argc==3&&!strcmp(argv[1],"--artwork")){Artwork *a=calloc(1,sizeof(*a));if(!a)return 1;int ok=artwork_read(argv[2],a);printf("Metadata: %s; artwork: %s; title=%s; display=%s; publisher=%s; id=%016" PRIx64 "; languages=%x\n",ok?"PASS":"FAIL",a->art?"PASS":"NONE",a->title,a->display,a->publisher,a->id,a->langs);int art=a->art;free(a);return ok&&art?0:1;}if(argc==3){int mode=!strcmp(argv[1],"--modules")?2:!strcmp(argv[1],"--verify")?1:0;int r=inspect(argv[2],mode);return r==1&&(! (mode==2) || (audit.dirs && !audit.failed && !audit.partial))?0:1;}return run();}
+int main(int argc,char **argv){if(argc==3&&!strcmp(argv[1],"--game-info")){GameInfo g;int ok=game_info(argv[2],&g);printf("game=%d program=%d kind=%u version=%u title=%s home=%s modules=%u modmb=%" PRIu64 " why=%s\n",ok,g.program,g.kind,g.version,g.title_hex,g.home_hex,g.modules,g.modmb,g.why);return !ok;}if(argc==6&&!strcmp(argv[1],"--game-launch")){games_conf=getenv("NUPLAY_CONF");GameInfo g;int ok=game_info(argv[2],&g);char home[700],a[1200];snprintf(home,sizeof(home),"%s/%s",argv[3],g.home_hex);mkdir(home,0777);GameCfg c;int w=game_cfg(home,g.home_hex,&c,1);uint64_t old=game_old_files(home,1);int fits=game_args(a,sizeof(a),argv[4],argv[2],argv[5],c.room);printf("game=%d home=%s cfg=%d mine=%s known=%s old=%" PRIu64 "\nargs=%s\n",ok,g.home_hex,w,c.mine,c.known,old,a);return ok&&w&&fits?0:1;}if(argc==3&&!strcmp(argv[1],"--port-slug")){char o[PORT_NAME_CAP];port_slug(argv[2],o,sizeof(o));puts(o);return 0;}if(argc==4&&!strcmp(argv[1],"--port-status")){PortStatus p;port_status(argv[3],argv[2],&p);printf("slug=%s nro=%d romfs=%d parts=%u bytes=%" PRIu64 " crash=%d log=%d\n",p.slug,p.nro_ok,p.romfs_ok,p.romfs_parts,p.romfs_bytes,p.crash,p.log);return 0;}if(argc==3&&!strcmp(argv[1],"--port-tail")){PortTail t;if(!port_tail(argv[2],&t))return 1;printf("size=%" PRIu64 " lines=%d\n",t.size,t.count);for(int i=0;i<t.count;i++)printf("|%s\n",t.line[i]);return 0;}if(argc==4&&!strcmp(argv[1],"--details")){DetailInfo d;char *end;errno=0;uint64_t i=strtoull(argv[3],&end,10);if(errno||*end||end==argv[3]||argv[3][0]=='-')return 1;int ok=file_details(argv[2],i,&d);for(int j=0;j<5;j++)puts(d.line[j]);return !ok;}if(argc==3&&!strcmp(argv[1],"--artwork")){Artwork *a=calloc(1,sizeof(*a));if(!a)return 1;int ok=cover_find(argv[2],NULL,a);printf("Metadata: %s; artwork: %s; title=%s; display=%s; publisher=%s; id=%016" PRIx64 "; languages=%x\n",ok?"PASS":"FAIL",a->art?"PASS":"NONE",a->title,a->display,a->publisher,a->id,a->langs);int art=a->art;free(a);return ok&&art?0:1;}if(argc==3){int mode=!strcmp(argv[1],"--modules")?2:!strcmp(argv[1],"--verify")?1:0;int r=inspect(argv[2],mode);return r==1&&(! (mode==2) || (audit.dirs && !audit.failed && !audit.partial))?0:1;}return run();}
 
 #else
 
@@ -484,7 +485,7 @@ static double transition=0;
 static Artwork *artwork[MAX_ARCHIVES];
 static Artwork *current_art;
 static void art_clear(void){for(int i=0;i<MAX_ARCHIVES;i++){free(artwork[i]);artwork[i]=NULL;}current_art=NULL;}
-static Artwork *art_get(int i){if(i<0||i>=narch)return NULL;if(artwork[i])return artwork[i];Artwork *a=calloc(1,sizeof(*a));if(!a)return NULL;char path[600];int n=snprintf(path,sizeof(path),"%s/%s",ARCHIVES,files[i]);if(n>0&&(size_t)n<sizeof(path))artwork_read(path,a);artwork[i]=a;return a;}
+static Artwork *art_get(int i){if(i<0||i>=narch)return NULL;if(artwork[i])return artwork[i];Artwork *a=calloc(1,sizeof(*a));if(!a)return NULL;char path[600];int n=snprintf(path,sizeof(path),"%s/%s",ARCHIVES,files[i]);if(n>0&&(size_t)n<sizeof(path)){char mine[600];pick_path(mine,sizeof(mine),"NX2",files[i]);cover_find(path,mine,a);}artwork[i]=a;return a;}
 static uint64_t archive_size,dir_count,file_count,packages,cur_file,total_files,cur_done,cur_total;
 static double started,last_draw;
 static char state[96]="";
@@ -575,6 +576,9 @@ static Artwork *ns1_cover(int i,int base){
  if(ns1_ends(stem,".nuplay"))stem[len-=7]=0;else if(len>4)stem[len-4]=0;
  int unpacked=ns1_ends(ns1_files[i],".nuplay")?snprintf(folder,sizeof(folder),"%s",ns1_files[i])>0:ns1_ready[i]&&ns1_folder_for(ns1_files[i],folder,sizeof(folder));
  const char *ext[]={".jpg",".png",".jpeg"};
+ /* (the one the user chose, pick.h, and those in covers/ go first, as on the first screen) */
+ pick_path(path,sizeof(path),"NX1",ns1_files[i]);nc_file(a,path);
+ for(int k=0;k<6&&!a->art;k++)if(covers_path(path,sizeof(path),k<3?NS1_DIR:GAMES_DIR,ns1_files[i],k%3))nc_file(a,path);
  for(int k=-1;k<6&&!a->art;k++){
   int n=k<0?(unpacked?snprintf(path,sizeof(path),"%s/%s/icon.jpg",NS1_DIR,folder):-1):snprintf(path,sizeof(path),"%s/%s%s",NS1_DIR,k<3?stem:ns1_files[i],ext[k%3]);
   if(n<0||(size_t)n>=sizeof(path))continue;
@@ -1146,6 +1150,7 @@ static void emu_icon_draw(int k,int x,int y,int size){
 #include "home.h"
 #include "folders.h"
 #include "covers.h"
+#include "pick.h"
 static void draw_emus(void){
  char v[400],games[60];const EmuSystem *s=&emu_systems[emu_sys];
  /* what it has (no emulator's name on the screen: ready, or Not Installed) */
@@ -1194,6 +1199,7 @@ static void bar_for(void){
  bar_n=0;
  if(dm==DM_RUN){bar_add(T("B Cancel"),B);return;}
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
+ if(fold_on&&fold_pick){if(pk==PK_WAIT)return;if(pk!=PK_FAIL&&(pk||fold_n))bar_add(pk||!fold_names[fold_pos].dir?T("A Choose"):T("A Open"),A);bar_add(pk==PK_FAIL?T("B Close"):!pk&&fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(fold_on){if(fold_n)bar_add(fold_names[fold_pos].name[0]=='/'?T("A Choose"):T("A Open"),A);bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(mem){if(mem==MEM_DONE||mem==MEM_FAILED)bar_add(T("A Close"),A);else{bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}return;}
@@ -1739,6 +1745,8 @@ static int pop_keys(uint64_t k,int dx,int dy){
   int what=row[pop_pos];
   if(what==POP_PLAY){pop=POP_NONE;return home_play(&pop_game);}
   if(what==POP_COVER){pop=POP_NONE;cov_begin(pop_game.where,pop_game.file,pop_game.name,home_dir(pop_game.where));return 0;}
+  if(what==POP_PICK){pop=POP_NONE;pick_begin(&pop_game);return 0;}
+  if(what==POP_ORIG){pick_restore(&pop_game,pop_other);pop_orig=pick_restorable(&pop_game,&pop_other);pop_pos--;return 0;}  /* (the menu stays, with the cover it has now; not on Delete) */
   if(what==POP_WAY&&pop_game.where==HOME_SW2){nd_old_set(pop_game.file,!nd_old(pop_game.file));return 0;}
   if(what==POP_WAY){if(nd_bits(pop_game.file)==32){nd_set(pop_game.file,0);pop=POP_FAILED;snprintf(pop_why,sizeof(pop_why),"It is a 32-bit game: only with a donor. The direct mode runs 64-bit games.");return 0;}nd_set(pop_game.file,nd_find(pop_game.file)<0);return 0;}
   if(what==POP_LOVE){home_love(&pop_game);pop=POP_NONE;if(tab==HOME_TAB)home_refresh();return 0;}

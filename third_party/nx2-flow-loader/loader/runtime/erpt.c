@@ -8,12 +8,14 @@
 #include <sys/stat.h>
 #include <switch.h>
 
+#include "fault_said.h"
 #include "nx2.h"
 
 // The console's own record of a program it closed for an error between two moments, in words: what tells a run that ended in a
 // fault from one the user closed, when neither left a word (log.c). Of the newest reports, the newest one of a program's fault
 // (their codes begin 2168-) written from `from` to `to_time` (the console's clock, seconds; 0: no bound); only its time, which
-// the list has, and its code, the first thing in a report, are read: nothing else of a report is copied anywhere.
+// the list has, its code, the first thing in a report, and where the program was (NUPlay: fault_said.h) are read: nothing else of a
+// report is copied anywhere.
 // 1: there is one, and `to` says which; 0: none; -1: the reports can't be asked.
 #ifdef __SWITCH2__
 int nx2_erpt_last(char *to, size_t size, s64 from, s64 to_time) {
@@ -56,6 +58,24 @@ int nx2_erpt_last(char *to, size_t size, s64 from, s64 to_time) {
                                      : !strcmp(code, "2168-0006") ? "the program ended itself (a break)" : !strcmp(code, "2168-0008") ? "a system call the kernel didn't allow"
                                      : "a fault";
                     snprintf(to, size, "error %s: %s", code, what);
+                    {  // (NUPlay: the rest of the report, for the registers and the callers in it)
+                        static u8 all[0x20000];
+                        size_t have = got;
+                        memcpy(all, head, got);
+                        while (have + sizeof head <= sizeof all) {
+                            u32 more = 0;
+                            if (R_FAILED(serviceDispatchOut(&rep, 1, more, .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_Out}, .buffers = {{all + have, sizeof head}})) ||
+                                !more || more > sizeof head)
+                                break;
+                            have += more;
+                        }
+                        const size_t said = strlen(to);
+                        if (!nx2_fault_said(all, have, to + said, size - said)) {
+                            const int n = snprintf(to + said, size - said, " (no registers in its report of %u bytes; the names it has:", (unsigned)have);
+                            const size_t on = said + (size_t)(n > 0 ? n : 0);
+                            if (on + 2 < size) nx2_report_names(all, have, to + on, size - on - 1), strcat(to, ")");
+                        }
+                    }
                     found = 1;
                     break;
                 }

@@ -5,6 +5,8 @@
 #define FOLD_MAX 4000
 #define FOLD_Y(r) (128+(r)*46)
 static char fold_own[34][FOLDER_CAP];              /* as chosen ("" none), from SD_PREFIX on: Switch 2, Switch 1, the emulators */
+static int fold_pick;  /* it is a cover that is being chosen (pick.h): only folders and pictures are shown */
+static int pick_image(const char *name);static void pick_draw(void);static void pick_keys(uint64_t k,int dx,int dy);static uint64_t pick_touch(int x,int y);static int pick_open(void);
 static int fold_on,fold_where,fold_n,fold_pos,fold_games;static double fold_moved;
 typedef struct {char name[256];int dir;uint64_t size;} FoldRow;
 static FoldRow *fold_names;static char fold_dir[FOLDER_CAP];  /* what the folder shown has: folders, then files; "" the card's root */
@@ -39,17 +41,17 @@ static int fold_cmp(const void *a,const void *b){const FoldRow *x=a,*y=b;return 
 static void fold_read(const char *at){  /* what fold_dir has; the focus on `at` */
  char p[FOLDER_CAP+300];struct stat st;struct dirent *e;fold_n=0;fold_pos=0;
  if(!fold_names&&!(fold_names=malloc(FOLD_MAX*sizeof(*fold_names))))return;
- fold_names[fold_n++]=fold_dir[0]?(FoldRow){"..",1,0}:(FoldRow){"/",1,0};  /* (in the root, itself: it can be chosen too) */
+ if(fold_dir[0]||!fold_pick)fold_names[fold_n++]=fold_dir[0]?(FoldRow){"..",1,0}:(FoldRow){"/",1,0};  /* (in the root, itself: it can be chosen too) */
  snprintf(p,sizeof(p),"%s%s/",SD_PREFIX,fold_dir);DIR *d=opendir(p);
  while(d&&fold_n<FOLD_MAX&&(e=readdir(d))){
   int ok=e->d_name[0]!='.';for(const unsigned char *q=(const unsigned char*)e->d_name;*q;q++)if(*q<32||*q==127||*q=='"'||*q=='\\')ok=0;
   if(!ok)continue;
   snprintf(p,sizeof(p),"%s%s/%s",SD_PREFIX,fold_dir,e->d_name);
-  if(stat(p,&st))continue;
+  if(stat(p,&st)||(fold_pick&&!S_ISDIR(st.st_mode)&&!pick_image(e->d_name)))continue;
   FoldRow *w=&fold_names[fold_n++];snprintf(w->name,sizeof(w->name),"%s",e->d_name);w->dir=S_ISDIR(st.st_mode)!=0;w->size=w->dir?0:(uint64_t)st.st_size;}
  if(d)closedir(d);
- int up=1;if(fold_n>up)qsort(fold_names+up,(size_t)(fold_n-up),sizeof(*fold_names),fold_cmp);
- if(!fold_dir[0]&&fold_n>1)fold_pos=1;
+ int up=fold_dir[0]||!fold_pick;if(fold_n>up)qsort(fold_names+up,(size_t)(fold_n-up),sizeof(*fold_names),fold_cmp);
+ if(!fold_dir[0]&&!fold_pick&&fold_n>1)fold_pos=1;
  for(int i=0;at&&i<fold_n;i++)if(!strcasecmp(at,fold_names[i].name))fold_pos=i;
  fold_games=-1;fold_moved=now();dirty=1;}
 /* the folder that X takes: the one with the focus, or the one shown when that is "..", "/" or a file; 0 when its path is too long */
@@ -72,12 +74,13 @@ static void fold_count_in(int where,const char *dir,int depth,int *games,int *tr
   if(snprintf(p,sizeof(p),"%s/%s",dir,n)<(int)sizeof(p)&&!stat(p,&st)&&S_ISDIR(st.st_mode))fold_count_in(where,p,1,games,tracks);}
  if(d)closedir(d);}
 static void fold_tick(void){  /* (counted once the focus rests, so that moving stays quick) */
- char p[FOLDER_CAP];int games=0,tracks=0;if(!fold_on||fold_games>=0||now()-fold_moved<0.2)return;
+ char p[FOLDER_CAP];int games=0,tracks=0;if(!fold_on||fold_pick||fold_games>=0||now()-fold_moved<0.2)return;
  if(fold_chosen(p))fold_count_in(fold_where,p,fold_where>=0&&!strcmp(p,SD_PREFIX),&games,&tracks);
  fold_games=games?games:tracks;dirty=1;}
 #include "files.h"
-static void fold_open(int where){fold_where=where;fop=FOP_NONE;fop_note[0]=fold_dir[0]=0;fold_read(NULL);fold_on=1;}  /* (from the card's root) */
+static void fold_open(int where){fold_where=where;fold_pick=0;fop=FOP_NONE;fop_note[0]=fold_dir[0]=0;fold_read(NULL);fold_on=1;}  /* (from the card's root) */
 static void draw_folders(void){
+ if(fold_pick){pick_draw();return;}
  char v[600],p[FOLDER_CAP];const char *console=fold_where==HOME_SW2?"Switch 2":fold_where==HOME_SW1?"Switch 1":emu_systems[fold_where].name;
  snprintf(v,sizeof(v),T("Custom path · %s"),console);heading(v,fold_dir[0]?fold_dir:T("SD card"));
  int base=fold_pos/FOLD_ROWS*FOLD_ROWS,ok=fold_chosen(p);
@@ -112,6 +115,7 @@ static void fold_leave(void){
 static void fold_up(void){char at[256];char *s=strrchr(fold_dir,'/');if(!s)return;snprintf(at,sizeof(at),"%s",s+1);*s=0;fold_read(at);}
 static __attribute__((unused)) void fold_keys(uint64_t k,int dx,int dy){
  char p[FOLDER_CAP];
+ if(fold_pick){pick_keys(k,dx,dy);return;}
  if(fop){fop_keys(k,dx,dy);return;}
  if(k&HidNpadButton_Minus){fop_note[0]=0;fop_open();return;}
  if(dy&&fold_n){fold_pos=clampi(fold_pos+dy,0,fold_n-1);fold_games=-1;fop_note[0]=0;fold_moved=now();dirty=1;}
@@ -127,6 +131,7 @@ static __attribute__((unused)) void fold_keys(uint64_t k,int dx,int dy){
   else if(fold_chosen(p)){snprintf(fold_dir,sizeof(fold_dir),"%s",sd_less(p));fold_read(NULL);}}
 }
 static __attribute__((unused)) uint64_t fold_touch(int x,int y){
+ if(pick_open())return pick_touch(x,y);
  if(fop)return fop_touch(x,y);
  uint64_t button=bar_hit(x,y);if(button)return button;
  int r=(y-FOLD_Y(0))/46,i=fold_pos/FOLD_ROWS*FOLD_ROWS+r;
