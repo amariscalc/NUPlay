@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.5.6</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.6.0</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
 </p>
 
@@ -10,7 +10,7 @@
 ## Quick start
 
 1. [Build Aurora](#build) or start with a trusted SD package. Back up your card and saves before updating.
-2. Extract **`NUPlay-Aurora-0.5.6-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+2. Extract **`NUPlay-Aurora-0.6.0-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
 3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
 4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
 
@@ -25,7 +25,9 @@ switch/GAMES/emulators/GBA/
 
 Match the cover to the game's name. Aurora checks `covers/` first, then looks beside the game, then for `cover.png` or `cover.jpg` inside a game's own folder. Both Switch collections share `/switch/GAMES/covers/`.
 
-You can also download it on the console: on a game of **Emulators**, <kbd>X</kbd> and **Download cover** (or <kbd>−</kbd> on its file in the file browser). NUPlay looks for it by the name of the game in [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) and shows it to you before saving it in `covers/`. It needs an Internet connection.
+You can also download it on the console: on a game of **Emulators**, <kbd>X</kbd> and **Download cover** (or <kbd>−</kbd> on its file in the file browser). NUPlay looks for it by the name of the game in [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) and shows it to you before saving it in `covers/`. It needs an Internet connection. A **Switch 2** game has the same option: its icon is looked for at [nlib](https://github.com/ghost-land/nlib-api) by the number of the game, read from its NUP.
+
+For a picture of your own, choose **Add cover from the SD card** in the same menu and find a PNG or JPG. NUPlay keeps a square copy in `/switch/NUPlay/covers/`, which goes before any other, and leaves your picture as it is. **Restore original cover** takes it away; for a Switch game with a cover of its own, one in `covers/` is set aside too (as `.old`).
 
 ## Emulators
 
@@ -75,8 +77,9 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Home · <kbd>+</kbd> Exit Aurora |
 | Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
+| Dump game | <kbd>A</kbd> Dump · <kbd>B</kbd> Cancel while it dumps |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
-| Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips) and renderer · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
+| Settings | Up / down and <kbd>A</kbd> Language (Spanish, English or Japanese; asked the first time NUPlay opens), covers or list, animations (the opening too, which any button skips), renderer and [NUPlay's icon on the HOME menu](home-icon/README.md) · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
 
 ## Multimedia
 
@@ -93,6 +96,29 @@ The apps for YouTube, video, music and radio that are on the card, each with its
 - <kbd>A</kbd> opens a folder, <kbd>B</kbd> goes up, <kbd>X</kbd> uses the chosen folder and <kbd>Y</kbd> goes back to the usual one. The folder you choose is read in place of the usual one, and no game is moved. Saves, states and BIOS files stay in `/switch/GAMES/emulators/`.
 - <kbd>-</kbd> opens the options: new folder, copy, cut, paste and delete. Deleting and overwriting ask first, and a copy can be cancelled. There is no recycle bin.
 - The folders of the system and of kaiHEN, and those Aurora needs, can't be deleted or changed there. Names with accents are not listed by the console.
+
+## Dump game
+
+Shows the Switch 2 cartridge that is in the console and dumps it to a NUP file in your Switch 2 folder, ready to play from Aurora without the cartridge. Only for your own cartridges and your own use.
+
+- The file has the cartridge's version. To include an update installed on the console, open hbmenu over that same game before dumping it. DLC is not included.
+- Switch 1 cartridges can't be dumped here. If something fails, the details are in `/switch/NUPlay/dump-log.txt`.
+
+## Copy of the NAND
+
+**Settings, Copy of the NAND** keeps the console's internal memory in `/NAND/<date>/` on the SD card. It only reads it, and it can't put it back. The essential part (startup and calibration) takes less than 100 MB; the whole copy, about as much as the console has ever held. What was never used is skipped, and the rest goes in parts under 4 GB, each checked after it is written.
+
+- It can be stopped and gone on with later. If the card fills up, move the finished parts to a computer and go on.
+- To check it on a computer: `shasum -a 256 -c SHA256SUMS`. To join its parts: `zstd -dc USERDATA.*.zst > USERDATA.bin` (238 GiB).
+- The main partition is encrypted with keys that stay in the console. Don't share the copy: it is your console's only.
+
+## Memory for Switch 2 games
+
+A Switch 2 game has the graphics and system memory of the title Aurora is open over, and some close as they start for lack of it. Aurora's icon on the HOME menu already asks for enough. From hbmenu, Aurora tells you when a game may lack memory and can prepare the Switch 2 game it is open over; close that game and open it again, once for each. It writes `/kaihen/contents/<title id>/exefs/main.npdm`, which also counts when you play that game normally with kaiHEN: delete that file to undo it.
+
+## Switch 1 games without a donor (experimental)
+
+In a Switch 1 game's options, **Mode: direct (test)** starts its NSP or XCI as it is, without unpacking it or using an installed game in its place. It needs your own `/switch/prod.keys`, and only 64-bit games work. The donor stays the usual mode.
 
 ## Transfer
 
@@ -133,8 +159,8 @@ The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.5.6-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.5.6-components.zip` | Seven build outputs for developers |
+| **`NUPlay-Aurora-0.6.0-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.6.0-components.zip` | Seven build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 
@@ -171,6 +197,10 @@ Thanks to the emulator teams above and the contributors to libounce, ounce-devki
 | [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | Mizuiro |
 
 These apps are the work of their authors and are not included in Aurora.
+
+**Switch 1 games started directly** · with the game loader of [NX2 Flow](https://github.com/Olmectron/nx2-flow) by Olmectron, [with changes](third_party/nx2-flow-loader/NUPLAY_CHANGES.md).
+
+**Icon on the HOME menu** · made with [SeedSwap](https://github.com/Hinoaaaaaf212/SeedSwap) by Hinoaaaaaf212, SW2 NRO Forwarder by ImDella and nxflow_home by viejunerd (GPL-2.0), and ounce-hbloader (ISC). The changed sources are in [home-icon](home-icon/README.md).
 
 **Nintendo 3DS** · [Toronja](https://github.com/Olmectron/toronja) by Olmectron, built on [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) by PalindromicBreadLoaf and [Azahar](https://github.com/azahar-emu/azahar).
 

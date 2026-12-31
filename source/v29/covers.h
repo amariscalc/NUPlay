@@ -1,6 +1,11 @@
 /* NUPlay: "Download cover". The front of a game's box, from the libretro-thumbnails project (what RetroArch shows), found by the
  * game's name. The names it has are in covers.bin (scripts/make_cover_index.py), so that only the picture is downloaded. The user
- * sees it before it is saved as covers/<the game's name>.png; until then nothing on the card changes. */
+ * sees it before it is saved as covers/<the game's name>.png; until then nothing on the card changes.
+ * A Switch 2 game's is its icon, asked for by the game's number (its NUP has it) at nlib (api.nlib.cc, github.com/ghost-land/nlib-api). */
+static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t color){  /* broken between words; the last line has the rest */
+ char line[300];int lines=0;
+ while(*s&&lines<most){if(++lines==most){text(x,y+(lines-1)*25,w,s,f,color);break;}wrap_line(&s,w,f,line,sizeof(line));text(x,y+(lines-1)*25,w,line,f,color);}
+ return lines;}
 #ifdef NX2_NET
 #define CURL_STATICLIB
 #include <curl/curl.h>
@@ -111,6 +116,12 @@ static int cov_has(const char *base){
   {"SATURN","*","Sega - Saturn",""},{"DC","*","Sega - Dreamcast",""}};
  for(size_t i=0;i<sizeof(of)/sizeof(*of);i++)if(!strcmp(of[i][0],emu_systems[cov_sys].tag)&&(of[i][1][0]=='*'||!strcasecmp(of[i][1],cov_ext)))return !strcmp(base,of[i][2])||!strcmp(base,of[i][3]);
  return 0;}
+static char cov_file[FOLDER_CAP+420];static char cov_id[8][17];static int cov_ids;  /* a Switch 2 game's NUP, and the numbers it can be known by */
+static int cov_search_sw2(void){
+ cov_n=cov_at=0;GNup n;uint64_t id[8];if(!g_open(&n,cov_file))cov_ids=nc_titles(&n,id,8);else cov_ids=0;
+ g_close(&n);
+ for(;cov_n<cov_ids;cov_n++){snprintf(cov_id[cov_n],sizeof(cov_id[0]),"%016llX",(unsigned long long)id[cov_n]);cov_hit[cov_n]=(CovHit){cov_id[cov_n],"nx",1};}
+ return cov_n?COV_OK:COV_NO_MATCH;}
 static size_t cov_edition(const char *name){const char *p=strchr(name,')');return p?(size_t)(p-name)+1:strlen(name);}  /* "Title (Region)" */
 static int cov_search(void){
  cov_n=cov_at=0;
@@ -140,6 +151,7 @@ static size_t cov_take(char *b,size_t size,size_t n,void *u){
  memcpy(cov_data+cov_len,b,n);cov_len+=n;cov_got=(unsigned)cov_len;return n;}
 static int cov_wait(void *u,curl_off_t a,curl_off_t b,curl_off_t c,curl_off_t d){(void)u;(void)a;(void)b;(void)c;(void)d;return cov_stop_it;}
 static void cov_url(char *o,size_t cap,const char *base,const char *name,int from){
+ if(!strcmp(base,"nx")){snprintf(o,cap,"https://api.nlib.cc/nx/%s/icon/512/512",name);return;}
  char full[700],repo[100];size_t n;snprintf(repo,sizeof(repo),"%s",base);
  if(!from){for(char *s=repo;*s;s++)if(*s==' ')*s='_';n=(size_t)snprintf(o,cap,"https://raw.githubusercontent.com/libretro-thumbnails/%s/master/",repo);snprintf(full,sizeof(full),"Named_Boxarts/%s.png",name);}
  else{n=(size_t)snprintf(o,cap,"https://thumbnails.libretro.com/");snprintf(full,sizeof(full),"%s/Named_Boxarts/%s.png",base,name);}
@@ -149,7 +161,7 @@ static void cov_url(char *o,size_t cap,const char *base,const char *name,int fro
 /* 1 downloaded, 0 it isn't there, -1 no connection */
 static int cov_get(CURL *c,const char *base,const char *name){
  static char url[2300],roots[200];char at[500];int answered=0;
- for(int from=0;from<2&&!cov_stop_it;from++){
+ for(int from=0;from<(cov_sys==HOME_SW2?1:2)&&!cov_stop_it;from++){
   snprintf(at,sizeof(at),"%s",name);
   for(int link=0;link<3&&!cov_stop_it;link++){
    cov_url(url,sizeof(url),base,at,from);long code=0;CURLcode r;int tried=0;
@@ -200,7 +212,7 @@ static int cov_fetch(void){
  }
  return r;}
 static void cov_thread(void *u){
- (void)u;int r=COV_OK;if(!cov_n)r=cov_search();
+ (void)u;int r=COV_OK;if(!cov_n)r=cov_sys==HOME_SW2?cov_search_sw2():cov_search();
  if(r==COV_OK&&!cov_stop_it)r=cov_fetch();
  cov_why=r;__sync_synchronize();cov_done=1;}
 #ifndef UI_PREVIEW
@@ -228,12 +240,19 @@ static void cov_close(void){  /* also when NUPlay ends: the thread is not left b
  free(cov_index);cov_index=NULL;cov_n=cov_at=0;cov=COV_NONE;dirty=1;}
 
 /* ---- starting it, and saving ---- */
-static int cov_can(int sys){return sys>=0;}  /* (the games of Switch bring their own) */
+static char cov_mine[600];  /* the cover chosen from the card (pick.h), which a downloaded one takes the place of */
+static int cov_can(int sys){return sys>=0||sys==HOME_SW2;}
 static void cov_begin(int sys,const char *file,const char *name,const char *dir){
- cov_close();cov_sys=sys;snprintf(cov_name,sizeof(cov_name),"%s",name);snprintf(cov_query,sizeof(cov_query),"%s",name);
+ cov_close();cov_sys=sys;pick_path(cov_mine,sizeof(cov_mine),home_tag(sys),file);snprintf(cov_name,sizeof(cov_name),"%s",name);snprintf(cov_query,sizeof(cov_query),"%s",name);
+ if(sys==HOME_SW2){  /* (its picture has its file's name) */
+  const char *dot=strrchr(file,'.');snprintf(cov_name,sizeof(cov_name),"%.*s",(int)(dot?dot-file:(long)strlen(file)),file);
+  snprintf(cov_file,sizeof(cov_file),"%s/%s",dir,file);snprintf(cov_dir,sizeof(cov_dir),"%s",dir);cov_go();return;}
  snprintf(cov_ext,sizeof(cov_ext),"%.7s",emu_ext(file));snprintf(cov_dir,sizeof(cov_dir),"%s",strcmp(dir,SD_PREFIX)?dir:emu_systems[sys].folder);cov_go();}
-static void cov_place(char *out,size_t cap){snprintf(out,cap,"%.250s/covers/%.190s.png",cov_dir,cov_name);}
+static void cov_place(char *out,size_t cap){snprintf(out,cap,"%.250s/covers/%.199s.%s",cov_dir,cov_name,cov_len>1&&cov_data[0]==0xFF?"jpg":"png");}
 static int cov_old;static int cov_had(void){  /* it has one, which this one is seen instead of */
+ if(cov_sys==HOME_SW2){static const char *const ext[]={"jpg","png","jpeg"};char p[700];struct stat st;
+  for(int k=0;k<3;k++){snprintf(p,sizeof(p),"%.250s/covers/%.199s.%s",cov_dir,cov_name,ext[k]);if(!stat(p,&st))return 1;}
+  return 0;}
  EmuGame g;memset(&g,0,sizeof(g));snprintf(g.name,sizeof(g.name),"%s",cov_name);snprintf(g.rel,sizeof(g.rel),"%s",cov_name);
  emu_cover_of(&emu_systems[cov_sys],&g);return g.cover[0]!=0;}
 static void cov_tick(void){  /* called at each turn of the main loop */
@@ -249,9 +268,11 @@ static int cov_save(void){
  int ok=fwrite(cov_data,1,cov_len,f)==cov_len;if(fclose(f))ok=0;
  if(ok)ok=fop_replace(part,to);
  if(!ok)remove(part);
+ else remove(cov_mine);
  return ok;}
 static void cov_saved(void){  /* the screens show it */
- home_covers_drop();if(tab==EMU_TAB&&!fold_on){int at=emu_pos;emu_refresh();emu_pos=clampi(at,0,emu_list.n?emu_list.n-1:0);}
+ home_covers_drop();if(cov_sys==HOME_SW2){art_clear();cover_load();}
+ if(tab==EMU_TAB&&!fold_on){int at=emu_pos;emu_refresh();emu_pos=clampi(at,0,emu_list.n?emu_list.n-1:0);}
  if(fold_on){fop_changed=1;fop_say(0,T("Cover saved: %s"),cov_name);}
  input_log("cover saved",0,cov_sys,(int)cov_len);}
 static void cov_keys(uint64_t k,int dx){
@@ -265,20 +286,12 @@ static void cov_keys(uint64_t k,int dx){
   if(++cov_at<cov_n)cov_go();else{cov=COV_FAIL;cov_why=COV_NO_MATCH;cov_pos=0;}
   return;}
  if(cov_pos||cov_why==COV_NO_MEMORY){cov_close();return;}
- if(cov_why==COV_NO_NET){cov_go();return;}
+ if(cov_why==COV_NO_NET||(cov_why==COV_NO_MATCH&&cov_sys==HOME_SW2)){if(cov_why==COV_NO_MATCH)cov_n=cov_at=0;cov_go();return;}
  if(cov_why==COV_NO_SAVE){cov=COV_SHOW;cov_pos=1;return;}
  char typed[200];if(!ask_text(T("Name of the game"),T("Its name in English, as on the box"),cov_query,100,typed,sizeof(typed)))return;
  snprintf(cov_query,sizeof(cov_query),"%s",typed);cov_n=cov_at=0;cov_go();}
 
 /* ---- how it looks ---- */
-static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t color){  /* broken between words */
- char line[300];int lines=0;
- while(*s&&lines<most){
-  size_t n=strlen(s),cut=n;if(n>=sizeof(line))cut=n=sizeof(line)-1;
-  snprintf(line,sizeof(line),"%.*s",(int)n,s);
-  if(lines<most-1)while(textwidth(line,f)>w){char *sp=strrchr(line,' ');if(!sp)break;*sp=0;cut=(size_t)(sp-line);}
-  text(x,y+lines*25,w,line,f,color);lines++;s+=cut;while(*s==' ')s++;}
- return lines;}
 static void cov_draw(void){
  char v[300];ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);pop_panel(380,206,520,326);
  if(cov==COV_WORK){
@@ -288,15 +301,15 @@ static void cov_draw(void){
   return;}
  if(cov==COV_SHOW){
   fop_title(T("Cover of %s"),cov_name,246);tile(cov_pic.px,cov_pic.w,cov_pic.h,409,274,160,12);
-  text(589,288,282,T("Found:"),F_TEXT,MUTED);cov_lines(589,316,282,3,cov_hit[cov_at].name,F_BOLD,WHITE);
+  text(589,288,282,T("Found:"),F_TEXT,MUTED);cov_lines(589,316,282,3,cov_sys==HOME_SW2?cov_query:cov_hit[cov_at].name,F_BOLD,WHITE);
   if(cov_old)text(589,394,282,T("Replaces the one it has"),F_TEXT,MUTED);
   snprintf(v,sizeof(v),T("%d of %d"),cov_at+1,cov_n);text(589,422,282,v,F_TEXT,MUTED);
   pop_button(409,T("Another one"),!cov_pos,ACCENT);pop_button(647,T("Save"),cov_pos==1,ACCENT);return;}
  const char *a=cov_why==COV_NO_NET?T("The cover could not be downloaded"):cov_why==COV_NO_SAVE?T("The cover could not be saved"):cov_why==COV_NO_MEMORY?T("There is not enough memory"):cov_n?T("There are no more similar covers"):T("Cover not found");
- const char *b=cov_why==COV_NO_NET?T("Check that the console is connected to the Internet and try again."):cov_why==COV_NO_SAVE?T("Check the space on the SD card."):cov_why==COV_NO_MEMORY?T("Close NUPlay, open it again and try once more."):T("Type the name of the game as it is on its box, better in English, to look for it again.");
+ const char *b=cov_why==COV_NO_NET?T("Check that the console is connected to the Internet and try again."):cov_why==COV_NO_SAVE?T("Check the space on the SD card."):cov_why==COV_NO_MEMORY?T("Close NUPlay, open it again and try once more."):cov_sys==HOME_SW2?T("You can also copy a picture to covers, in the games' folder, with the name of the game's file."):T("Type the name of the game as it is on its box, better in English, to look for it again.");
  text(409,252,464,a,F_HEAD,WHITE);snprintf(v,sizeof(v),"%s",cov_name);text(409,296,464,v,F_BOLD,ACCENT);cov_lines(409,334,464,3,b,F_BODY,MUTED);
  if(cov_why==COV_NO_MEMORY){pop_button(647,T("Close"),1,ACCENT);return;}
- pop_button(409,cov_why==COV_NO_MATCH?T("Type the name"):T("Try again"),!cov_pos,ACCENT);pop_button(647,T("Close"),cov_pos==1,ACCENT);}
+ pop_button(409,cov_why==COV_NO_MATCH&&cov_sys!=HOME_SW2?T("Type the name"):T("Try again"),!cov_pos,ACCENT);pop_button(647,T("Close"),cov_pos==1,ACCENT);}
 static __attribute__((unused)) uint64_t cov_touch(int x,int y){
  uint64_t b=bar_hit(x,y);if(b)return b;
  if(y<POP_BUTTON_Y-6||y>=POP_BUTTON_Y+54)return 0;

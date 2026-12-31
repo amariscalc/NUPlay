@@ -37,7 +37,7 @@ static int g_open(GNup *n,const char *path){
  n->toc=malloc(n->toc_size);
  if(!n->toc||fseeko(n->f,(off_t)toc_at,SEEK_SET)||fread(n->toc,1,n->toc_size,n->f)!=n->toc_size||memcmp(n->toc,"TOC\x01",4))return -1;
  n->npk=g_le32(n->toc+4);n->ndirs=(uint32_t)g_le64(n->toc+8);n->nfiles=g_le64(n->toc+16);n->pool_at=g_le64(n->toc+24);n->pool_size=g_le64(n->toc+32);
- if(n->npk>64||g_le64(n->toc+8)>(1u<<24)||n->nfiles>(1u<<24))return -1;
+ if(n->npk>256||g_le64(n->toc+8)>(1u<<24)||n->nfiles>(1u<<24))return -1;
  n->files_at=0x30+0x40ull*n->npk+0x18ull*n->ndirs;n->children_at=n->files_at+0x50ull*n->nfiles;
  if(n->pool_at>n->toc_size||n->pool_size>n->toc_size-n->pool_at||n->children_at>n->toc_size)return -1;
  return 0;
@@ -60,12 +60,15 @@ static int64_t g_find(const GNup *n,uint32_t d,const char *name){
   if(s&&g_le32(f+4)==l&&!memcmp(s,name,l))return (int64_t)(node-n->ndirs);}
  return -1;
 }
+/* A Switch 2 Edition can have two programs, a Switch game's for it and the game itself: the Switch 2's (04...) goes first, and of two
+ * the one with the higher number (04...001), as the game loader has it (game.c, title_rank). */
+static uint32_t g_rank(uint64_t title){return (title>>56==4?0x10u:0u)|(uint32_t)(title&0xF);}
 /* The package with the program a port takes (the loader's own rule, nupload.c): -1 if none. */
 static int g_program(const GNup *n){
- int best=-1;uint32_t bk=0,bv=0;
- for(uint32_t k=0;k<n->npk;k++){const uint8_t *p=g_pk(n,k);uint32_t exefs=g_le32(p+0xC),version=g_le32(p+0x14),kind=p[0x18];
+ int best=-1;uint32_t bk=0,bv=0,br=0;
+ for(uint32_t k=0;k<n->npk;k++){const uint8_t *p=g_pk(n,k);uint32_t exefs=g_le32(p+0xC),version=g_le32(p+0x14),kind=p[0x18],rank=g_rank(g_le64(p));
   if(kind>1||exefs==GAMES_NONE||g_find(n,exefs,"main")<0)continue;
-  if(best<0||(kind!=0)>(bk!=0)||((kind!=0)==(bk!=0)&&version>=bv)){best=(int)k;bk=kind;bv=version;}}
+  if(best<0||rank>br||(rank==br&&((kind!=0)>(bk!=0)||((kind!=0)==(bk!=0)&&version>=bv)))){best=(int)k;bk=kind;bv=version;br=rank;}}
  return best;
 }
 /* The first `want` bytes of a file, unpacked (as it is kept, or one Zstandard frame). */
@@ -114,8 +117,8 @@ static int game_info(const char *path,GameInfo *g){
   * with none, the newest update's, its last three digits 000; with none, the title of the package the program is in, so) */
  {uint64_t base=0,upd=0;uint32_t uv=0;
   for(uint32_t k=0;k<n.npk;k++){const uint8_t *q=g_pk(&n,k);uint64_t t=g_le64(q);
-   if(q[0x18]==0&&!base&&t)base=t;
-   else if(q[0x18]==1&&t&&(!upd||g_le32(q+0x14)>=uv))upd=t,uv=g_le32(q+0x14);}
+   if(q[0x18]==0&&t&&(!base||g_rank(t)>g_rank(base)))base=t;
+   else if(q[0x18]==1&&t&&(!upd||g_rank(t)>g_rank(upd)||(g_rank(t)==g_rank(upd)&&g_le32(q+0x14)>=uv)))upd=t,uv=g_le32(q+0x14);}
   uint64_t home=base?base:upd?(upd&~0xFFFull):(g->title&~0xFFFull);
   snprintf(g->home_hex,sizeof(g->home_hex),"%016llx",(unsigned long long)home);}
  g_close(&n);return 1;

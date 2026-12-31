@@ -197,6 +197,7 @@ static void emu_cover_of(const EmuSystem *s,EmuGame *g){
  char dir[700],p[700];const char *slash=strrchr(g->rel,'/');struct stat st;
  snprintf(dir,sizeof(dir),"%.250s%s%.*s",emu_games(s),slash?"/":"",slash?(int)(slash-g->rel):0,g->rel);
  g->cover[0]=0;
+ pick_path(p,sizeof(p),s->tag,g->rel);if(!stat(p,&st)&&S_ISREG(st.st_mode)){memcpy(g->cover,p,strlen(p)+1);return;}  /* (the one the user chose, pick.h) */
  for(int pass=-1;pass<3;pass++)for(size_t k=0;k<sizeof(ext)/sizeof(*ext);k++){
   if(pass<=0)snprintf(p,sizeof(p),"%.250s/covers/%.190s.%s",pass?emu_games(s):s->folder,g->name,ext[k]);
   else if(pass==1)snprintf(p,sizeof(p),"%.480s/%.190s.%s",dir,g->name,ext[k]);

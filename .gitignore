@@ -39,4 +39,8 @@ Thumbs.db
 
 /dist/
 *.keys
+/home-icon/build/
+/home-icon/loader/build/
+!/home-icon/plugin/*.nso
+!/home-icon/standin/*.nso
 ftp-password.txt

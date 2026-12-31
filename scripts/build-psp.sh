@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 p=third_party/ppsspp-nx2
-[[ -f $p/cmake/Modules/SwitchPostoffice.cmake && -f patches/ppsspp/tracked.patch && $(cat VERSION) == 0.5.6 ]] || { echo "Ejecuta desde la raíz limpia 0.5.6"; exit 2; }
+[[ -f $p/cmake/Modules/SwitchPostoffice.cmake && -f patches/ppsspp/tracked.patch && $(cat VERSION) == 0.6.0 ]] || { echo "Ejecuta desde la raíz limpia 0.6.0"; exit 2; }
 for inc in aemu_postoffice/ext/enet/enet.h OpenXR-SDK/include/openxr/openxr.h; do
   [[ -s "$p/ext/$inc" ]] || { echo "Missing $p/ext/$inc"; exit 1; }
 done

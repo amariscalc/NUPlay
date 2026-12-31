@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run from the Aurora 0.5.6 source root.
+# Run from the Aurora 0.6.0 source root.
 set -euo pipefail
-[[ -f VERSION && $(cat VERSION) == 0.5.6 && -f Makefile.hybrid ]] || { echo 'Ejecuta desde la raíz limpia 0.5.6'; exit 2; }
+[[ -f VERSION && $(cat VERSION) == 0.6.0 && -f Makefile.hybrid ]] || { echo 'Ejecuta desde la raíz limpia 0.6.0'; exit 2; }
 out="${AURORA_RUN:?Use bash switch2.sh}/cores"
 mkdir "$out"
 echo "Resultados en $out"
@@ -15,7 +15,7 @@ cd /tmp/nuplay
 mkdir -p build-emu/{out,multicore}
 cp -a /src/source .
 cp /src/{Makefile.emu,VERSION} /src/scripts/build-multicore-frontends.sh .
-sed -i 's/"0\.40\.4"/"0.5.6"/g' Makefile.emu
+sed -i 's/"0\.40\.4"/"0.6.0"/g' Makefile.emu
 export MAKEFLAGS="-j$JOBS"
 out=build-emu/multicore
 ids=(gb gba md nes saturn snes)
