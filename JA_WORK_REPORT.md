@@ -2,7 +2,8 @@
 
 - 対象: amariscalc/NUPlay v0.5.6 (upstream main `5cdf99a`)
 - フォーク: https://github.com/kazumogux/NUPlay （2026-12-28 に作成済みのフォークを確認して使用）
-- 作業ブランチ: `add-japanese`
+- 作業ブランチ: `add-japanese`（フォーク側に作成し、テキストファイル29件を push 済み。最終コミット `86e8dd5`）
+- **push の例外2件**: `source/v29/font_ui.h`（5.9 MB）は GitHub コネクタの要求サイズ上限で HTTP 413 となり未push（ローカル clone とローカルコミットには存在し、スクリプト変更は push 済みなので再生成は1コマンド）。`source/v29/covers.bin` はバイナリのため snapshot push 対象外（生成物、下記参照）。どちらも通常の `git push` が使える環境からはそのまま追加できる
 - 対照一覧: `JA_TRANSLATIONS.md`（英語｜日本語、全470件）
 
 ## 変更したファイル
@@ -34,6 +35,7 @@
 - 再生成コマンド（材料: @fontsource-variable/figtree の files/、@fontsource/julius-sans-one の latin woff2、DejaVuSans.ttf、Noto Sans CJK JP の Regular/Bold）:
   `python3 scripts/make_ui_font.py FIGTREE_FILES JULIUS_WOFF2 DEJAVU_TTF NOTO_JP_TTF NOTO_JP_BOLD_TTF`
 - 状態: **再生成済み**。`font_ui.h` は 2.0 MB → 5.9 MB、GLYPH_COUNT 689
+- ただし上記の通り、このファイルだけはコネクタ経由でフォークへ push できていない。フォーク側ブランチの `font_ui.h` は旧版（330グリフ）のままなので、**このファイルを通常の git push で追加するまでは、フォーク側ブランチ単体では日本語が表示できない**。ローカル clone が完全な成果物
 - エミュレータ側フォント `source/v29/font.h` は変更していない（UI とエミュレータで分離されているため）
 
 ## 静的検証の結果
