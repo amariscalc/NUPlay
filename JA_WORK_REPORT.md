@@ -231,3 +231,17 @@ Alberto さんからの PR 依頼 (X、2026-12-31) を受け、かずまの承�
 ### PR ドラフト
 
 - `PR_DRAFT.md` (ローカル、リポジトリには含めない) にタイトルと本文を作成済み。提出時にそのまま使える形
+
+### push 結果 (PR準備ラウンド、追記)
+
+| ファイル | 結果 |
+| --- | --- |
+| `source/v29/lang.h` | ✅ push 済み (リモート commit `992f35d9`、blob SHA がローカルと一致) |
+| `source/v29/inspector_hybrid.c` | ✅ push 済み (同上、blob SHA 一致) |
+| `JA_TRANSLATIONS.md` | ✅ push 済み (バイト一致) |
+| `JA_WORK_REPORT.md` | ✅ push 済み (バイト一致) |
+| `scripts/make_ui_font.py` / `README.md` / `THIRD_PARTY_LICENSES.md` / `docs/licensing/fonts/NotoSansCJK-OFL.txt` | 変更なし (初回 push 済みの内容と同一であることをリモートと照合済み) |
+| `source/v29/font_ui.h` (6,224,005 バイト) | ❌ **今回も未push**。コネクタの snapshot push (CLI `push-files`) で1回試行したが HTTP 413 (request body too large)。リモートは上流の旧版 (330グリフ、1,967,355 バイト、blob `dfb9d473`) のまま |
+
+- **PR-ready 判定: font_ui.h がリモートに無いため、現状のままでは PR は不完全** (フォーク側ブランチ単体では日本語が表示できない)。残り作業はこの1ファイルを通常の `git push` が使える環境 (かずまの PC 等) から `kazumogux/NUPlay` の `add-japanese` ブランチへ push することだけ。ローカル `pr-japanese` / `add-japanese` の内容はそのまま使える
+- ローカル側の最新コミット: `pr-japanese` ブランチに PR準備セクション追記分までコミット済み
