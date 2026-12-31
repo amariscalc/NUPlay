@@ -1,5 +1,6 @@
 """Where NUPlay finds the picture of a Switch 2 game (artwork.h, nup_cover.h), with NUP files made here."""
 import pathlib
+import re
 import struct
 import subprocess
 import tempfile
@@ -29,7 +30,19 @@ static int within(uint64_t o,uint64_t n,uint64_t z){return o<=z&&n<=z-o;}
 #include "artwork.h"
 #include "games.h"
 #include "nup_cover.h"
-int main(int c,char **v){(void)c;static Artwork a;int ok=cover_find(v[1],&a);
+#include <ctype.h>
+#define FOLDER_CAP 230
+#define COV_MAX 8
+enum {COV_OK,COV_NO_MATCH};
+typedef struct {const char *name,*base;float score;} CovHit;
+static CovHit cov_hit[COV_MAX];static int cov_n,cov_at;static char cov_name[200],cov_dir[FOLDER_CAP];static unsigned char *cov_data;static size_t cov_len;
+@COVERS@
+int main(int c,char **v){
+ if(c==4){  /* the addresses a cover is asked for at, and where one is saved */
+  snprintf(cov_file,sizeof(cov_file),"%s/%s",v[2],v[3]);snprintf(cov_dir,sizeof(cov_dir),"%s",v[2]);snprintf(cov_name,sizeof(cov_name),"%.*s",(int)strlen(v[3])-4,v[3]);
+  char u[2300];printf("%d\n",cov_search_sw2());for(int i=0;i<cov_n;i++){cov_url(u,sizeof(u),cov_hit[i].base,cov_hit[i].name,0);puts(u);}
+  unsigned char jpg[2]={255,216},pg[2]={0x89,'P'};cov_len=2;cov_data=jpg;cov_place(u,sizeof(u));puts(u);cov_data=pg;cov_place(u,sizeof(u));puts(u);return 0;}
+ static Artwork a;int ok=cover_find(v[1],&a);
  printf("%d %d %06x %s",ok,a.art,a.art?a.pixels[0]&0xFFFFFF:0,a.title);
  GNup n;if(!g_open(&n,v[1])){uint64_t t[8];int k=nc_titles(&n,t,8);for(int i=0;i<k;i++)printf(" %016llx",(unsigned long long)t[i]);}g_close(&n);return 0;}
 '''
@@ -102,7 +115,10 @@ class NupCoverTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.base = pathlib.Path(cls.tmp.name)
-        (cls.base / 'main.c').write_text(MAIN)
+        covers = (ROOT / 'source/v29/covers.h').read_text()
+        parts = [re.search(r'^static char cov_file\[.*?(?=^static size_t cov_edition)', covers, re.M | re.S)[0],
+                 re.search(r'^static void cov_url\(.*?^ o\[n\]=0;\}$', covers, re.M | re.S)[0], re.search(r'^static void cov_place\(.*$', covers, re.M)[0]]
+        (cls.base / 'main.c').write_text(MAIN.replace('@COVERS@', '\n'.join(parts)))
         zstd = ROOT / 'third_party/zstd-v1.5.7/lib'
         subprocess.run(['gcc', '-std=gnu11', '-w', '-DZSTD_DISABLE_ASM=1', '-fsanitize=address,undefined', '-I', ROOT / 'source/v29', '-I', ROOT / 'third_party/stb-nx2',
                         '-I', zstd, '-o', cls.base / 'cover', cls.base / 'main.c', *zstd.glob('common/*.c'), *zstd.glob('decompress/*.c'), '-lm'], check=True)
@@ -140,7 +156,7 @@ class NupCoverTest(unittest.TestCase):
                                                                                    'icon_AmericanEnglish.dat': png(GREEN)}})]).startswith('1 1 00ff00'))
 
     def test_the_users_own_goes_first(self):
-        (self.base / 'covers').mkdir()
+        (self.base / 'covers').mkdir(exist_ok=True)
         (self.base / 'covers/Mine.png').write_bytes(png(BLUE))
         (self.base / 'covers/Bad.png').write_bytes(b'\x89PNG\r\n\x1a\nnot one')
         packages = [(GAME, 0, facts((3, png(RED))), {})]
@@ -150,6 +166,17 @@ class NupCoverTest(unittest.TestCase):
     def test_none_and_the_numbers_the_console_is_asked_for(self):
         self.assertEqual(self.cover([(GAME, 0, b'', {}), (EDITION, 0, b'', {}), (PACK, 2, b'', {})]),
                          f'1 0 000000  {GAME:016x} {EDITION:016x}')
+
+    def test_the_download(self):
+        name = 'Wonders [010015100B514000][Base].nup'
+        path = self.base / name
+        path.write_bytes(nup([(EDITION + 1, 0, b'', {}), (GAME + 0x1001, 2, b'', {})]))
+        out = subprocess.run([self.base / 'cover', path, self.base, name], check=True, capture_output=True, text=True).stdout.split('\n')
+        self.assertEqual(out[:5], ['0', f'https://api.nlib.cc/nx/{EDITION:016X}/icon/512/512', f'https://api.nlib.cc/nx/{GAME:016X}/icon/512/512',
+                                   f'{self.base}/covers/{name[:-4]}.jpg', f'{self.base}/covers/{name[:-4]}.png'])
+        (self.base / 'covers').mkdir(exist_ok=True)
+        pathlib.Path(out[3]).write_bytes(png(GREEN))
+        self.assertTrue(self.cover(path.read_bytes(), name).startswith('1 1 00ff00'))
 
     def test_damaged_files(self):
         good = nup([(GAME, 0, facts((3, png(RED)), (10, icons(ja=png(RED)))), {'icon.jpg': png(BLUE)})])

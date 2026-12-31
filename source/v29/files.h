@@ -150,7 +150,7 @@ static void fop_paste(void){
  fop_paste_go();}
 /* a game of the emulator whose path is being chosen gets a cover: beside its games' covers if it is one of them, else in the
  * emulator's usual folder, where it is found from any path */
-static int fop_is_game(void){return cov_can(fold_where)&&fold_n&&!fold_names[fold_pos].dir&&emu_has_ext(&emu_systems[fold_where],fold_names[fold_pos].name);}
+static int fop_is_game(void){return fold_where>=0&&cov_can(fold_where)&&fold_n&&!fold_names[fold_pos].dir&&emu_has_ext(&emu_systems[fold_where],fold_names[fold_pos].name);}
 static void fop_cover(const char *path){
  char name[200];const EmuSystem *s=&emu_systems[fold_where];const char *file=ftp_base(path),*x=emu_ext(file),*games=emu_games(s);
  snprintf(name,sizeof(name),"%.*s",(int)(x-file)-1,file);

@@ -611,6 +611,7 @@ static const char *const lang_es[][2]={
  {"There is not enough memory","No hay memoria suficiente"},
  {"There are no more similar covers","No hay más portadas parecidas"},
  {"Cover not found","No se encontró la portada"},
+ {"You can also copy a picture to covers, in the games' folder, with the name of the game's file.","También puedes copiar una imagen a covers, en la carpeta de los juegos, con el nombre del archivo del juego."},
  {"Check that the console is connected to the Internet and try again.","Comprueba que la consola está conectada a Internet y vuelve a intentarlo."},
  {"Check the space on the SD card.","Comprueba el espacio de la tarjeta SD."},
  {"Close NUPlay, open it again and try once more.","Cierra NUPlay, ábrelo de nuevo y vuelve a intentarlo."},
