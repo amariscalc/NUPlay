@@ -1303,7 +1303,7 @@ static void draw_integrity(void){
 static void draw_settings(void){
  char v[256];heading(T("Settings"),T("Language, background and library"));
  const char *name[SET_N]={T("Language"),T("Background"),T("Library"),T("Animations"),T("Draw with the GPU")};
- const char *value[SET_N]={ui_lang==LANG_ES?"Español":"English",sky_move?T("Moving aurora"):T("Still aurora"),grid?T("Covers"):T("List"),motion?T("Yes"):T("No"),want_gpu?T("Yes"):T("No")};
+ const char *value[SET_N]={ui_lang==LANG_ES?"Español":ui_lang==LANG_JA?"日本語":"English",sky_move?T("Moving aurora"):T("Still aurora"),grid?T("Covers"):T("List"),motion?T("Yes"):T("No"),want_gpu?T("Yes"):T("No")};
  const char *note[SET_N]={T("Press A to change the language"),T("The northern lights behind the screens. They move with the GPU."),T("Switch between layouts"),T("The opening, and screen changes with the GPU"),using_gpu?T("In use now: the GPU. A change applies on the next start."):T("Not in use now. A change applies on the next start.")};
  for(int i=0;i<SET_N;i++){int y=SET_Y+i*SET_STEP,on=content_focus&&i==set_pos;
   if(on)soft(LEFT-20,y,880,SET_H,14,1);
@@ -1356,12 +1356,30 @@ static int fb_width=W,fb_height=H;
 /* rename() does not replace a file on the console: the old one is removed first. A save cut in between leaves settings.tmp whole,
  * and it is read instead. */
 static void input_log(const char *kind,uint64_t k,int x,int y);
+/* The console's own language as a UI language, or -1 when it cannot be read. (libnx' set service:
+ * setGetSystemLanguage gives the LanguageCode, setMakeLanguage turns it into a SetLanguage.) */
+static int console_ui_lang(void){
+#ifdef HOST_TEST
+ return -1;
+#else
+ u64 code=0;SetLanguage sl;
+ if(R_FAILED(setInitialize()))return -1;
+ Result rc=setGetSystemLanguage(&code);
+ if(R_SUCCEEDED(rc))rc=setMakeLanguage(code,&sl);
+ setExit();
+ return R_SUCCEEDED(rc)?lang_from_console((int)sl):-1;
+#endif
+}
+/* No language saved yet: start in the console's language. A language the player picked in Settings
+ * is in the file (the fourth number) and always wins over this. */
+static void prefs_detect_lang(void){int l=console_ui_lang();if(l>=0&&l<LANGS)ui_lang=l;}
 static void prefs_load(void){
- FILE *f=fopen(ROOT "/settings.cfg","r");if(!f)f=fopen(ROOT "/settings.tmp","r");if(!f)return;
+ FILE *f=fopen(ROOT "/settings.cfg","r");if(!f)f=fopen(ROOT "/settings.tmp","r");
+ if(!f){prefs_detect_lang();return;}
  int a,b,c,d,e,g=1,n=fscanf(f,"%d %d %d %d %d %d",&a,&b,&c,&d,&e,&g);
  if(n>=3){grid=!!a;want_gpu=!!c;}
  if(n>=5)motion=!!b;  /* (older files: from before the opening, and changes to them were lost; animations start on) */
- if(n>=4&&d>=0&&d<LANGS)ui_lang=d;
+ if(n>=4&&d>=0&&d<LANGS)ui_lang=d;else prefs_detect_lang();  /* (a file with no language in it: the console's) */
  if(n>=6)sky_move=!!g;
  fclose(f);
 }

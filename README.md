@@ -76,7 +76,7 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
-| Settings | Up / down and <kbd>A</kbd> Language (Spanish or English), covers or list, animations (the opening too, which any button skips) and renderer · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
+| Settings | Up / down and <kbd>A</kbd> Language (Spanish, English or Japanese), covers or list, animations (the opening too, which any button skips) and renderer · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
 
 ## Multimedia
 
