@@ -3,15 +3,17 @@
 #define ART_CAP (4u*1024u*1024u)
 #define ART_EDGE 2048
 #define THUMB 256
+static int image_edge=ART_EDGE;static long long image_pixels;  /* the largest side read, and how many pixels (0: any), pick.h */
+#define IMAGE_LARGE(w,h) ((w)>image_edge||(h)>image_edge||(image_pixels&&(long long)(w)*(h)>image_pixels))
 #ifdef NX2_STB_IMAGE
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
 #define STBI_NO_SIMD
-#define STBI_MAX_DIMENSIONS ART_EDGE
+#define STBI_MAX_DIMENSIONS 8192
 #include "stb_image.h"
-static unsigned char *image_decode(const unsigned char *b,size_t n,int *w,int *h){int c=0;if(!stbi_info_from_memory(b,(int)n,w,h,&c)||*w<1||*h<1||*w>ART_EDGE||*h>ART_EDGE)return NULL;return stbi_load_from_memory(b,(int)n,w,h,&c,4);}
+static unsigned char *image_decode(const unsigned char *b,size_t n,int *w,int *h){int c=0;if(!stbi_info_from_memory(b,(int)n,w,h,&c)||*w<1||*h<1||IMAGE_LARGE(*w,*h))return NULL;return stbi_load_from_memory(b,(int)n,w,h,&c,4);}
 static void image_free(void *p){stbi_image_free(p);}
 #else
 #include <jpeglib.h>
@@ -21,11 +23,11 @@ typedef struct {struct jpeg_error_mgr pub;jmp_buf jump;} JError;
 typedef struct {struct jpeg_decompress_struct c;JError e;unsigned char *pixels,*row;} JState;
 static void jfail(j_common_ptr c){JError *e=(JError*)c->err;longjmp(e->jump,1);}
 static unsigned char *image_decode(const unsigned char *b,size_t n,int *w,int *h){
- if(n>=8&&!memcmp(b,"\x89PNG\r\n\x1a\n",8)){png_image p;memset(&p,0,sizeof(p));p.version=PNG_IMAGE_VERSION;if(!png_image_begin_read_from_memory(&p,b,n))return NULL;if(!p.width||!p.height||p.width>ART_EDGE||p.height>ART_EDGE){png_image_free(&p);return NULL;}p.format=PNG_FORMAT_RGBA;unsigned char *v=malloc(PNG_IMAGE_SIZE(p));if(!v||!png_image_finish_read(&p,NULL,v,0,NULL)){free(v);png_image_free(&p);return NULL;}*w=p.width;*h=p.height;png_image_free(&p);return v;}
+ if(n>=8&&!memcmp(b,"\x89PNG\r\n\x1a\n",8)){png_image p;memset(&p,0,sizeof(p));p.version=PNG_IMAGE_VERSION;if(!png_image_begin_read_from_memory(&p,b,n))return NULL;if(!p.width||!p.height||IMAGE_LARGE((int)p.width,(int)p.height)){png_image_free(&p);return NULL;}p.format=PNG_FORMAT_RGBA;unsigned char *v=malloc(PNG_IMAGE_SIZE(p));if(!v||!png_image_finish_read(&p,NULL,v,0,NULL)){free(v);png_image_free(&p);return NULL;}*w=p.width;*h=p.height;png_image_free(&p);return v;}
  if(n<2||b[0]!=255||b[1]!=216)return NULL;
  JState *s=calloc(1,sizeof(*s));if(!s)return NULL;s->c.err=jpeg_std_error(&s->e.pub);s->e.pub.error_exit=jfail;
  if(setjmp(s->e.jump)){jpeg_destroy_decompress(&s->c);free(s->row);free(s->pixels);free(s);return NULL;}
- jpeg_create_decompress(&s->c);jpeg_mem_src(&s->c,b,n);jpeg_read_header(&s->c,TRUE);if(!s->c.image_width||!s->c.image_height||s->c.image_width>ART_EDGE||s->c.image_height>ART_EDGE)jfail((j_common_ptr)&s->c);
+ jpeg_create_decompress(&s->c);jpeg_mem_src(&s->c,b,n);jpeg_read_header(&s->c,TRUE);if(!s->c.image_width||!s->c.image_height||IMAGE_LARGE((int)s->c.image_width,(int)s->c.image_height))jfail((j_common_ptr)&s->c);
  s->c.out_color_space=JCS_RGB;jpeg_start_decompress(&s->c);*w=s->c.output_width;*h=s->c.output_height;if(s->c.output_components!=3)jfail((j_common_ptr)&s->c);
  s->pixels=malloc((size_t)*w* *h*4);s->row=malloc((size_t)*w*3);if(!s->pixels||!s->row)jfail((j_common_ptr)&s->c);
  while(s->c.output_scanline<s->c.output_height){unsigned y=s->c.output_scanline;JSAMPROW r=s->row;if(jpeg_read_scanlines(&s->c,&r,1)!=1)jfail((j_common_ptr)&s->c);for(int x=0;x<*w;x++){size_t i=((size_t)y* *w+x)*4;memcpy(s->pixels+i,s->row+x*3,3);s->pixels[i+3]=255;}}

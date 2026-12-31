@@ -2,6 +2,14 @@
  * game's name. The names it has are in covers.bin (scripts/make_cover_index.py), so that only the picture is downloaded. The user
  * sees it before it is saved as covers/<the game's name>.png; until then nothing on the card changes.
  * A Switch 2 game's is its icon, asked for by the game's number (its NUP has it) at nlib (api.nlib.cc, github.com/ghost-land/nlib-api). */
+static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t color){  /* broken between words */
+ char line[300];int lines=0;
+ while(*s&&lines<most){
+  size_t n=strlen(s),cut=n;if(n>=sizeof(line))cut=n=sizeof(line)-1;
+  snprintf(line,sizeof(line),"%.*s",(int)n,s);
+  if(lines<most-1)while(textwidth(line,f)>w){char *sp=strrchr(line,' ');if(!sp)break;*sp=0;cut=(size_t)(sp-line);}
+  text(x,y+lines*25,w,line,f,color);lines++;s+=cut;while(*s==' ')s++;}
+ return lines;}
 #ifdef NX2_NET
 #define CURL_STATICLIB
 #include <curl/curl.h>
@@ -236,9 +244,10 @@ static void cov_close(void){  /* also when NUPlay ends: the thread is not left b
  free(cov_index);cov_index=NULL;cov_n=cov_at=0;cov=COV_NONE;dirty=1;}
 
 /* ---- starting it, and saving ---- */
+static char cov_mine[600];  /* the cover chosen from the card (pick.h), which a downloaded one takes the place of */
 static int cov_can(int sys){return sys>=0||sys==HOME_SW2;}
 static void cov_begin(int sys,const char *file,const char *name,const char *dir){
- cov_close();cov_sys=sys;snprintf(cov_name,sizeof(cov_name),"%s",name);snprintf(cov_query,sizeof(cov_query),"%s",name);
+ cov_close();cov_sys=sys;pick_path(cov_mine,sizeof(cov_mine),home_tag(sys),file);snprintf(cov_name,sizeof(cov_name),"%s",name);snprintf(cov_query,sizeof(cov_query),"%s",name);
  if(sys==HOME_SW2){  /* (its picture has its file's name) */
   const char *dot=strrchr(file,'.');snprintf(cov_name,sizeof(cov_name),"%.*s",(int)(dot?dot-file:(long)strlen(file)),file);
   snprintf(cov_file,sizeof(cov_file),"%s/%s",dir,file);snprintf(cov_dir,sizeof(cov_dir),"%s",dir);cov_go();return;}
@@ -263,6 +272,7 @@ static int cov_save(void){
  int ok=fwrite(cov_data,1,cov_len,f)==cov_len;if(fclose(f))ok=0;
  if(ok)ok=fop_replace(part,to);
  if(!ok)remove(part);
+ else remove(cov_mine);
  return ok;}
 static void cov_saved(void){  /* the screens show it */
  home_covers_drop();if(cov_sys==HOME_SW2){art_clear();cover_load();}
@@ -286,14 +296,6 @@ static void cov_keys(uint64_t k,int dx){
  snprintf(cov_query,sizeof(cov_query),"%s",typed);cov_n=cov_at=0;cov_go();}
 
 /* ---- how it looks ---- */
-static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t color){  /* broken between words */
- char line[300];int lines=0;
- while(*s&&lines<most){
-  size_t n=strlen(s),cut=n;if(n>=sizeof(line))cut=n=sizeof(line)-1;
-  snprintf(line,sizeof(line),"%.*s",(int)n,s);
-  if(lines<most-1)while(textwidth(line,f)>w){char *sp=strrchr(line,' ');if(!sp)break;*sp=0;cut=(size_t)(sp-line);}
-  text(x,y+lines*25,w,line,f,color);lines++;s+=cut;while(*s==' ')s++;}
- return lines;}
 static void cov_draw(void){
  char v[300];ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);pop_panel(380,206,520,326);
  if(cov==COV_WORK){

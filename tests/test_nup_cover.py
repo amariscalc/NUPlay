@@ -27,6 +27,7 @@ static uint32_t le32(const uint8_t *p){return p[0]|p[1]<<8|p[2]<<16|(uint32_t)p[
 static uint64_t le64(const uint8_t *p){return le32(p)|(uint64_t)le32(p+4)<<32;}
 static int within(uint64_t o,uint64_t n,uint64_t z){return o<=z&&n<=z-o;}
 #define T(s) (s)
+#define ROOT "."
 #include "artwork.h"
 #include "games.h"
 #include "nup_cover.h"
@@ -42,7 +43,7 @@ int main(int c,char **v){
   snprintf(cov_file,sizeof(cov_file),"%s/%s",v[2],v[3]);snprintf(cov_dir,sizeof(cov_dir),"%s",v[2]);snprintf(cov_name,sizeof(cov_name),"%.*s",(int)strlen(v[3])-4,v[3]);
   char u[2300];printf("%d\n",cov_search_sw2());for(int i=0;i<cov_n;i++){cov_url(u,sizeof(u),cov_hit[i].base,cov_hit[i].name,0);puts(u);}
   unsigned char jpg[2]={255,216},pg[2]={0x89,'P'};cov_len=2;cov_data=jpg;cov_place(u,sizeof(u));puts(u);cov_data=pg;cov_place(u,sizeof(u));puts(u);return 0;}
- static Artwork a;int ok=cover_find(v[1],&a);
+ static Artwork a;int ok=cover_find(v[1],NULL,&a);
  printf("%d %d %06x %s",ok,a.art,a.art?a.pixels[0]&0xFFFFFF:0,a.title);
  GNup n;if(!g_open(&n,v[1])){uint64_t t[8];int k=nc_titles(&n,t,8);for(int i=0;i<k;i++)printf(" %016llx",(unsigned long long)t[i]);}g_close(&n);return 0;}
 '''

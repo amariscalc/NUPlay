@@ -5,6 +5,14 @@ static void nc_file(Artwork *a,const char *path){
  FILE *f=fopen(path,"rb");if(!f)return;uint8_t *b=NULL;long z;
  if(!fseek(f,0,SEEK_END)&&(z=ftell(f))>0&&(unsigned long)z<=ART_CAP&&!fseek(f,0,SEEK_SET)&&(b=malloc((size_t)z))&&fread(b,1,(size_t)z,f)==(size_t)z)meta_image(a,b,(size_t)z);
  free(b);fclose(f);}
+/* the cover the user chose for a game (pick.h): NUPlay's own copy, by the game's console and file */
+static void pick_path(char *o,size_t cap,const char *tag,const char *file){
+ uint64_t h=0xcbf29ce484222325ull;for(const unsigned char *p=(const unsigned char*)file;*p;p++)h=(h^(*p>='A'&&*p<='Z'?*p+32u:*p))*0x100000001b3ull;
+ snprintf(o,cap,"%s/covers/%s/%016llx.png",ROOT,tag,(unsigned long long)h);}
+/* covers/<the file's name>.jpg, .png or .jpeg of a folder: 0 when its path is too long */
+static int covers_path(char *o,size_t cap,const char *dir,const char *file,int k){
+ static const char *const ext[]={"jpg","png","jpeg"};const char *s=strrchr(file,'/');if(s)file=s+1;const char *dot=strrchr(file,'.');
+ int n=snprintf(o,cap,"%s/covers/%.*s.%s",dir,dot?(int)(dot-file):(int)strlen(file),file,ext[k]);return n>0&&(size_t)n<cap;}
 static void nc_covers(Artwork *a,const char *path){
  static const char *const ext[]={"jpg","png","jpeg"};const char *slash=strrchr(path,'/'),*name=slash?slash+1:path,*dot=strrchr(name,'.');char p[1200];
  for(int k=0;k<3&&!a->art;k++){
@@ -46,9 +54,13 @@ static void nc_console(Artwork *a,const GNup *n){
  free(d);nsExit();
 #endif
 }
-static int cover_find(const char *path,Artwork *a){
- int ok=artwork_read(path,a),art=a->art;
- a->art=0;nc_covers(a,path);if(!a->art)a->art=art;  /* (the user's own goes first; the pixels stay as they were when there is none) */
- if(a->art)return ok;
+/* the game's own, without the user's */
+static int cover_own(const char *path,Artwork *a){
+ int ok=artwork_read(path,a);if(a->art)return ok;
  GNup n;if(!g_open(&n,path)){nc_inside(a,&n);if(!a->art)nc_console(a,&n);}
  g_close(&n);return ok;}
+/* mine: the one the user chose (pick_path), or NULL. It goes first, then the one in covers/ (the pixels stay as they were when there is none) */
+static int cover_find(const char *path,const char *mine,Artwork *a){
+ int ok=artwork_read(path,a),art=a->art;
+ a->art=0;if(mine)nc_file(a,mine);if(!a->art)nc_covers(a,path);if(!a->art)a->art=art;
+ return a->art?ok:cover_own(path,a);}

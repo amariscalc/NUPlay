@@ -27,6 +27,8 @@ Match the cover to the game's name. Aurora checks `covers/` first, then looks be
 
 You can also download it on the console: on a game of **Emulators**, <kbd>X</kbd> and **Download cover** (or <kbd>−</kbd> on its file in the file browser). NUPlay looks for it by the name of the game in [libretro-thumbnails](https://github.com/libretro-thumbnails/libretro-thumbnails) and shows it to you before saving it in `covers/`. It needs an Internet connection. A **Switch 2** game has the same option: its icon is looked for at [nlib](https://github.com/ghost-land/nlib-api) by the number of the game, read from its NUP.
 
+For a picture of your own, choose **Add cover from the SD card** in the same menu and find a PNG or JPG. NUPlay keeps a square copy in `/switch/NUPlay/covers/`, which goes before any other, and leaves your picture as it is. **Restore original cover** takes it away; for a Switch game with a cover of its own, one in `covers/` is set aside too (as `.old`).
+
 ## Emulators
 
 Each folder below lives under **`/switch/GAMES/emulators/`**. Aurora scans the folder and one level below it. The extensions are examples the browser recognizes. Compatibility varies by title.

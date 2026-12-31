@@ -155,7 +155,7 @@ static void fop_cover(const char *path){
  char name[200];const EmuSystem *s=&emu_systems[fold_where];const char *file=ftp_base(path),*x=emu_ext(file),*games=emu_games(s);
  snprintf(name,sizeof(name),"%.*s",(int)(x-file)-1,file);
  if(!strcasecmp(name,"EBOOT")&&fold_dir[0])snprintf(name,sizeof(name),"%s",ftp_base(fold_dir));  /* (the PSP's own layout) */
- cov_begin(fold_where,file,name,fop_under(path,games)?games:s->folder);}
+ int in=fop_under(path,games);cov_begin(fold_where,in?path+strlen(games)+1:file,name,in?games:s->folder);}
 /* the file or the folder with the focus; 0 on ".." and "/" */
 static int fop_focus(char *out){
  if(!fold_n||!strcmp(fold_names[fold_pos].name,"..")||fold_names[fold_pos].name[0]=='/')return 0;
