@@ -34,6 +34,7 @@ developed by independent open-source projects.
 | Zstandard | Data compression |
 | FFmpeg | Multimedia processing |
 | curl | Downloading game covers |
+| Noto Sans CJK JP | Japanese glyphs of the UI font (SIL OFL 1.1, docs/licensing/fonts/NotoSansCJK-OFL.txt) |
 
 Each component remains subject to its respective upstream
 license and applicable copyright notices.
