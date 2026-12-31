@@ -245,3 +245,30 @@ Alberto さんからの PR 依頼 (X、2026-12-31) を受け、かずまの承�
 
 - **PR-ready 判定: font_ui.h がリモートに無いため、現状のままでは PR は不完全** (フォーク側ブランチ単体では日本語が表示できない)。残り作業はこの1ファイルを通常の `git push` が使える環境 (かずまの PC 等) から `kazumogux/NUPlay` の `add-japanese` ブランチへ push することだけ。ローカル `pr-japanese` / `add-japanese` の内容はそのまま使える
 - ローカル側の最新コミット: `pr-japanese` ブランチに PR準備セクション追記分までコミット済み
+
+## PR クリーンアップ (2026-12-31 深夜、PR #5 提出後)
+
+その後、かずまが `font_ui.h` を GitHub Web UI からアップロードし (blob SHA がローカルと一致することを確認)、承認を経て PR #5 を提出した: https://github.com/amariscalc/NUPlay/pull/5
+提出直後の PR は30ファイルを含んでいたため、かずまの承認「PRを綺麗に整えて」でクリーンアップを実施した。
+
+### 原因
+
+- 意図しない21ファイル (`VERSION`、`scripts/build-*.sh`、`source/v29/covers.h` など) は、ビルド再生成物が紛れたのではなく、**リモート `add-japanese` の履歴の起点がフォーク側の v0.5.5 main (`5799a740`) で、上流 v0.5.6 (`5cdf99a`) との merge base がそこになっていた**ため、v0.5.5→v0.5.6 の上流差分がそのまま PR の diff に出ていた
+- 21ファイルの内容自体は全て上流 main と blob SHA が一致済みだった (内容を上流に「復元」しても diff からは消えないことを SHA 照合で確認)
+
+### 対応 (GitHub コネクタのみで実施)
+
+1. 唯一のマージ競合ファイル `THIRD_PARTY_LICENSES.md` (上流と日本語版が同じ表の同じ位置に1行ずつ追加していた) を一時的に上流版へ揃える commit を push
+2. GitHub のブランチ更新で上流 main を `add-japanese` へマージ → merge base が `5cdf99a` になり、PR の diff が意図した9ファイルだけになった。副次効果として、リモートに欠けていた `source/v29/covers.bin` が上流から取り込まれた
+3. `THIRD_PARTY_LICENSES.md` に Noto Sans CJK JP の行を再適用する commit を push
+
+### 検証結果
+
+- PR #5 の変更ファイル: 意図した9ファイルのみ (下記のモード件を除く)
+- 意図した9ファイルの blob SHA は全てローカル `pr-japanese` と一致 (`font_ui.h` は `b10986db…` のまま不変)
+- それ以外の全ファイル (ツリー全体) は上流 main と内容一致
+
+### 残件 (モードのみ)
+
+- `scripts/build-flycast-static.sh` のファイルモードが `100644` になっている (上流は `100755`、内容は同一 blob `77006738…`)。snapshot push 時に実行ビットが落ちたもので、コネクタの push ではモードを設定できないため未修正。PR のファイル一覧では「変更あり・差分0行」として表示される
+- 解消法: かずまの PC から `git update-index --chmod=+x scripts/build-flycast-static.sh` を commit して `add-japanese` へ push すれば、このファイルは PR の diff から消える
