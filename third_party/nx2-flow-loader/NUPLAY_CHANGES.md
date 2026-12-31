@@ -48,4 +48,5 @@ Cyberpunk 2077's calls to the graphics driver are not watched, as with an empty 
 at its start with them watched. The overlay is not available in it.
 
 Breath of the Wild's Switch 2 Edition asks for one heap of 8920 MB, more than a console has left beside this loader, and doesn't look at
-the refusal. It is given an address range of that size with a hole of what is missing (`heap_short.h`, `svc.c`). Not tried on a console yet.
+the refusal. It is given an address range of that size with a hole of what is missing (`heap_short.h`, `svc.c`): so it starts and draws, and ended at its
+first scene with the hole 512 MB before the end. The hole is 128 MB before it now, and the log says what the game has written (`[heap]`).

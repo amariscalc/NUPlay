@@ -41,10 +41,10 @@ int main(void){
  maps[n].at=region+MB(100)+0x1000;maps[n++].size=0x1000;     /* the SDK's own page */
  u64 at=short_heap(asked);
  assert(at&&!(at%MB(2))&&at>=region+MB(102)&&at+asked<=region+room);
- assert(total-used==MB(32));                                /* what is left to the SDK */
- assert(there(at)&&there(at+asked-1)&&there(at+asked-MB(512))&&!there(at+asked-MB(512)-1));
+ assert(total-used==MB(16));                                /* what is left to the SDK */
+ assert(there(at)&&there(at+asked-1)&&there(at+asked-MB(128))&&!there(at+asked-MB(128)-1));
  u64 none=0;for(u64 k=0;k<asked;k+=MB(2))none+=!there(at+k);
- assert(none*2==8920-8644);
+ assert(none*2==8920-8660);
  /* refused half way: everything is given back */
  n=0;used=MB(220);refuse_after=MB(4000);assert(!short_heap(asked)&&n==0&&used==MB(220));
  /* started over a Switch game, far too little: refused with nothing mapped */

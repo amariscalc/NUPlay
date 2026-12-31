@@ -59,6 +59,7 @@ void nx2_heap_pool(u64 mb) {
 #if defined(NX2_LOADER) && defined(__SWITCH2__)
 // (NUPlay: a heap with a hole in it, for a game that asks for more than there is; heap_short.h)
 static u64 short_base;
+static nx2_short_heap short_parts;
 static u32 short_map(u64 at, u64 size, u64 *done) {
     const u64 step = 512ull << 20;
     for (*done = 0; *done < size;) {
@@ -112,6 +113,7 @@ static u64 short_heap(u64 size) {  // its address, or 0
     }
     nx2_log("[heap] the game's %u MB are given at %x: %u MB of memory, a hole of %u MB with none from %x to %x, and %u MB more\n", size >> 20, at,
             p.head >> 20, p.hole >> 20, at + p.head, at + p.head + p.hole, p.tail >> 20);
+    short_parts = p;
     return at;
 }
 #endif
@@ -122,6 +124,48 @@ u64 nx2_heap_left(void) {  // (vam.c)
 }
 
 static u32 counts[0xC0];
+
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+// Which parts of that heap the game has written, said in the log as they change (loader.c's watch): if the game ends, how near the hole
+// it had come. Each look tries two places of every 2 MB not yet seen written; the kernel does the reading, as the overlay's meter has it
+// (nvnwatch.c): an address that can't be read is an answer, not a fault. A character for 64 MB: '.' nothing, 1 to 9 a part, '#' all
+// of it, '-' the hole. Returns 1 while there is such a heap.
+int nx2_short_heap_say(void) {
+    static u8 written[8192];
+    static u32 rnd = 1, before, said;
+    const u64 base = __atomic_load_n(&short_base, __ATOMIC_ACQUIRE), all = short_parts.head + short_parts.hole + short_parts.tail;
+    if (!base) return 0;
+    if (!__atomic_load_n(&counts[0x34], __ATOMIC_RELAXED)) return 1;  // (the game's title may not ask the kernel so)
+    const u32 n = (u32)(all / NX2_SHORT_STEP), from = (u32)(short_parts.head / NX2_SHORT_STEP), to = from + (u32)(short_parts.hole / NX2_SHORT_STEP);
+    u32 sum = 0, low = 0, high = n;
+    for (u32 k = 0; k < n && k < sizeof written; k++) {
+        if (k >= from && k < to) continue;
+        for (int t = 0; t < 2 && !written[k]; t++) {
+            rnd = rnd * 1103515245u + 12345u;
+            const u32 rc = svcWaitForAddress((void *)(base + k * NX2_SHORT_STEP + (rnd >> 13) * 4), ArbitrationType_WaitIfEqual, 0, 0);
+            if (rc == 0xFA01 || rc == 0xD401) written[k] = 1;  // (not zero, or lent to something)
+        }
+        if (!written[k]) continue;
+        sum++;
+        if (k < from) low = k + 1;
+        else if (high == n) high = k;
+    }
+    if (sum == before || said >= 400) return 1;
+    before = sum, said++;
+    char map[160];
+    u32 at = 0;
+    for (u32 k = 0; k < n && at + 1 < sizeof map; k += 32) {
+        u32 got = 0, there = 0;
+        for (u32 j = k; j < k + 32 && j < n; j++)
+            if (j < from || j >= to) there++, got += written[j];
+        map[at++] = !there ? '-' : !got ? '.' : got == there ? '#' : (char)('1' + got * 9 / (there + 1));
+    }
+    map[at] = 0;
+    nx2_log("[heap] written: %u MB; the last before the hole ends %u MB from it, the first after it %u MB; [%s]\n", (u64)sum * 2, (u64)(from - low) * 2,
+            (u64)(high - to) * 2, map);
+    return 1;
+}
+#endif
 
 #ifdef NX2_LOADER
 // The memory the game has (the overlay's meters): its heap, after the compat code's block; what it had the kernel map besides; and
