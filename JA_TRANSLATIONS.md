@@ -168,7 +168,7 @@ Upstream: amariscalc/NUPlay v0.5.6 (`source/v29/lang.h` の英語→スペイン
 | %s: receiving%s | %s: 受信中%s |
 |  (resumed) |  (再開しました) |
 | %s: %s, kept as .part | %s: %s、.part として保持 |
-| Emulator ready | エミュレータの準備完了 |
+| Emulator ready | 準備完了 |
 | Not Installed | 未インストール |
 | This game is encrypted and can't be opened: only decrypted games work. | このゲームは暗号化されていて開けません: 復号済みのゲームだけが使えます。 |
 | No games yet. | まだゲームがありません。 |
@@ -376,7 +376,7 @@ Upstream: amariscalc/NUPlay v0.5.6 (`source/v29/lang.h` の英語→スペイン
 | Connected to the computer | PCに接続しています |
 | Waiting for the computer | PCの接続を待っています |
 | USB could not start (%08X) | USBを開始できませんでした (%08X) |
-| BIOS missing (put yours in %s/bios/) | BIOSがありません (自分のBIOSを %s/bios/ に入れてください) |
+| BIOS missing (put yours in %s/bios/) | BIOSなし (自分のBIOSを %s/bios/ へ) |
 | BIOS: the emulator's own | BIOS: エミュレータ内蔵 |
 | Encrypted | 暗号化済み |
 | Decrypted | 復号済み |

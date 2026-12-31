@@ -6,6 +6,18 @@
 #include <string.h>
 enum {LANG_ES,LANG_EN,LANG_JA,LANGS};  /* LANG_JA last of the real languages: saved settings keep ES=0, EN=1 */
 static int ui_lang=LANG_ES;
+/* The UI language matching a console language, for starting in the console's own language when no
+ * language has been saved yet. The number is libnx' SetLanguage (<switch/services/set.h>, checked
+ * against the toolchain headers: JA=0, ENUS=1, FR=2, DE=3, IT=4, ES=5, ZHCN=6, KO=7, NL=8, PT=9,
+ * RU=10, ZHTW=11, ENGB=12, FRCA=13, ES419=14, ZHHANS=15, ZHHANT=16, PTBR=17). Spanish in both its
+ * forms keeps Spanish; everything without a table here falls back to English, the source language. */
+static __attribute__((unused)) int lang_from_console(int console_lang){
+ switch(console_lang){
+  case 0:return LANG_JA;          /* Japanese */
+  case 5:case 14:return LANG_ES; /* Spanish (Spain), Spanish (Latin America) */
+  default:return LANG_EN;         /* English (US/UK) and every other console language */
+ }
+}
 static const char *const lang_es[][2]={
  {"Settings","Ajustes"},
  {"Emulators","Emuladores"},
@@ -632,7 +644,7 @@ static const char *const lang_ja[][2]={
  {"%s: receiving%s","%s: 受信中%s"},
  {" (resumed)"," (再開しました)"},
  {"%s: %s, kept as .part","%s: %s、.part として保持"},
- {"Emulator ready","エミュレータの準備完了"},
+ {"Emulator ready","準備完了"},
  {"Not Installed","未インストール"},
  {"This game is encrypted and can't be opened: only decrypted games work.","このゲームは暗号化されていて開けません: 復号済みのゲームだけが使えます。"},
  {"No games yet.","まだゲームがありません。"},
@@ -840,7 +852,7 @@ static const char *const lang_ja[][2]={
  {"Connected to the computer","PCに接続しています"},
  {"Waiting for the computer","PCの接続を待っています"},
  {"USB could not start (%08X)","USBを開始できませんでした (%08X)"},
- {"BIOS missing (put yours in %s/bios/)","BIOSがありません (自分のBIOSを %s/bios/ に入れてください)"},
+ {"BIOS missing (put yours in %s/bios/)","BIOSなし (自分のBIOSを %s/bios/ へ)"},
  {"BIOS: the emulator's own","BIOS: エミュレータ内蔵"},
  {"Encrypted","暗号化済み"},
  {"Decrypted","復号済み"},
