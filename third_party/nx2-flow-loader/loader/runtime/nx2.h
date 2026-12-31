@@ -35,6 +35,8 @@ extern char nx2_game_id[17];               // the title id, 16 hex digits
 extern char nx2_game_display_version[16];  // display version from the NUP file's metadata/NACP (empty if absent)
 extern char nx2_game_language[8];          // game.cfg's language=<console language code> (empty: the host's own answer stands)
 int nx2_nup_meta_display_version(const u8 *block, u32 block_size, char out[16]);
+extern u64 nx2_mk8_startup_heap_applied;  // nonzero after exact build and startup patch checks
+void nx2_mk8_fix_startup_heap(u64 ceiling);  // patch the exact 4.0.1 main startup request before mapping
 extern u64 nx2_game_title_id;          // the title id, as a 64-bit integer
 extern char nx2_game_update_label[16];  // "update 2": the newest package's number, as nx2-relink's tools name a version (hook.c)
 #define NX2_MODS_MAX 16

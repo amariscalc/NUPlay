@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "nx2.h"
+#include "mk8_heap_profile.h"
 
 typedef struct {
     s64 tag;
@@ -440,6 +441,141 @@ static void abort_words(const u64 *x) {
         nx2_log("[abort] %s\n", part);
     }
 }
+#if defined(NX2_LOADER) && defined(__SWITCH2__)
+// MK8 Deluxe 4.0.1 has a second oversized 8756 MiB allocation even after
+// fixing SetHeapSize. Like kart_override, handle only that exact
+// import, but preserve the original headroom in the smaller real heap.
+// Unlike an unconditional clamp, also keep the caller's stored size correct.
+static const char mk8_block_name[] = "_ZN2nn2os19AllocateMemoryBlockEPmm";
+static u32 (*mk8_real_block)(void **, u64);
+static u64 (*mk8_real_heap_size)(void), (*mk8_real_heap_free)(void);
+static u32 mk8_block_calls;
+
+static int mk8_probe_mapped(u64 at, u64 bytes, u32 perm) {
+    if (!at || !bytes || at > ~0ull - bytes ||
+        *(const volatile u16 *)((const u8 *)armGetTls() + 0x100)) return 0;
+    MemoryInfo mi;
+    u32 pi;
+    return R_SUCCEEDED(svcQueryMemory(&mi, &pi, at)) && (mi.perm & perm) == perm &&
+           at >= mi.addr && at - mi.addr < mi.size && bytes <= mi.size - (at - mi.addr);
+}
+
+// Only the identified allocation helper, on the matched title/build pair,
+// can have both its allocation argument and its saved x19 length adjusted.
+__attribute__((used, noinline))
+u64 nx2_mk8_adjust_block(u64 requested, u64 caller, u64 saved) {
+    if (!nx2_mk8_startup_heap_applied || requested != NX2_MK8_BLOCK_ORIGINAL || saved != requested)
+        return requested;
+    const u64 ret = caller & ((1ull << 39) - 1);
+    for (unsigned k = 0; k < nx2_module_count; k++) {
+        const Nx2Module *m = &nx2_modules[k];
+        if (!m->text || strcmp(m->name, "main")) continue;
+        if (ret != (u64)m->text + NX2_MK8_BLOCK_SITE + 4 ||
+            nx2_images[k].text_size < NX2_MK8_BLOCK_FN + NX2_MK8_BLOCK_FN_SIZE) return requested;
+        const u64 fn = (u64)m->text + NX2_MK8_BLOCK_FN;
+        if (!mk8_probe_mapped(fn, NX2_MK8_BLOCK_FN_SIZE, Perm_R | Perm_X) ||
+            !nx2_mk8_block_signature((const u8 *)fn, NX2_MK8_BLOCK_FN_SIZE)) {
+            nx2_log("[mk8-fix] second heap block skipped: helper signature mismatch\n");
+            return requested;
+        }
+        extern void nx2_game_memory(u64 *, u64 *, u64 *, u64 *, int *);
+        u64 base, heap, more, ceiling;
+        int probe;
+        nx2_game_memory(&base, &heap, &more, &ceiling, &probe);
+        if (heap != nx2_mk8_startup_heap_applied || heap > ceiling) {
+            nx2_log("[mk8-fix] second heap block skipped: real heap differs from startup patch\n");
+            return requested;
+        }
+        const u64 target = nx2_mk8_block_budget(heap, requested, saved);
+        if (target != requested)
+            nx2_log("[mk8-fix] 4.0.1 second block: %u -> %u MB (heap %u MB, reserved %u MB); preserve recorded length on success\n",
+                    requested >> 20, target >> 20, heap >> 20, (heap - target) >> 20);
+        return target;
+    }
+    return requested;
+}
+
+// The wrapper below forwards the genuine SDK result and updates x19 only
+// when the selector verified this exact helper AND the allocation succeeded.
+// The verified helper stores x19 as its own block length and then restores
+// the caller's x19/x20. Other callers retain ordinary AAPCS64 behavior.
+// This private thunk is compiled only in the Switch 2 loader.
+extern u32 nx2_mk8_block_entry(void **at, u64 size);
+__asm__(
+    ".pushsection .text.nx2_mk8_block_entry,\"ax\",%progbits\n"
+    ".balign 4\n"
+    ".global nx2_mk8_block_entry\n"
+    ".type nx2_mk8_block_entry,%function\n"
+    "nx2_mk8_block_entry:\n"
+    "hint #34\n"                          // BTI c, also a hint on earlier CPUs
+    "sub sp,sp,#32\n"
+    "stp x0,x1,[sp,#0]\n"
+    "str x30,[sp,#16]\n"
+    "mov x0,x1\n"
+    "mov x1,x30\n"
+    "mov x2,x19\n"
+    "bl nx2_mk8_adjust_block\n"
+    "str x0,[sp,#24]\n"
+    "mov x1,x0\n"
+    "ldr x0,[sp,#0]\n"
+    "bl nx2_mk8_allocate_probe\n"
+    "ldp x9,x10,[sp,#16]\n"
+    "ldr x11,[sp,#8]\n"
+    "cbnz w0,1f\n"                        // real SDK refusal: leave x19 alone
+    "cmp x10,x11\n"
+    "b.eq 1f\n"                          // ordinary unmodified call
+    "mov x19,x10\n"                       // actual length the verified helper stores
+    "1: mov x30,x9\n"
+    "add sp,sp,#32\n"
+    "ret\n"
+    ".size nx2_mk8_block_entry,.-nx2_mk8_block_entry\n"
+    ".popsection\n"
+);
+
+__attribute__((used, noinline))
+u32 nx2_mk8_allocate_probe(void **at, u64 size) {
+    const u32 n = __atomic_fetch_add(&mk8_block_calls, 1, __ATOMIC_RELAXED);
+    if (n >= 16) return mk8_real_block(at, size);
+    extern void nx2_game_memory(u64 *, u64 *, u64 *, u64 *, int *);
+    u64 base, heap, more, ceiling;
+    int probe;
+    nx2_game_memory(&base, &heap, &more, &ceiling, &probe);
+    nx2_log("[mk8-block] AllocateMemoryBlock #%u: request %x (%u MB), kernel heap %u MB, ceiling %u MB, out %p\n",
+            (u64)n, size, size >> 20, heap >> 20, ceiling >> 20, (u64)at);
+    // These are optional real SDK functions, the same heap-size getter used
+    // by the Mario Kart World override. Log before calling in case either
+    // reveals an inconsistent SDK heap manager.
+    if (mk8_real_heap_size) {
+        nx2_log("[mk8-block] querying SDK heap size\n");
+        const u64 sdk_size = mk8_real_heap_size();
+        nx2_log("[mk8-block] SDK heap size %x (%u MB)\n", sdk_size, sdk_size >> 20);
+    }
+    if (mk8_real_heap_free) {
+        nx2_log("[mk8-block] querying SDK free heap size\n");
+        const u64 sdk_free = mk8_real_heap_free();
+        nx2_log("[mk8-block] SDK free heap size %x (%u MB)\n", sdk_free, sdk_free >> 20);
+    }
+    nx2_log("[mk8-block] calling real AllocateMemoryBlock with selected request\n");
+    const u32 rc = mk8_real_block(at, size);
+    u64 out = 0;
+    if (!rc && !((u64)at & 7) && mk8_probe_mapped((u64)at, 8, Perm_R))
+        out = *(const volatile u64 *)at;
+    nx2_log("[mk8-block] AllocateMemoryBlock #%u returned %x, address %p\n", (u64)n, (u64)rc, out);
+    return rc;
+}
+
+static void *mk8_block_override(const Nx2Module *m, const char *name) {
+    if (!nx2_mk8_startup_heap_applied || strcmp(m->name, "main") || strcmp(name, mk8_block_name)) return NULL;
+    mk8_real_block = (u32 (*)(void **, u64))nx2_symbol(name);
+    if (!mk8_real_block) return NULL;
+    mk8_real_heap_size = (u64 (*)(void))nx2_symbol("_ZN2nn2os17GetMemoryHeapSizeEv");
+    mk8_real_heap_free = (u64 (*)(void))nx2_symbol("_ZN2nn2os21GetMemoryHeapFreeSizeEv");
+    nx2_log("[mk8-block] 4.0.1 main allocator correction installed (SDK size %u, free %u)\n",
+            (u64)(mk8_real_heap_size != NULL), (u64)(mk8_real_heap_free != NULL));
+    return (void *)nx2_mk8_block_entry;
+}
+#endif
+
 void *nx2_plt_called(u32 i, u64 from, const u64 *frame) {
 #ifdef __SWITCH2__  // (the ring is the Switch 2 port's: nvnwatch.c)
     if (nx2_net_on) {
@@ -678,6 +814,9 @@ static void apply_rela(const Nx2Module *m, const Rela *r, u64 count) {
                 void *mine = nx2_override(name);
 #ifdef NX2_LOADER
                 if (!mine) mine = kart_override(m, name);
+#ifdef __SWITCH2__
+                if (!mine) mine = mk8_block_override(m, name);
+#endif
 #endif
                 if (mine) v = mine, overridden++;
             } else if (!strncmp(name, "_ZN5movie", 9) || !strncmp(name, "_ZN2nn4diag6detail21GetProcessName", 34) ||
