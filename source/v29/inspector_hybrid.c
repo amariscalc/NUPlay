@@ -456,6 +456,7 @@ static int scan(void){
 }
 /* Read-only archive dashboard. No code loading, no system redirection. */
 #include "font_ui.h"
+#include "font_ja.h"
 #include <strings.h>
 #include <math.h>
 #define W 1920
@@ -474,7 +475,7 @@ static int scan(void){
 #define GREEN       C(106,232,186)
 #define RED         C(255,146,160)
 static uint32_t *screen,*bg;
-static unsigned char *glyphs[FONTS],*icons[2],*wordmark_px;
+static unsigned char *glyphs[FONTS],*ja_glyphs[FONTS],*icons[2],*wordmark_px;
 typedef struct {char name[256];uint64_t bytes,ordinal;unsigned depth,dir,codec,group;} Row;
 static DetailInfo selected_info;
 static Row rows[ROW_CAP];static unsigned nr,group_stack[34];
@@ -488,7 +489,8 @@ static void art_clear(void){for(int i=0;i<MAX_ARCHIVES;i++){free(artwork[i]);art
 static Artwork *art_get(int i){if(i<0||i>=narch)return NULL;if(artwork[i])return artwork[i];Artwork *a=calloc(1,sizeof(*a));if(!a)return NULL;char path[600];int n=snprintf(path,sizeof(path),"%s/%s",ARCHIVES,files[i]);if(n>0&&(size_t)n<sizeof(path)){char mine[600];pick_path(mine,sizeof(mine),"NX2",files[i]);cover_find(path,mine,a);}artwork[i]=a;return a;}
 static uint64_t archive_size,dir_count,file_count,packages,cur_file,total_files,cur_done,cur_total;
 static double started,last_draw;
-static char state[96]="";
+static char state[200]="";
+static int lang_asked,lg_open;  /* (lang_pick.h; the first is settings.cfg's last figure) */
 static int index_try=-1;
 /* v0.31 Transfer (tab 8): games received from a computer by FTP while the screen is open (ftp.h), FTP only */
 #define TRANSFER_TAB 8
@@ -651,17 +653,36 @@ static uint32_t glyph_near(uint32_t c){if(c>=0xFF01&&c<=0xFF5E)return c-0xFEE0;i
  if(c>=0x2010&&c<=0x2012)return '-';if(c==0x3001)return ',';if(c==0x3002)return '.';if(c==0x2018||c==0x2019)return '\'';if(c==0x201C||c==0x201D)return '"';if(c==0x2013||c==0x2014)return '-';if(c==0x2122)return 0;return c;}
 static unsigned glyph_index(const char **s){uint32_t c=utf8_next(s);const char *next=*s;uint32_t mark=utf8_next(&next);
  for(size_t i=0;i<sizeof(glyph_compose)/sizeof(*glyph_compose);i+=3)if(glyph_compose[i]==c&&glyph_compose[i+1]==mark){c=glyph_compose[i+2];*s=next;break;}
- for(int pass=0;pass<2;pass++){unsigned lo=0,hi=GLYPH_COUNT;while(lo<hi){unsigned mid=lo+(hi-lo)/2;if(glyph_codes[mid]<c)lo=mid+1;else hi=mid;}if(lo<GLYPH_COUNT&&glyph_codes[lo]==c)return lo;uint32_t d=glyph_near(c);if(d==c)break;c=d?d:' ';}
+ for(int pass=0;pass<2;pass++){unsigned lo=0,hi=GLYPH_COUNT;while(lo<hi){unsigned mid=lo+(hi-lo)/2;if(glyph_codes[mid]<c)lo=mid+1;else hi=mid;}if(lo<GLYPH_COUNT&&glyph_codes[lo]==c)return lo;
+  for(lo=0,hi=JA_COUNT;lo<hi;){unsigned mid=lo+(hi-lo)/2;if(ja_codes[mid]<c)lo=mid+1;else hi=mid;}if(lo<JA_COUNT&&ja_codes[lo]==c)return GLYPH_COUNT+lo;
+  uint32_t d=glyph_near(c);if(d==c)break;c=d?d:' ';}
  return GLYPH_COUNT-1;}
-static int textwidth(const char *s,int f){int n=0;while(*s)n+=ui_font[f].adv[glyph_index(&s)];return (n*2+2)/3;}
+/* (a number past the font's own letters is a Japanese one: font_ja.h) */
+static int glyph_adv(int f,unsigned idx){return idx<GLYPH_COUNT?ui_font[f].adv[idx]:ja_font[f].adv[idx-GLYPH_COUNT];}
+static int textwidth(const char *s,int f){int n=0;while(*s)n+=glyph_adv(f,glyph_index(&s));return (n*2+2)/3;}
+/* where a line may be broken after s[k]: at a space, or between Japanese letters, which have none; not before a mark that closes
+ * (or a small kana) nor after one that opens */
+static size_t wrap_next(const char *s,size_t k){
+ for(;;){
+  const char *p=s+k;uint32_t c=utf8_next(&p);
+  if(c<0x2E80)while(*p&&*p!=' '&&(unsigned char)*p<0xE3)p++;
+  for(;*p&&*p!=' ';){const char *q=p;uint32_t m=utf8_next(&q);static const char no[]="、。」』】・ーっゃゅょッャュョァィゥェォ〜";char one[5]="";memcpy(one,p,(size_t)(q-p)<5?(size_t)(q-p):4);
+   if(m<0x2E80?!strchr(",.:;!?)%",(int)m):!strstr(no,one))break;p=q;}
+  k=(size_t)(p-s);if(!*p||(c!=0x300C&&c!=0x300E&&c!=0x3010))return k;}}
+/* the next line of a text, at most w wide; `s` goes on to the one after */
+static void wrap_line(const char **s,int w,int f,char *line,size_t cap){
+ size_t n=0,cut=0;
+ for(;;){size_t k=wrap_next(*s,n);if(k>=cap)k=cap-1;
+  memcpy(line,*s,k);line[k]=0;if(textwidth(line,f)>w&&cut)break;cut=k;if(!(*s)[k]||k==cap-1)break;n=k+((*s)[k]==' ');if(!(*s)[n])break;}
+ memcpy(line,*s,cut);line[cut]=0;*s+=cut;while(**s==' ')(*s)++;}
 static unsigned text_alpha=255; /* (the opening fades its texts) */
-static void glyph_draw(int f,unsigned idx,int px,int py,int limit,uint32_t color){const UiFont *u=&ui_font[f];
- const unsigned char *g=glyphs[f]+(size_t)idx*u->w*u->h;px-=u->left;
+static void glyph_draw(int f,unsigned idx,int px,int py,int limit,uint32_t color){int ja=idx>=GLYPH_COUNT;const UiFont *u=ja?&ja_font[f]:&ui_font[f];if(ja)idx-=GLYPH_COUNT;
+ const unsigned char *g=(ja?ja_glyphs:glyphs)[f]+(size_t)idx*u->w*u->h;px-=u->left;
  for(int j=0;j<u->h;j++)for(int i=0;i<u->w&&px+i<limit;i++)if(g[j*u->w+i])pixel_hd(px+i,py+j,color,g[j*u->w+i]*text_alpha/255);}
 /* `y` is the middle of the capitals. A text that does not fit ends in "..." */
-static void text(int x,int y,int maxw,const char *s,int f,uint32_t color){const unsigned char *adv=ui_font[f].adv;int px=sp(x),py=(int)(sp(y)-ui_font[f].middle+.5f),limit=sp(x+maxw),cut=0;
- if(textwidth(s,f)>maxw){const char *dot=".";cut=limit-3*adv[glyph_index(&dot)];if(cut<=px)cut=0;}
- while(*s){if(cut){const char *next=s;if(px+adv[glyph_index(&next)]>cut){s="...";cut=0;}}unsigned idx=glyph_index(&s);int step=adv[idx];if(px+step>limit+1)break;glyph_draw(f,idx,px,py,limit+step,color);px+=step;}}
+static void text(int x,int y,int maxw,const char *s,int f,uint32_t color){int px=sp(x),py=(int)(sp(y)-ui_font[f].middle+.5f),limit=sp(x+maxw),cut=0;
+ if(textwidth(s,f)>maxw){const char *dot=".";cut=limit-3*glyph_adv(f,glyph_index(&dot));if(cut<=px)cut=0;}
+ while(*s){if(cut){const char *next=s;if(px+glyph_adv(f,glyph_index(&next))>cut){s="...";cut=0;}}unsigned idx=glyph_index(&s);int step=glyph_adv(f,idx);if(px+step>limit+1)break;glyph_draw(f,idx,px,py,limit+step,color);px+=step;}}
 static void text_right(int x,int y,int maxw,const char *s,int f,uint32_t color){int w=textwidth(s,f);if(w>maxw)w=maxw;text(x-w,y,w,s,f,color);}
 static void text_mid(int x,int y,int w,const char *s,int f,uint32_t color){int n=textwidth(s,f);if(n>w)n=w;text(x+(w-n)/2,y,n,s,f,color);}
 /* a small line icon (24 x 24), or a big one (64 x 64) */
@@ -1197,6 +1218,7 @@ static void select_archive(int i);static void archives_read(void);static void ch
 static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
+ if(lg_open){bar_add(T("A Choose"),A);return;}
  if(dm==DM_RUN){bar_add(T("B Cancel"),B);return;}
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
  if(fold_on&&fold_pick){if(pk==PK_WAIT)return;if(pk!=PK_FAIL&&(pk||fold_n))bar_add(pk||!fold_names[fold_pos].dir?T("A Choose"):T("A Open"),A);bar_add(pk==PK_FAIL?T("B Close"):!pk&&fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
@@ -1321,7 +1343,7 @@ static void draw_integrity(void){
 static void draw_settings(void){
  char v[256];heading(T("Settings"),T("Language, background and library"));
  const char *name[SET_N]={T("Language"),T("Background"),T("Library"),T("Animations"),T("Draw with the GPU"),T("NUPlay in the HOME menu"),T("Copy of the NAND")};
- const char *value[SET_N]={ui_lang==LANG_ES?"Español":"English",sky_move?T("Moving aurora"):T("Still aurora"),grid?T("Covers"):T("List"),motion?T("Yes"):T("No"),want_gpu?T("Yes"):T("No"),hi_state==HI_ADDED?T("Added"):hi_state==HI_WAITING?T("Unfinished"):T("Not added"),""};
+ const char *value[SET_N]={lang_name[ui_lang],sky_move?T("Moving aurora"):T("Still aurora"),grid?T("Covers"):T("List"),motion?T("Yes"):T("No"),want_gpu?T("Yes"):T("No"),hi_state==HI_ADDED?T("Added"):hi_state==HI_WAITING?T("Unfinished"):T("Not added"),""};
  const char *note[SET_N]={T("Press A to change the language"),T("The northern lights behind the screens. They move with the GPU."),T("Switch between layouts"),T("The opening, and screen changes with the GPU"),using_gpu?T("In use now: the GPU. A change applies on the next start."):T("Not in use now. A change applies on the next start."),hi_state==HI_ADDED?T("Press A to remove its icon"):hi_state==HI_WAITING?T("Press A to finish, once the console was restarted"):T("Press A to add its icon and open it without hbmenu"),T("The console's memory, kept on the SD card. It is only read.")};
  for(int i=0;i<SET_N;i++){int y=SET_Y+i*SET_STEP,on=content_focus&&i==set_pos;
   if(on)soft(LEFT-20,y,880,SET_H,14,1);
@@ -1335,6 +1357,7 @@ static void draw_homebrew(void){
  text(LEFT,600,WIDE,hb.count?hbstate:"No NROs in homebrew/",F_TEXT,MUTED);
 }
 #include "media.h"
+#include "lang_pick.h"
 static void draw(void){
  frame_draw();
  if(fold_on)draw_folders();
@@ -1354,6 +1377,7 @@ static void draw(void){
  if(hi)hi_draw();
  if(nb)nb_draw();
  if(mem)mem_draw();
+ if(lg_open)lg_draw();
  bar_for();bar_draw();
 }
 #ifdef UI_PREVIEW
@@ -1366,32 +1390,43 @@ static unsigned char *unpack(const unsigned char *runs,size_t len,size_t size){
  return p;}
 static int graphics_init(void){
  screen=malloc((size_t)W*H*4);bg=malloc((size_t)W*H*4);if(!screen||!bg)return 0;
- for(int f=0;f<FONTS;f++)if(!(glyphs[f]=unpack(ui_font[f].rle,ui_font[f].len,(size_t)GLYPH_COUNT*ui_font[f].w*ui_font[f].h)))return 0;
+ for(int f=0;f<FONTS;f++)if(!(glyphs[f]=unpack(ui_font[f].rle,ui_font[f].len,(size_t)GLYPH_COUNT*ui_font[f].w*ui_font[f].h))||!(ja_glyphs[f]=unpack(ja_font[f].rle,ja_font[f].len,(size_t)JA_COUNT*ja_font[f].w*ja_font[f].h)))return 0;
  icons[0]=unpack(ui_icons_rle,sizeof(ui_icons_rle),ICONS*ICON*ICON);icons[1]=unpack(ui_icons_big_rle,sizeof(ui_icons_big_rle),ICONS*ICON_BIG*ICON_BIG);
  wordmark_px=unpack(ui_wordmark_rle,sizeof(ui_wordmark_rle),WORDMARK_W*WORDMARK_H);
  sky_from=now();
  return icons[0]&&icons[1]&&wordmark_px;}
-static void graphics_free(void){art_clear();free(screen);free(bg);for(int i=0;i<FONTS;i++)free(glyphs[i]);free(icons[0]);free(icons[1]);free(wordmark_px);}
+static void graphics_free(void){art_clear();free(screen);free(bg);for(int i=0;i<FONTS;i++){free(glyphs[i]);free(ja_glyphs[i]);}free(icons[0]);free(icons[1]);free(wordmark_px);}
 #ifndef UI_PREVIEW
 static Framebuffer fb;
 static int fb_width=W,fb_height=H;
 /* rename() does not replace a file on the console: the old one is removed first. A save cut in between leaves settings.tmp whole,
  * and it is read instead. */
 static void input_log(const char *kind,uint64_t k,int x,int y);
+static int lang_known;  /* (the settings say a language: else the one marked first is the console's) */
 static void prefs_load(void){
  FILE *f=fopen(ROOT "/settings.cfg","r");if(!f)f=fopen(ROOT "/settings.tmp","r");if(!f)return;
- int a,b,c,d,e,g=1,n=fscanf(f,"%d %d %d %d %d %d",&a,&b,&c,&d,&e,&g);
+ int a,b,c,d,e,g=1,h=0,n=fscanf(f,"%d %d %d %d %d %d %d",&a,&b,&c,&d,&e,&g,&h);
  if(n>=3){grid=!!a;want_gpu=!!c;}
  if(n>=5)motion=!!b;  /* (older files: from before the opening, and changes to them were lost; animations start on) */
- if(n>=4&&d>=0&&d<LANGS)ui_lang=d;
+ if(n>=4&&d>=0&&d<lang_count()){ui_lang=d;lang_known=1;}
+ if(n>=7)lang_asked=!!h;
  if(n>=6)sky_move=!!g;
  fclose(f);
 }
 static void prefs_save(void){
  FILE *f=fopen(ROOT "/settings.tmp","w");int ok=0;
- if(f){ok=fprintf(f,"%d %d %d %d 1 %d\n",grid,motion,want_gpu,ui_lang,sky_move)>0;if(fclose(f))ok=0;}
+ if(f){ok=fprintf(f,"%d %d %d %d 1 %d %d\n",grid,motion,want_gpu,ui_lang,sky_move,lang_asked)>0;if(fclose(f))ok=0;}
  if(ok){remove(ROOT "/settings.cfg");ok=!rename(ROOT "/settings.tmp",ROOT "/settings.cfg");}
  input_log(ok?"settings saved":"settings NOT saved",0,motion,ui_lang);
+}
+/* the first time: the language is asked, with the console's own marked unless the settings had one */
+static __attribute__((unused)) void lg_first(void){
+ lg_open=!lang_asked;if(lang_known||lang_asked)return;
+#ifndef HOST_TEST
+ u64 code=0;if(R_FAILED(setInitialize()))return;
+ if(R_SUCCEEDED(setGetSystemLanguage(&code))){char name[9]="";memcpy(name,&code,8);ui_lang=lang_of(name);}
+ setExit();
+#endif
 }
 static FILE *inputfile;
 static int touch_press(int *x,int *y){
@@ -1419,7 +1454,11 @@ static int run_launch_loader(void){
  char argv[1200];GameCfg c;int cfg=game_cfg(run_home,run_game.home_hex,&c,1);uint64_t old=game_old_files(run_home,1);
  FILE *rl=fopen(ROOT "/run.log","a");
  if(rl){time_t t=time(NULL);fprintf(rl,"[%lld] game archive=%s folder=%s game.cfg=%s mine=[%s] known=[%s]%s\n",(long long)t,files[selected],run_game.home_hex,cfg?"ok":"NOT WRITTEN",c.mine,c.known,old?" (0.31's map and cache removed)":"");}
- /* For this update the embedded loader has the verified startup memory correction. A saved\n  * previous-loader preference must not route it back to an older, unpatched loader. The runtime\n  * still validates the display version, main/SDK build IDs and instruction signatures. */\n const int mk8_fixed=run_game.title==UINT64_C(0x0400152000022000)&&run_game.version==UINT32_C(1507328);\n const char *loader=!mk8_fixed&&nd_old(files[selected])&&hb_valid(LOADER_NRO)?LOADER_NRO:ND_NRO;
+ /* For this update the embedded loader has the verified startup memory correction. A saved
+  * previous-loader preference must not route it back to an older, unpatched loader. The runtime
+  * still validates the display version, main/SDK build IDs and instruction signatures. */
+ const int mk8_fixed=run_game.title==UINT64_C(0x0400152000022000)&&run_game.version==UINT32_C(1507328);
+ const char *loader=!mk8_fixed&&nd_old(files[selected])&&hb_valid(LOADER_NRO)?LOADER_NRO:ND_NRO;
  if(!strcmp(loader,ND_NRO)){mkdir(ND_DIR,0777);if(!nd_program()){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The SD card can't be written.");dirty=1;return 0;}}
  if(!game_args(argv,sizeof(argv),loader,run_nup,ROOT "/NUPlay.nro",c.room)){if(rl)fclose(rl);snprintf(run_msg,sizeof(run_msg),"The launch line is too long (a shorter file name?)");dirty=1;return 0;}
  Result r=envSetNextLoad(loader,argv);
@@ -1761,7 +1800,7 @@ static int pop_keys(uint64_t k,int dx,int dy){
 static void setting_change(int row){
  if(row==SET_HOME){hi_open();return;}
  if(row==SET_NAND){nb_open_ui();return;}
- if(row==SET_LANG)ui_lang=(ui_lang+1)%LANGS;
+ if(row==SET_LANG)ui_lang=(ui_lang+1)%lang_count();
  else if(row==SET_SKY){sky_base=sky_time();sky_from=now();sky_move=!sky_move;}  /* (it stops, or goes on, where it is) */
  else if(row==SET_LAYOUT)grid=!grid;
  else if(row==SET_MOTION)motion=!motion;
@@ -1773,6 +1812,7 @@ static int touch_in(int x,int y,int left,int top,int w,int h){return x>=left&&x<
 static int touch_grid(int x,int y,int cols,int step_x,int top,int step_y,int side){
  x-=LEFT;y-=top;int c=(x+10)/step_x,r=(y+10)/step_y;return x>=-10&&y>=-10&&c<cols&&r<2&&x-c*step_x<side+10&&y-r*step_y<side+42?r*cols+c:-1;}
 static uint64_t touch_action(int x,int y){
+ if(lg_open)return lg_touch(x,y);
  if(cov)return cov_touch(x,y);
  if(hi)return hi_touch(x,y);
  if(nb)return nb_touch(x,y);
@@ -1844,7 +1884,7 @@ int main(void){
  nuplay_ensure_dir(GAMES_DIR);
  nuplay_ensure_dir(EMU_ROOT);
  nuplay_ensure_dir(ROOT "/emulators");
-mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);mkdir(MEDIA_DIR,0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();fold_load();
+mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);mkdir(MEDIA_DIR,0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();fold_load();lg_first();
  {char m[200];if(ns1_put_back_due()&&ns1_handoff(NULL,m,sizeof(m)))return 0;}  /* (what the last Switch game's start moved: put back first) */
  closing_watch();
  logfile=fopen(ROOT "/loader.log","w");inputfile=fopen(ROOT "/input.log","w");report(AURORA_NAME " v" AURORA_VERSION "\n");
@@ -1891,6 +1931,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
   if((k&HidNpadButton_Plus)&&fop!=FOP_RUN&&dm!=DM_RUN&&nb!=NB_RUN&&nb!=NB_LOOK){closing_self=hi_from_icon();input_log(closing_self?"exit: to HOME":"exit: to the loader",0,0,0);break;}
+  if(lg_open){lg_keys(k,(k&down)?1:(k&up)?-1:0);if(!lg_open)input_log("language chosen",0,ui_lang,0);k=0;}
   if(mem){if(mem_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
   if(hi){if(hi_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
   if(nb){nb_keys(k,(k&down)?1:(k&up)?-1:0);nb_tick();k=0;}

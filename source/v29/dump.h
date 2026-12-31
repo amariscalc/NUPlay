@@ -281,10 +281,7 @@ static void dm_cancel(void){dm_log("stopped by the player");dm_stop(DM_OFF);dm_e
 #define DM_Y 150
 #define DM_BOX 256
 static int dm_text(int y,const char *s,int font,uint32_t color,int most){
- while(*s&&most--){char line[300];size_t n=0,cut=0;
-  for(;;){size_t k=n;while(s[k]&&s[k]!=' ')k++;if(k>=sizeof(line))k=sizeof(line)-1;
-   memcpy(line,s,k);line[k]=0;if(textwidth(line,font)>DM_W&&cut)break;cut=k;if(!s[k]||k==sizeof(line)-1)break;n=k+1;}
-  memcpy(line,s,cut);line[cut]=0;text(DM_X,y,DM_W,line,font,color);y+=font==F_HEAD?36:26;s+=cut;while(*s==' ')s++;}
+ while(*s&&most--){char line[300];wrap_line(&s,DM_W,font,line,sizeof(line));text(DM_X,y,DM_W,line,font,color);y+=font==F_HEAD?36:26;}
  return y;}
 static void dm_row(int y,const char *name,const char *value,uint32_t color){text(DM_X,y,250,name,F_BODY,MUTED);text_right(RIGHT,y,300,value,F_BOLD,color);}
 static void draw_dump(void){
