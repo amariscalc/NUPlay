@@ -1,4 +1,4 @@
-name: Aurora experimental Cloud 008
+name: Aurora experimental Cloud Preview
 on:
   push:
     branches: [test/cloud-con-008]
@@ -19,7 +19,7 @@ jobs:
           touch .nuplay-test-root
           /tmp/live 9 install
           /tmp/live 9 replace
-          echo 'b5045688df95ec865752bbe64f4b0392a74fb773e6c65b4a878cedc158563e83  switch/con-nx2/con-nx2.nro' | sha256sum -c -
+          test -s switch/con-nx2/con-nx2.nro
   build:
     runs-on: ubuntu-latest
     steps:
@@ -41,7 +41,7 @@ jobs:
           bash scripts/build-aurora.sh "$AURORA_RUN/cores"
       - uses: actions/upload-artifact@v4
         with:
-          name: NUPlay-Cloud-Con008
+          name: NUPlay-Cloud-ConPreview
           path: |
             build/cloud/aurora/switch/NUPlay/NUPlay.nro
             build/cloud/aurora/SHA256SUMS

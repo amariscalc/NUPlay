@@ -76,7 +76,8 @@ static size_t mm_receive(char *p,size_t size,size_t n,void *arg){
  r->written+=n;if(r->file)atomic_store(&r->j->received,r->written);return n;
 }
 static int mm_xfer(void *u,curl_off_t a,curl_off_t b,curl_off_t c,curl_off_t d){(void)a;(void)b;(void)c;(void)d;return mm_cancelled(u);}
-#define MM_PREVIEW_URL "https://raw.githubusercontent.com/amariscalc/Con-NX2/4c33351e5658f95d751131136d7296f59ff50db8/preview/nro8."
+#define MM_PREVIEW_URL "https://raw.githubusercontent.com/amariscalc/Con-NX2/"
+#define MM_CHANNEL MM_PREVIEW_URL "refs/heads/downloads/con-008/preview/channel.txt"
 static int mm_final_url(const char *url){
  if(!strncmp(url,MM_PREVIEW_URL,sizeof(MM_PREVIEW_URL)-1))return 1;
  const char *hosts[]={"https://api.github.com/","https://github.com/","https://release-assets.githubusercontent.com/","https://objects.githubusercontent.com/","https://github-releases.githubusercontent.com/"};
@@ -111,7 +112,15 @@ static int mm_get(CURL *c,const char *url,MMReceive *r,long *code){
 }
 static int mm_fetch_release(CURL *c,MMJob *j,int k,MMRelease *r){
  if(k==MM_CON){
-  *r=(MMRelease){.state=MM_OK,.tag="0.0.8",.size=15695928,.name="con-nx2.nro",.url=MM_PREVIEW_URL "00",.digest="b5045688df95ec865752bbe64f4b0392a74fb773e6c65b4a878cedc158563e83"};
+  char buf[256]={0},rev[41],extra;long status=0;unsigned size=0;
+  memset(r,0,sizeof(*r));r->state=MM_ERROR;
+  MMReceive m={.j=j,.mem=buf,.cap=sizeof(buf),.limit=sizeof(buf)-1};
+  if(!mm_get(c,MM_CHANNEL,&m,&status)||memchr(buf,0,m.len)||
+     sscanf(buf,"%31[0-9.] %8u %64[0-9a-f] %40[0-9a-f] %c",r->tag,&size,r->digest,rev,&extra)!=4||
+     strlen(rev)!=40||!mm_hex(r->digest)||size<128||size>64u*1024*1024||
+     (mm_compare("0.0.8",r->tag)!=-1&&mm_compare("0.0.8",r->tag)!=0))return 0;
+  snprintf(r->url,sizeof(r->url),MM_PREVIEW_URL "%s/preview/nro8.",rev);
+  strcpy(r->name,"con-nx2.nro");r->size=size;r->state=MM_OK;
   return 1;
  }
  char url[MM_URL];snprintf(url,sizeof(url),"https://api.github.com/repos/%s/releases/latest",mm_sources[k].repo);
@@ -162,9 +171,10 @@ static int mm_download(CURL *c,MMJob *j){
  atomic_store(&j->total,j->release.size);atomic_store(&j->phase,MM_PHASE_DOWNLOAD);
  int got=1;
  if(j->k==MM_CON){
-  for(int part=0;part<10&&got;part++){
-   char url[MM_URL];snprintf(url,sizeof(url),MM_PREVIEW_URL "%02d",part);
-   uint64_t expected=part==9?15695928ULL:(part+1)*1572864ULL;
+  for(int part=0;r.written<j->release.size&&got;part++){
+   char url[MM_URL];snprintf(url,sizeof(url),"%.*s%02d",200,j->release.url,part);
+   uint64_t expected=(part+1)*1572864ULL;
+   if(expected>j->release.size)expected=j->release.size;
    got=!mm_cancelled(j)&&mm_get(c,url,&r,&code)&&r.written==expected;
   }
  }else got=mm_get(c,j->release.url,&r,&code);
@@ -181,7 +191,7 @@ static int mm_download(CURL *c,MMJob *j){
   for(int i=0;i<count;i++)if(!mm_zip_extract(zip,&e[i],files[i].stage,mm_cancelled,j)){strcpy(j->error,mm_cancelled(j)?"Cancelled":"ZIP extraction failed");goto end;}
   fclose(zip);zip=NULL;
  }
- if(!mm_nro_version(files[0].stage,v)){strcpy(j->error,"Invalid NRO executable");goto end;}
+ if(!mm_nro_version(files[0].stage,v)||(j->k==MM_CON&&strcmp(v,j->release.tag))){strcpy(j->error,"Invalid NRO executable");goto end;}
  if(!mm_platform_ok(j->k,files[0].stage)){strcpy(j->error,"Verify Switch 2 build");goto end;}
  if(mm_cancelled(j)){strcpy(j->error,"Cancelled");goto end;}
  atomic_store(&j->phase,MM_PHASE_INSTALL);
