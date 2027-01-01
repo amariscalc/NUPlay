@@ -1468,6 +1468,15 @@ static void xfer_stop(void);
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
 static char hb_query_path[600];
 static HbSources hb_sources;
+static int hb_auto_started,hb_auto_active,hb_auto_index,hb_auto_updates,hb_auto_job;
+static HbLibrary hb_auto_library;
+static void hb_auto_tick(void){
+ if(!hb_auto_started){hb_auto_started=1;hb_library_load(&hb_auto_library,ROOT "/homebrew-library.txt");hb_sources_load(&hb_sources,ROOT "/homebrew-sources.txt");hb_auto_active=1;}
+ if(!hb_auto_active||hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||hb_candidate_mode||hb_update_prompt||hb_remove_prompt)return;
+ while(hb_auto_index<hb_auto_library.count){const char *p=hb_auto_library.paths[hb_auto_index++];int i=hb_source_find(&hb_sources,p);if(i<0||!hb_valid(p))continue;
+ if(hb_job_start(HB_JOB_CHECK,NULL,&hb_sources.entries[i].upstream)){snprintf(hb_query_path,sizeof(hb_query_path),"%s",p);hb_auto_job=1;return;}}
+ hb_auto_active=0;if(hb_auto_updates){snprintf(hbstate,sizeof(hbstate),"%s: %d",T("Homebrew updates available"),hb_auto_updates);dirty=1;}
+}
 static void hb_draw_candidates(void){
  heading(T("Choose repository"),T("Confirm the original project"));int base=hb_candidate_pos/7*7;
  for(int i=base;i<hb_job.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hb_candidate_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+28,WIDE,hb_job.candidates[i].repo,F_BODY,WHITE);}
@@ -1489,6 +1498,7 @@ static void hb_search_selected(void){
 }
 static void hb_poll(void){if(!hb_job_ready())return;
  int mode=hb_job.mode;hb_job_finish();
+ if(hb_auto_job){hb_auto_job=0;char v[MM_VERSION]={0};mm_local_version(hb_query_path,v);if(hb_job.success&&hb_job.release.state==MM_OK&&mm_compare(v,hb_job.release.tag)==-1)hb_auto_updates++;return;}
  if(mode==HB_JOB_INSTALL){snprintf(hbstate,sizeof(hbstate),"%s",hb_job.success?T("Homebrew updated"):T("Installation failed"));dirty=1;return;}
  if(mode==HB_JOB_CHECK){char v[MM_VERSION]={0};mm_local_version(hb_query_path,v);int cmp=mm_compare(v,hb_job.release.tag);
  if(!hb_job.success||hb_job.release.state!=MM_OK)snprintf(hbstate,sizeof(hbstate),"%s",T("No compatible release found"));
@@ -2083,7 +2093,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(xfer.on){  /* on the other screens it is drawn again only when its line in the sidebar changes */
    static int drawn;ftp_poll(&xfer,xfer.busy?0.04:0.004);int line=xfer.busy?2:xfer.cfd>=0;
    if(line!=drawn||(tab==TRANSFER_TAB&&now()-xfer_drawn>0.25)){drawn=line;dirty=1;xfer_drawn=now();}}
-  mtp_poll();clock_poll();media_tick();hb_poll();
+  mtp_poll();clock_poll();media_tick();hb_poll();hb_auto_tick();
   if(tab==TRANSFER_TAB&&xfer_mode==1&&(mtp_state!=mtp_drawn||mtp_link!=mtp_link_drawn))dirty=1;
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
 
