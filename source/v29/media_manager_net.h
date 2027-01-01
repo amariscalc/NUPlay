@@ -8,7 +8,7 @@ enum {MM_IDLE,MM_CHECK,MM_DOWNLOAD};
 enum {MM_PHASE_NETWORK,MM_PHASE_DOWNLOAD,MM_PHASE_VERIFY,MM_PHASE_EXTRACT,MM_PHASE_INSTALL};
 typedef struct {
  int mode,k,mask,success,warning; MMRelease release,results[MM_COUNT];
- char target[MM_PATH],error[160]; uint64_t expected_size; long long expected_time; int had;
+ char target[MM_PATH],error[160],external_nro[256]; uint64_t expected_size; long long expected_time; int had;
  atomic_int stop,done,phase,checked;
  atomic_uint_fast64_t received,total;
 } MMJob;
@@ -33,7 +33,7 @@ static int mm_file(MMFile *f,const char *target){
  * Marking a transaction committed is a rename. A pending transaction rolls back, a committed one
  * just cleans staging and backup files. User settings are never among the managed paths. */
 static int mm_recover(const char *target,int k){
- char pending[MM_PATH],committed[MM_PATH],resource[MM_PATH];MMFile files[2];int count=mm_sources[k].companion?2:1,mask=0;
+ char pending[MM_PATH],committed[MM_PATH],resource[MM_PATH];MMFile files[2];int count=k>=0&&k<MM_COUNT&&mm_sources[k].companion?2:1,mask=0;
  if(!mm_file(&files[0],target)||!mm_path_suffix(pending,sizeof(pending),target,".nuplay-txn")||!mm_path_suffix(committed,sizeof(committed),target,".nuplay-committed"))return 0;
  if(count==2&&(!mm_resource(target,resource)||!mm_file(&files[1],resource)))return 0;
  int complete=mm_exists(committed);const char *marker=complete?committed:pending;FILE *f=fopen(marker,"r");
@@ -140,7 +140,9 @@ static int mm_manifest(CURL *c,MMJob *j,char out[65]){
 }
 static int mm_download(CURL *c,MMJob *j){
  MMFile files[2];char resource[MM_PATH],package[MM_PATH],hash[65],actual[65],v[MM_VERSION];unsigned char digest[32];
- int count=mm_sources[j->k].companion?2:1,ok=0;FILE *f=NULL,*zip=NULL;
+ int external=j->k==-1;
+ if((!external&&(j->k<0||j->k>=MM_COUNT))||(external&&(!mm_safe_value(j->external_nro)||!mm_suffix(j->external_nro,".nro")))){strcpy(j->error,"Invalid installation source");return 0;}
+ int count=!external&&mm_sources[j->k].companion?2:1,ok=0;FILE *f=NULL,*zip=NULL;
  package[0]=0;
  if(!mm_file(&files[0],j->target)||!mm_parent(j->target)||(count==2&&(!mm_resource(j->target,resource)||!mm_file(&files[1],resource)))){strcpy(j->error,"Cannot prepare installation");return 0;}
  struct stat existing;int had=mm_regular(j->target,&existing);
@@ -162,13 +164,13 @@ static int mm_download(CURL *c,MMJob *j){
  if(mm_cancelled(j)){strcpy(j->error,"Cancelled");goto end;}
  if(j->release.zip){
   atomic_store(&j->phase,MM_PHASE_EXTRACT);zip=fopen(package,"rb");MMZipEntry e[2];
-  if(!zip||!mm_zip_find(zip,j->k,e)){strcpy(j->error,"Unsupported or unsafe ZIP package");goto end;}
+  if(!zip||!mm_zip_find_named(zip,j->k,external?j->external_nro:NULL,e)){strcpy(j->error,"Unsupported or unsafe ZIP package");goto end;}
   if(!mm_room((uint64_t)e[0].size+e[1].size+1024*1024)){strcpy(j->error,"Not enough space on the SD card");goto end;}
   for(int i=0;i<count;i++)if(!mm_zip_extract(zip,&e[i],files[i].stage,mm_cancelled,j)){strcpy(j->error,mm_cancelled(j)?"Cancelled":"ZIP extraction failed");goto end;}
   fclose(zip);zip=NULL;
  }
  if(!mm_nro_version(files[0].stage,v)){strcpy(j->error,"Invalid NRO executable");goto end;}
- if(!mm_platform_ok(j->k,files[0].stage)){strcpy(j->error,"Verify Switch 2 build");goto end;}
+ if(!(external?mm_switch2_nro(files[0].stage):mm_platform_ok(j->k,files[0].stage))){strcpy(j->error,"Verify Switch 2 build");goto end;}
  if(mm_cancelled(j)){strcpy(j->error,"Cancelled");goto end;}
  atomic_store(&j->phase,MM_PHASE_INSTALL);
  if(!mm_commit(j,files,count)){strcpy(j->error,"Installation failed; check multimedia.log");goto end;}
