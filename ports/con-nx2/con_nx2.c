@@ -122,6 +122,7 @@ int con_nx2_controller(ConNx2 *b,const ConControllerState *s) {
     if (!b || !s || !b->session) return CON_ERR_INVALID_ARGUMENT;
     return con_session_set_controller_state(b->session,s);
 }
+void con_nx2_need_keyframe(ConNx2 *b) { if (b) atomic_store(&b->need_idr,1); }
 int con_nx2_pump(ConNx2 *b) {
     if (!b || !b->session) return CON_ERR_NOT_READY;
     if (atomic_load(&b->state)!=CNX2_CONNECTED) return CON_ERR_NOT_READY;

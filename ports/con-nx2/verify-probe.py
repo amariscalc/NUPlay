@@ -31,6 +31,6 @@ nacp, size = struct.unpack_from("<QQ", b, end+24)
 if nacp < 40 or size < 0x3070 or end+nacp+size > len(b):
     raise SystemExit("Invalid NACP")
 version = b[end+nacp+0x3060:end+nacp+0x3070].split(b"\0", 1)[0]
-if version != b"0.0.1":
+if version != (sys.argv[2] if len(sys.argv) > 2 else "0.0.1").encode():
     raise SystemExit("Unexpected diagnostic version")
 print(f"{p.name}: {len(b)} bytes, Switch 2 OUN0, NACP {version.decode()}, SHA-256 {hashlib.sha256(b).hexdigest()}")

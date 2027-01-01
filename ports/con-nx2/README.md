@@ -19,9 +19,9 @@ A compatible Con engine, built with its Opus support, is required.
   16 × 32 KiB. These are experimental host defaults, not hardware measurements.
 - The application consumes encoded H.264/H.265 via the video queue and PCM
   via the audio queue, and forwards `ConControllerState` to the engine.
-  No decoder, GPU presentation, audio output, haptics, keyboard, timing or
-  UI backend is implemented yet. Decoder policy must respect parameter sets,
-  decode-only frames, codec/profile changes and resynchronisation.
+  The experimental software decoder, framebuffer, PCM output and basic
+  pad mapping are implemented below; integrated streaming, haptics, keyboard,
+  GPU acceleration and timing are not yet validated.
 - The owner calls start/pump/input/read/stop from a single application thread,
   never from callbacks. A reset requires stopping the upstream engine first.
   The runtime ABI guard rejects other ABI versions.
@@ -126,12 +126,47 @@ The diagnostic shows progress and records `/switch/con-nx2-diagnostic/probe.log`
 It checks the monotonic clock, a local Opus encode/decode round trip of
 silence, rejection of an incomplete session configuration and the Rust
 worker lifecycle against a **loopback-only UDP sink**; it never logs in
-or contacts a remote service. Press PLUS to exit. None of these
-on-console checks has yet run on Switch 2 hardware. Mock adapter and
-shim host tests pass; the 64 ABI matches and successful ELF/NRO link
-are static checks, not runtime proof.
+or contacts a remote service. Press PLUS to exit. The user supplied `probe(9).log` from Switch 2: monotonic clock PASS,
+Opus round trip PASS, incomplete session rejected, local UDP worker
+lifecycle PASS. This is hardware validation of the local test only.
 
-Next: execute the diagnostic on hardware and inspect its log, implement
-native video decode/presentation and PCM playback, then independently
-port Con's Swift/Foundation cloud and authentication modules with
-official user authorisation. No PS Plus streaming is available yet.
+## Media pipeline / independent diagnostic 0.0.2
+
+- `con_media.c`: FFmpeg H.264 and HEVC software decoding, Annex-B complete
+  access units, cached parameter sets, keyframe gating, decode-only timestamps,
+  bounded 1080p SDR frames and RGBA conversion. HDR is explicitly unsupported.
+- `con_output_nx2.c`: libounce linear 1280x720 framebuffer, aspect-fit CPU
+  scaling, four bounded audout buffers, stereo PCM conversion and basic HID
+  mapping. Digital triggers only, no touch/haptics/gyro; no A/V clock yet.
+- `con_player_nx2.c`: owner-thread integration of the Con queues, decoder,
+  presentation, controller forwarding, and keyframe recovery. Audio may
+  drop on backpressure; performance and sync are unmeasured. Compiled for
+  Cortex-A78C, but not linked to Rust or exercised as a full player yet.
+
+Host test with FFmpeg 7.1.6 and the real pinned header: generated H.264/HEVC
+patterns, parameter sets, non-keyframe gating, decode-only, RGBA and PCM PASS.
+The media diagnostic links with actual devkitPro Switch portlibs FFmpeg 7.1
+(libavcodec 61, libavutil 59, libswscale 8), libdav1d and zlib, and
+libounce. These libraries are reused rather than reimplemented.
+The independent ELF links with no undefined symbols; NRO 0.0.2 has OUN0
+platform 2/version 1, 12,595,256 bytes in this build. No hardware run yet.
+
+Build with the SDK, Switch portlibs, generated upstream ABI header, host
+FFmpeg (libx264/libx265 encoders), Python and tools:
+
+```sh
+python3 tests/test_con_media.py
+sh ports/con-nx2/build-media-probe.sh /path/to/generated-header /path/to/new-media-build
+```
+
+Copy the resulting NRO into `/switch/con-nx2-media/`. The diagnostic
+shows an H.264 pattern, then an HEVC pattern; A toggles the two and checks
+Circle mapping. PLUS exits. It submits silent PCM and checks the audout
+played-sample counter. Collect `/switch/con-nx2-media/media.log`.
+It contains no Rust engine, credentials, login or remote streaming.
+Use the prior probe separately for Rust/Opus/UDP.
+
+Next: hardware media diagnostic, combined real-engine link and player
+loopback test, A/V latency and accelerated presentation investigation,
+then user-authorised cloud account/session integration. No PS Plus streaming
+is available yet. No diagnostic is registered in the NUPlay downloader.

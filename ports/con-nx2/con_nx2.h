@@ -33,6 +33,7 @@ ConNx2 *con_nx2_create(void);
 int con_nx2_start(ConNx2 *, const ConCloudConfig *);
 int con_nx2_controller(ConNx2 *, const ConControllerState *);
 int con_nx2_pump(ConNx2 *);
+void con_nx2_need_keyframe(ConNx2 *);
 ConNx2Status con_nx2_status(const ConNx2 *);
 /* Return 1 copied, 0 empty, -1 destination too small (entry stays queued).
  * Video capacity is bytes, audio capacity is int16_t samples. */
