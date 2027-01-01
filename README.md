@@ -79,7 +79,7 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
 | Dump game | <kbd>A</kbd> Dump · <kbd>B</kbd> Cancel while it dumps |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
-| Settings | Up / down and <kbd>A</kbd> Language (Spanish, English or Japanese; asked the first time NUPlay opens), covers or list, animations (the opening too, which any button skips), renderer and [NUPlay's icon on the HOME menu](home-icon/README.md) · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
+| Settings | Up / down and <kbd>A</kbd> Language (Spanish, English, Japanese or French; asked the first time NUPlay opens), covers or list, animations (the opening too, which any button skips), renderer and [NUPlay's icon on the HOME menu](home-icon/README.md) · <kbd>X</kbd> Animations · <kbd>Y</kbd> Change renderer on next launch |
 
 ## Multimedia
 

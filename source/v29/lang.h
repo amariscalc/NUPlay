@@ -4,9 +4,10 @@
 #define NUPLAY_LANG_H
 #include <inttypes.h>
 #include "lang_ja.h"
+#include "lang_fr.h"
 #include <string.h>
-enum {LANG_ES,LANG_EN,LANG_JA,LANGS};  /* (their numbers are in settings.cfg: a new one goes last) */
-static const char *const lang_name[LANGS]={"Español","English","日本語"};
+enum {LANG_ES,LANG_EN,LANG_JA,LANG_FR,LANGS};  /* (their numbers are in settings.cfg: a new one goes last) */
+static const char *const lang_name[LANGS]={"Español","English","日本語","Français"};
 static int ui_lang=LANG_ES;
 static const char *const lang_es[][2]={
  {"Settings","Ajustes"},
@@ -654,12 +655,14 @@ static const char *const lang_es[][2]={
 };
 /* the languages there are texts for */
 static __attribute__((unused)) int lang_count(void){return lang_ja[0][0]?LANGS:LANG_JA;}
-/* the one of a console's code: "es-419", "ja", "en-GB"... */
+/* the one of a console's code: "es-419", "ja", "fr-CA", "en-GB"... */
 static __attribute__((unused)) int lang_of(const char *code){
  if(!strncmp(code,"es",2))return LANG_ES;
+ if(!strncmp(code,"fr",2)&&lang_count()>LANG_FR)return LANG_FR;
  return !strncmp(code,"ja",2)&&lang_count()>LANG_JA?LANG_JA:LANG_EN;}
 static __attribute__((unused)) const char *T(const char *en){
- const char *const (*list)[2]=ui_lang==LANG_ES?lang_es:lang_ja;size_t n=ui_lang==LANG_ES?sizeof(lang_es)/sizeof(*lang_es):sizeof(lang_ja)/sizeof(*lang_ja);
+ const char *const (*list)[2]=ui_lang==LANG_ES?lang_es:ui_lang==LANG_FR?lang_fr:lang_ja;
+ size_t n=ui_lang==LANG_ES?sizeof(lang_es)/sizeof(*lang_es):ui_lang==LANG_FR?sizeof(lang_fr)/sizeof(*lang_fr):sizeof(lang_ja)/sizeof(*lang_ja);
  if(ui_lang!=LANG_EN&&en)for(size_t i=0;i<n;i++)if(list[i][0]&&!strcmp(list[i][0],en))return list[i][1];
  return en;
 }

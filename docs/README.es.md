@@ -78,7 +78,7 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 | Emuladores | <kbd>L</kbd> / <kbd>R</kbd>, o arriba hasta la fila de sistemas, Cambiar de sistema · <kbd>A</kbd> Jugar |
 | Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
 | Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
-| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español, inglés o japonés; se pregunta la primera vez que se abre NUPlay), portadas o lista, animaciones (también la intro, que se salta con cualquier botón), renderizador e [icono de NUPlay en el menú HOME](../home-icon/README.md) · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
+| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español, inglés, japonés o francés; se pregunta la primera vez que se abre NUPlay), portadas o lista, animaciones (también la intro, que se salta con cualquier botón), renderizador e [icono de NUPlay en el menú HOME](../home-icon/README.md) · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
 
 ## Multimedia
 

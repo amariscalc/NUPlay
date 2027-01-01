@@ -4,7 +4,8 @@ enum {LG_X=360,LG_W=560,LG_ROW=60};
 static const char *const lg_text[][3]={  /* the question, where to change it later, and the thanks */
  {"Elige tu idioma","Puedes cambiarlo más tarde en Ajustes.","Gracias a @KazumacX por la traducción al japonés."},
  {"Choose your language","You can change it later in Settings.","Thanks to @KazumacX for the Japanese translation."},
- {"言語の選択","あとから「設定」で変更できます。","日本語翻訳: @KazumacX"}};
+ {"言語の選択","あとから「設定」で変更できます。","日本語翻訳: @KazumacX"},
+ {"Choisis ta langue","Tu pourras la changer dans Réglages.","Merci à @KazumacX pour la traduction japonaise."}};
 static int lg_thanks(void){return lang_count()>LANG_JA;}
 static int lg_h(void){return 164+lang_count()*LG_ROW+(lg_thanks()?30:0);}
 static int lg_y(void){return (LOG_H-40-lg_h())/2;}

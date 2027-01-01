@@ -140,7 +140,8 @@ static void space_read(double age){
 static void fmt_space(char *o,size_t n,uint64_t v){
  if(v>=100000000000ULL)snprintf(o,n,"%.0f GB",v/1e9);else if(v>=1000000000ULL)snprintf(o,n,"%.1f GB",v/1e9);
  else if(v>=1000000)snprintf(o,n,"%.0f MB",v/1e6);else snprintf(o,n,"%.0f KB",ceil(v/1e3));
- if(ui_lang==LANG_ES){char *p=strchr(o,'.');if(p)*p=',';}}
+ if(ui_lang==LANG_ES||ui_lang==LANG_FR){char *p=strchr(o,'.');if(p)*p=',';}
+ if(ui_lang==LANG_FR&&*o)o[strlen(o)-1]='o';}  /* (Go, Mo, Ko) */
 
 /* ---- the clock and the battery ---- */
 static int clock_shown=-1,battery=-1;

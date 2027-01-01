@@ -1,4 +1,4 @@
-"""The languages: the tables (lang.h, lang_ja.h), the Japanese letters (font_ja.h), how a Japanese line is broken, and the window that
+"""The languages: the tables (lang.h, lang_ja.h, lang_fr.h), the Japanese letters (font_ja.h), how a Japanese line is broken, and the window that
 asks for the language the first time (lang_pick.h), with NUPlay's own code built for this computer."""
 import pathlib
 import re
@@ -17,8 +17,9 @@ int main(int c,char **v){
  if(!strcmp(v[1],"wrap")){char line[200];const char *s=v[2];while(*s){wrap_line(&s,atoi(v[3]),F_TEXT,line,sizeof(line));puts(line);}return 0;}
  if(!strcmp(v[1],"code")){for(int i=2;i<c;i++)printf("%d",lang_of(v[i]));return 0;}
  if(!strcmp(v[1],"letters")){  /* every letter of the table has its picture */
-  for(int l=LANG_ES;l<LANGS;l+=LANG_JA)for(size_t i=0;i<(l?sizeof(lang_ja)/sizeof(*lang_ja):sizeof(lang_es)/sizeof(*lang_es));i++)
-   for(const char *s=(l?lang_ja:lang_es)[i][1];*s;){const char *a=s;if(glyph_index(&s)==GLYPH_COUNT-1&&*a!='?'){printf("%s\n",a);break;}}
+  const char *const (*list[])[2]={lang_es,lang_ja,lang_fr};size_t count[]={sizeof(lang_es)/sizeof(*lang_es),sizeof(lang_ja)/sizeof(*lang_ja),sizeof(lang_fr)/sizeof(*lang_fr)};
+  for(int l=0;l<3;l++)for(size_t i=0;i<count[l];i++)
+   for(const char *s=list[l][i][1];*s;){const char *a=s;if(glyph_index(&s)==GLYPH_COUNT-1&&*a!='?'){printf("%s\n",a);break;}}
   for(int l=0;l<LANGS;l++)for(int i=0;i<3;i++)if(textwidth(lg_text[l][i],i?i==1?F_TEXT:F_SMALL:F_HEAD)>LG_W-60)printf("wide %d %d\n",l,i);
   return 0;}
  prefs_load();lg_first();draw();say("start");
@@ -68,10 +69,11 @@ class LangTest(unittest.TestCase):
             return out.stdout, cfg.read_text() if cfg.exists() else ''
 
     def test_the_tables(self):
-        es, ja = table('lang.h'), table('lang_ja.h')
+        es, ja, fr = table('lang.h'), table('lang_ja.h'), table('lang_fr.h')
         self.assertGreater(len(es), 600)
         self.assertEqual({k for k, _ in es}, {k for k, _ in ja})
-        for k, v in es + ja: self.assertEqual(formats(k), formats(v), k)
+        self.assertEqual({k for k, _ in es}, {k for k, _ in fr})
+        for k, v in es + ja + fr: self.assertEqual(formats(k), formats(v), k)
 
     def test_the_letters_are_in_the_font(self):
         self.assertEqual(self.run_it('letters')[0], '')
@@ -86,14 +88,14 @@ class LangTest(unittest.TestCase):
         self.assertEqual(self.run_it('wrap', 'one two three', '75')[0].split('\n')[:-1], ['one two', 'three'])
 
     def test_the_consoles_language(self):
-        self.assertEqual(self.run_it('code', 'es', 'es-419', 'ja', 'en-US', 'fr', '')[0], '002111')
+        self.assertEqual(self.run_it('code', 'es', 'es-419', 'ja', 'en-US', 'fr', 'fr-CA', 'de', '')[0], '00213311')
 
     def test_asked_once(self):
         self.assertEqual(self.run_it('pick', 'bo')[0], 'start|01|Ajustes\nend|01|Ajustes\n')       # (B or a touch outside don't close it)
         self.assertEqual(self.run_it('pick', '')[1], '')
         out, cfg = self.run_it('pick', 'ua', saved='1 1 1 0 1 1\n')   # (settings of a version that didn't ask)
-        self.assertEqual(out, 'start|01|Ajustes\nend|20|設定\n')
-        self.assertEqual(cfg, '1 1 1 2 1 1 1\n')
+        self.assertEqual(out, 'start|01|Ajustes\nend|30|Réglages\n')
+        self.assertEqual(cfg, '1 1 1 3 1 1 1\n')
         self.assertEqual(self.run_it('pick', 't', saved='1 1 1 2 1 1\n')[0], 'start|21|設定\nend|10|Settings\n')
         self.assertEqual(self.run_it('pick', '', saved='1 1 1 2 1 1 1\n')[0], 'start|20|設定\nend|20|設定\n')
 
