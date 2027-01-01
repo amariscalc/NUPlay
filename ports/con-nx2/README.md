@@ -39,9 +39,17 @@ With a clean checkout of the pinned Con revision and cbindgen installed:
 sh ports/con-nx2/check-upstream.sh /path/to/Con-app --host-test
 ```
 
-On 2027-01-01 the pinned checkout and verified cbindgen 0.29.4 generated the real upstream header; the adapter compiled and its host test passed with that header. The test links a stub engine, not the Rust engine. No ounce-devkit build or authentication was run.
-The next gate is to establish a Rust standard library, sockets, threading,
-clock and random support on Horizon/ounce and build Con's static engine,
-then connect the independent NRO to native decode, audio and input.
+On 2027-01-01 the pinned checkout and verified cbindgen 0.29.4 generated the real upstream header; the adapter compiled and its host test passed with that header. The first test links a stub engine, not the Rust engine.
+
+The separate Linux host test builds and links the actual pinned Rust static engine (including Opus by default), using Rust/Cargo, cbindgen, CMake and a C compiler:
+
+```sh
+sh ports/con-nx2/check-engine-host.sh /path/to/Con-app
+```
+
+On 2027-01-01 the real engine built with Rust 1.101.0, linked with the adapter, rejected incomplete session input, started a worker aimed exclusively at a local UDP socket, and stopped/reset cleanly. The library was also compiled without Opus. The local sink sends no reply; no credentials, PSN handshake, allocated cloud session, audio/video decoding, actual streaming or Switch 2 build were tested.
+The next gate is to establish Rust standard library, sockets, threading,
+clock and random support on Horizon/ounce and cross-build Con's static engine. The public [horizon-switch](https://github.com/MakrSas/horizon-switch/tree/main/switch) newlib target/standard library patches are a Switch 1 candidate to audit and adapt to libounce, not a proven Switch 2 target. Then
+connect the independent NRO to native decode, audio and input.
 Con's Swift/Foundation cloud and authentication modules are a separate
 porting gate. Keep that logic and official user authorisation intact.
