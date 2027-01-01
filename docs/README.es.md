@@ -169,7 +169,7 @@ Nueva entrada lateral independiente de Multimedia, con los mismos colores, tarje
 
 [Con-NX2 0.0.8](https://github.com/amariscalc/Con-NX2#readme) incorpora un modo autónomo sin PC ni PS5 propia. En Con-NX2, pulsa **A** para iniciar sesión, selecciona un título de PS5 de tu biblioteca y pulsa **A** para solicitar una partida. Sony determina si puedes jugar en la nube. **PLUS** cancela la espera y **L + R + PLUS** detiene la reproducción.
 
-Han pasado siete pruebas de sesión simuladas. El acceso real y la reproducción en consola siguen pendientes. La [compilación de la 0.0.8](https://github.com/amariscalc/Con-NX2/actions/runs/53171778535) se detuvo al instalar el SDK. NUPlay ofrecerá la instalación y las actualizaciones cuando se publique una versión estable de `con-nx2.nro` con SHA-256.
+Han pasado siete pruebas de sesión simuladas. El acceso real y la reproducción en consola siguen pendientes. La [compilación de la 0.0.8](https://github.com/amariscalc/Con-NX2/actions/runs/53171778535) generó el NRO experimental en el segundo intento y verificó OUN0, NACP 0.0.8 y 64/64 comprobaciones de ABI. NUPlay ofrecerá la instalación y las actualizaciones cuando se publique una versión estable de `con-nx2.nro` con SHA-256.
 
 ## Rutas personalizadas y explorador de archivos
 

@@ -169,7 +169,7 @@ A separate sidebar shelf uses Aurora's existing colours, cards, focus, touch and
 
 [Con-NX2 0.0.8](https://github.com/amariscalc/Con-NX2#readme) adds a standalone path without a PC or a personal PS5. In Con-NX2, press **A** to sign in, select an owned PS5 title and press **A** again to request a session. Sony determines eligibility. **PLUS** cancels the queue and **L + R + PLUS** stops playback.
 
-Seven simulated session tests passed. Real sign-in and playback remain unverified. The [0.0.8 build](https://github.com/amariscalc/Con-NX2/actions/runs/53171778535) stopped during SDK installation. NUPlay will offer installation and updates once a stable `con-nx2.nro` with SHA-256 metadata is available.
+Seven simulated session tests passed. Real sign-in and playback remain unverified. The [0.0.8 build](https://github.com/amariscalc/Con-NX2/actions/runs/53171778535) passed on retry with 64/64 ABI checks, Switch 2 OUN0 and NACP 0.0.8. The SDK server may intermittently return HTTP 403. NUPlay will offer installation and updates once a stable `con-nx2.nro` with SHA-256 metadata is available.
 
 ## Your own game folders and the file browser
 
