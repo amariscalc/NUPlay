@@ -13,7 +13,7 @@ PAIR = re.compile(r'\{"((?:[^"\\]|\\.)*)","((?:[^"\\]|\\.)*)"\}')
 # Dynamic labels (ternaries, phase status, error messages and main-screen controls)
 # are listed explicitly because they do not appear as a direct T("...") call.
 DYNAMIC = {
-    "Cloud Gaming", "Cloud streaming", "Own PS4 or PS5 required", "In development",
+    "Cloud Gaming", "Cloud streaming", "Own PS4 or PS5 required", "PC with Sunshine required", "In development",
     "PS Plus cloud streaming is not available yet", "Checking cloud updates...",
     "Checking app updates...", "Cloud updates available", "App updates available",
     "Unofficial client; own account required", "Verify Switch 2 build",

@@ -146,7 +146,7 @@ class FtpTest(unittest.TestCase):
         self.ftp.delete('/big.bin')
 
     def test_cloud_account_directories_are_private(self):
-        for name in ("green-nx", "SwitchNOW", "OpenNOWSwitch", "akira"):
+        for name in ("green-nx", "SwitchNOW", "OpenNOWSwitch", "akira", "moonlight-nx2", "super-moonlight-nx2"):
             folder = self.sd / "switch" / name
             folder.mkdir(exist_ok=True)
             (folder / "token.txt").write_text("synthetic-secret")

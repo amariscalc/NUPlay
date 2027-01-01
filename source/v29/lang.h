@@ -14,6 +14,7 @@ static const char *const lang_es[][2]={
  {"Transfer","Transferir"},
  {"Cloud Gaming","Juego en la nube"},
  {"Cloud streaming","Juego en la nube"},
+ {"PC with Sunshine required","Requiere PC con Sunshine"},
  {"Own PS4 or PS5 required","Requiere PS4 o PS5 propia"},
  {"In development","En desarrollo"},
  {"PS Plus cloud streaming is not available yet","PS Plus en la nube aún no está disponible"},

@@ -18,7 +18,7 @@
 #define MM_VERSION 64
 #define MM_URL 1024
 enum {MM_MULTIMEDIA,MM_CLOUD};
-enum {MM_OUNCETUBE,MM_KAITUBE,MM_KAIVIDEO,MM_KAIPLAYER,MM_KAIRADIO,MM_GREEN,MM_GEFORCE,MM_AKIRA};
+enum {MM_OUNCETUBE,MM_KAITUBE,MM_KAIVIDEO,MM_KAIPLAYER,MM_KAIRADIO,MM_GREEN,MM_GEFORCE,MM_AKIRA,MM_MOONLIGHT};
 typedef struct { const char *repo,*prefix,*name,*dest; int companion,group; const char *exact_nro; } MMSource;
 static const MMSource mm_sources[]={
  {"nyathea/ouncetube","ouncetube","OunceTube","/switch/ouncetube/ouncetube.nro",1,MM_MULTIMEDIA,NULL},
@@ -28,7 +28,8 @@ static const MMSource mm_sources[]={
  {"mizuiroame/kairadio","kairadio","KaiRadio","/switch/kairadio/KaiRadio.nro",0,MM_MULTIMEDIA,NULL},
  {"davidkalil10/green-nx_switch-2","green-nx","Xbox Cloud Gaming","/switch/green-nx/green-nx-switch2.nro",0,MM_CLOUD,"green-nx-switch2.nro"},
  {"davidkalil10/Switch2NOW","SwitchNOW","GeForce NOW","/switch/SwitchNOW/SwitchNOW-switch2.nro",0,MM_CLOUD,"SwitchNOW-switch2.nro"},
- {"chiaki-ng/akira-ounce","akira","PlayStation Remote Play","/switch/akira/akira.nro",0,MM_CLOUD,"akira.nro"}
+ {"chiaki-ng/akira-ounce","akira","PlayStation Remote Play","/switch/akira/akira.nro",0,MM_CLOUD,"akira.nro"},
+ {"davidkalil10/super-moonlight-nx2","moonlight-nx2","Moonlight / Sunshine","/switch/moonlight-nx2/moonlight-nx2.nro",0,MM_CLOUD,"moonlight-nx2.nro"}
 };
 #define MM_COUNT ((int)(sizeof(mm_sources)/sizeof(*mm_sources)))
 #define MM_ALL_MASK ((1<<MM_COUNT)-1)
@@ -80,11 +81,12 @@ static int mm_safe_value(const char *s){
  return 1;
 }
 static int mm_suffix(const char *name,const char *ext){size_t n=strlen(name),e=strlen(ext);return n>=e&&!strcasecmp(name+n-e,ext);}
-static int mm_nro_name(int k,const char *name){return mm_sources[k].exact_nro?!strcasecmp(name,mm_sources[k].exact_nro):!strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix))&&mm_suffix(name,".nro");}
+static int mm_nro_name(int k,const char *name){if(k==MM_MOONLIGHT&&!strcasecmp(name,"super-moonlight-nx2.nro"))return 1;return mm_sources[k].exact_nro?!strcasecmp(name,mm_sources[k].exact_nro):!strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix))&&mm_suffix(name,".nro");}
 /* The Switch 2 forks publish both platforms. Accept only the explicit Switch 2 asset;
  * ZIP fallback is allowed only with an explicitly platform-labelled archive. */
 static int mm_zip_asset(int k,const char *name){
  if(!mm_suffix(name,".zip")||!strncasecmp(name,"Source",6))return 0;
+ if(k==MM_MOONLIGHT)return !strncasecmp(name,"super-moonlight-nx2-",20)&&mm_suffix(name,"-switch2.zip");
  if(strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix)))return 0;
  if(mm_sources[k].group!=MM_CLOUD)return 1;
  return mm_suffix(name,"-switch2.zip")||mm_suffix(name,"_switch2.zip")||
@@ -107,6 +109,8 @@ static int mm_release_object(int k,MMJson j,int root,MMRelease *r){
   if(!size||!mm_str(&j,mm_key(&j,i,"name"),name,sizeof(name))||!mm_safe_value(name)||!mm_str(&j,mm_key(&j,i,"browser_download_url"),url,sizeof(url))||!mm_asset_url(k,url,r->tag,name))continue;
   if((!strcasecmp(name,"SHA256SUMS")||!strcasecmp(name,"SHA256SUMS.txt"))&&size<=65536){snprintf(r->sums,sizeof(r->sums),"%s",url);continue;}
   int z=mm_nro_name(k,name)?(mm_sources[k].companion?1:3):mm_zip_asset(k,name)?(mm_sources[k].companion?3:2):0;
+  /* Upstream publishes two names for the same Moonlight client. Prefer the canonical NRO. */
+  if(k==MM_MOONLIGHT&&z==3&&!strcasecmp(name,mm_sources[k].exact_nro))z=4;
   if(!z||size>MM_LIMIT||z<rank)continue;
   if(z==rank){ambiguous=1;continue;}
   rank=z;ambiguous=0;r->zip=mm_suffix(name,".zip");r->size=size;

@@ -36,11 +36,10 @@ run Rust, codecs, Sony authentication or streaming.
 With a clean checkout of the pinned Con revision and cbindgen installed:
 
 ```sh
-sh ports/con-nx2/check-upstream.sh /path/to/Con-app
+sh ports/con-nx2/check-upstream.sh /path/to/Con-app --host-test
 ```
 
-This checks compilation against Con's actual generated header, not linking.
-It was not run in the current environment (no Rust/cbindgen/ounce-devkit).
+On 2027-01-01 the pinned checkout and verified cbindgen 0.29.4 generated the real upstream header; the adapter compiled and its host test passed with that header. The test links a stub engine, not the Rust engine. No ounce-devkit build or authentication was run.
 The next gate is to establish a Rust standard library, sockets, threading,
 clock and random support on Horizon/ounce and build Con's static engine,
 then connect the independent NRO to native decode, audio and input.

@@ -9,6 +9,7 @@ static const char *const lang_ja[][2]={
  {"Transfer","転送"},
  {"Cloud Gaming","クラウドゲーム"},
  {"Cloud streaming","クラウドゲーム"},
+ {"PC with Sunshine required","PC と Sunshine が必要"},
  {"Own PS4 or PS5 required","PS4 / PS5 が必要"},
  {"In development","開発中"},
  {"PS Plus cloud streaming is not available yet","PS Plus クラウドはまだ利用できません"},

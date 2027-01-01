@@ -18,7 +18,8 @@ static const struct {const char *file,*name,*what,*folder,*web;int show;} media_
  {"kairadio","KaiRadio","Radio","/switch/kairadio/","github.com/mizuiroame/kairadio",1},
  {"green-nx","Xbox Cloud Gaming","Cloud streaming","/switch/green-nx/","github.com/davidkalil10/green-nx_switch-2",1},
  {"SwitchNOW","GeForce NOW","Cloud streaming","/switch/SwitchNOW/","github.com/davidkalil10/Switch2NOW",1},
- {"akira","PlayStation Remote Play","Own PS4 or PS5 required","/switch/akira/","github.com/chiaki-ng/akira-ounce",1}};
+ {"akira","PlayStation Remote Play","Own PS4 or PS5 required","/switch/akira/","github.com/chiaki-ng/akira-ounce",1},
+ {"moonlight-nx2","Moonlight / Sunshine","PC with Sunshine required","/switch/moonlight-nx2/","github.com/davidkalil10/super-moonlight-nx2",1}};
 #define MEDIA_KNOWN ((int)(sizeof(media_known)/sizeof(*media_known)))
 _Static_assert(MEDIA_KNOWN==MM_COUNT,"Multimedia catalogue and release sources must match");
 typedef struct {char path[600],name[128],version[MM_VERSION];int known,platform_ok;EmuCover icon;} MediaApp;  /* path: empty when it is not on the card */
@@ -53,6 +54,7 @@ static void media_read(MediaApp *a){
  fclose(f);
 }
 static int media_which(const char *file){
+ if(!strncasecmp(file,"super-moonlight-nx2",19))return MM_MOONLIGHT;
  for(int k=0;k<MEDIA_KNOWN;k++)if(!strncasecmp(file,media_known[k].file,strlen(media_known[k].file)))return k;
  return -1;}
 static void media_add(const char *dir,const char *file,int known){
@@ -98,6 +100,8 @@ static void media_refresh(void){
  for(int i=0;i<media_total;i++)free(media_app[i].icon.px);
  media_total=0;media_msg[0]=0;
  media_scan(SD_PREFIX "/switch/green-nx",0);media_scan(SD_PREFIX "/switch/SwitchNOW",0);media_scan(SD_PREFIX "/switch/akira",0);
+ media_add(SD_PREFIX "/switch/moonlight-nx2","moonlight-nx2.nro",MM_MOONLIGHT);
+ media_scan(SD_PREFIX "/switch/moonlight-nx2",0);media_scan(SD_PREFIX "/switch/super-moonlight-nx2",0);
  media_scan(MEDIA_DIR,0);media_scan(CLOUD_DIR,0);media_scan(SD_PREFIX "/switch",0);
  DIR *d=opendir(SD_PREFIX "/switch");struct dirent *e;
  while(d&&(e=readdir(d))){char p[600];  /* (one folder down, where they are usually copied) */

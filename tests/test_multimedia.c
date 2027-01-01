@@ -27,7 +27,7 @@ static void metadata(void){
 /* Both platform-specific release assets may be present in arbitrary order. */
 static void cloud_metadata(void){
  MMRelease r;char json[4096];
- assert(MM_COUNT==8&&mm_group_mask(MM_MULTIMEDIA)==31&&mm_group_mask(MM_CLOUD)==224);
+ assert(MM_COUNT==9&&mm_group_mask(MM_MULTIMEDIA)==31&&mm_group_mask(MM_CLOUD)==480);
  for(int k=5;k<=6;k++){
   const MMSource *m=&mm_sources[k];const char *tag=k==5?"v1.0.31pre1-switch2":"v1.3.0";
   snprintf(json,sizeof(json),"{\"tag_name\":\"%s\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"%s.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s.nro\"},{\"name\":\"%s\",\"size\":256,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s\"},{\"name\":\"SHA256SUMS.txt\",\"size\":160,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/SHA256SUMS.txt\"}]}",tag,m->prefix,m->repo,tag,m->prefix,m->exact_nro,m->repo,tag,m->exact_nro,m->repo,tag);
@@ -44,6 +44,13 @@ static void cloud_metadata(void){
  assert(mm_compare("1.0.32","v1.0.31pre1-switch2")==1);
  assert(!mm_zip_asset(5,"green-nx.zip")&&mm_zip_asset(5,"green-nx-switch2.zip"));
  assert(!mm_zip_asset(7,"akira-ounce-1.2.0-debug-symbols.zip")&&mm_zip_asset(7,"akira-ounce-1.2.0.zip"));
+}
+static void moonlight(void){
+ MMRelease r;const char *j="{\"tag_name\":\"v1.0.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"super-moonlight-nx2.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/davidkalil10/super-moonlight-nx2/releases/download/v1.0.0/super-moonlight-nx2.nro\"},{\"name\":\"moonlight-nx2.nro\",\"size\":256,\"browser_download_url\":\"https://github.com/davidkalil10/super-moonlight-nx2/releases/download/v1.0.0/moonlight-nx2.nro\"},{\"name\":\"super-moonlight-nx2-v1.0.0-switch2.zip\",\"size\":128,\"browser_download_url\":\"https://github.com/davidkalil10/super-moonlight-nx2/releases/download/v1.0.0/super-moonlight-nx2-v1.0.0-switch2.zip\"}]}";
+ assert(mm_parse_release(MM_MOONLIGHT,j,strlen(j),&r)&&r.state==MM_OK&&!r.zip&&!strcmp(r.name,"moonlight-nx2.nro"));
+ assert(mm_zip_asset(MM_MOONLIGHT,"super-moonlight-nx2-v1.0.0-switch2.zip"));
+ assert(!mm_zip_asset(MM_MOONLIGHT,"super-moonlight-nx2-v1.0.0-switch1.zip"));
+ assert(!mm_nro_name(MM_MOONLIGHT,"moonlight-switch.nro"));
 }
 static void platform(void){
  assert(mm_switch2_nro("switch2.nro")&&mm_switch2_nro("extension.nro"));
@@ -89,4 +96,4 @@ static void transaction(void){
  remove(fs[0].final);remove(fs[1].final);file(fs[0].final,"partial install");file(fs[1].stage,"staged resource");file("app/ouncetube.nro.nuplay-txn","NUPLAY-MM1 0\n");
  assert(mm_recover(j.target,0));assert(!mm_exists(fs[0].final)&&!mm_exists(fs[1].stage));expect("app/settings.txt","settings");
 }
-int main(void){metadata();cloud_metadata();release_history();platform();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}
+int main(void){metadata();cloud_metadata();moonlight();release_history();platform();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}

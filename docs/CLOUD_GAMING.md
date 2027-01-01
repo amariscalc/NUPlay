@@ -4,22 +4,23 @@ Branch: `feature/cloud-gaming`, based on Multimedia app manager. NUPlay's applic
 
 ## Architecture
 
-Both shelves share the same catalogue scan, NRO icon reader, release parser, asynchronous worker, installation transaction, prompts and progress UI. The visible indices are filtered by shelf; the boot update mask includes all eight providers, and manual checks use the active shelf mask. Cloud clients have explicit asset names and canonical install paths. GitHub's latest non-draft non-prerelease endpoint is preferred; if it has no compatible asset (or returns 404), cloud checks try up to three pages of five releases, skipping drafts and prereleases. Network failures are not treated as missing releases. A selected older compatible version does not automatically downgrade a known newer installation; Green-NX's currently published tag has a preliminary suffix despite the API flag. Its tag is shown verbatim. Unknown versions require confirmation; numeric versions and known pre/rc stages are ordered conservatively.
+Both shelves share the same catalogue scan, NRO icon reader, release parser, asynchronous worker, installation transaction, prompts and progress UI. The visible indices are filtered by shelf; the boot update mask includes all nine providers, and manual checks use the active shelf mask. Cloud clients have explicit asset names and canonical install paths. GitHub's latest non-draft non-prerelease endpoint is preferred; if it has no compatible asset (or returns 404), cloud checks try up to three pages of five releases, skipping drafts and prereleases. Network failures are not treated as missing releases. A selected older compatible version does not automatically downgrade a known newer installation; Green-NX's currently published tag has a preliminary suffix despite the API flag. Its tag is shown verbatim. Unknown versions require confirmation; numeric versions and known pre/rc stages are ordered conservatively.
 
 | Provider | Release checked on 2027-01-01 | Asset |
 | --- | --- | --- |
 | [Green-NX](https://github.com/davidkalil10/green-nx_switch-2) | v1.0.31pre1-switch2 | green-nx-switch2.nro |
 | [Switch2NOW](https://github.com/davidkalil10/Switch2NOW) | v1.3.0 | SwitchNOW-switch2.nro |
 | [Akira Ounce](https://github.com/chiaki-ng/akira-ounce) | v1.2.0 | akira.nro |
+| [Super Moonlight NX2](https://github.com/davidkalil10/super-moonlight-nx2) | v1.0.0 | moonlight-nx2.nro |
 
-The source repos are community projects; license and service terms continue to apply. NUPlay does not vend their binaries. Authenticating and streaming are entirely the external client's responsibility. Green-NX and Switch2NOW use explicit platform assets; Akira's Switch 2 release repository is distinct from its Switch 1 repository. Every managed cloud binary is checked for MOD0/OUN0 startup metadata (platform 2, version 1) before installation and again before launch. This also applies to local copies; a valid OUN0 allows a manual Akira copy to launch without a sidecar. Unmarked or incompatible builds are deliberately refused pending verification. Green-NX publishes a verifier for this format; the actual current binaries of the three clients have not been independently inspected in this environment. A platform marker is not a signature. The install record is local version bookkeeping, not a cryptographic signature.
+The source repos are community projects; license and service terms continue to apply. NUPlay does not vend their binaries. Authenticating and streaming are entirely the external client's responsibility. Green-NX and Switch2NOW use explicit platform assets; Akira's Switch 2 release repository is distinct from its Switch 1 repository. Every managed cloud binary is checked for MOD0/OUN0 startup metadata (platform 2, version 1) before installation and again before launch. This also applies to local copies; a valid OUN0 allows a manual Akira copy to launch without a sidecar. Unmarked or incompatible builds are deliberately refused pending verification. Green-NX publishes a verifier for this format; the actual current binaries of all four clients were downloaded, compared to GitHub’s published SHA-256 and verified with the production installer. The Switch 1 Green-NX NRO was independently rejected by the OUN0 check. A platform marker is not a signature. The install record is local version bookkeeping, not a cryptographic signature.
 
 ## PlayStation Plus Cloud Gaming: separate workstream
 
 Akira provides Remote Play from an owned console, **not** PlayStation Plus cloud. The PS Plus card is disabled and labelled in development. [Con](https://github.com/houqai/Con-app) is a promising GPL-3.0 research source, not a ready Switch 2 application. Its [porting documentation](https://github.com/houqai/Con-app/blob/main/Porting.md) describes a Rust stream engine with a C ABI, Swift modules for catalog/session/authentication logic, platform networking, and separate playback shells. ARM64 Linux support alone does not establish Horizon/ounce compatibility.
 
 The independent [Con NX2 adapter](../ports/con-nx2/README.md) now implements a bounded encoded-video/PCM handoff and session/input API against Con C ABI 2 (pinned upstream revision `7910b068`). Its host test uses a stub engine; there is no linked Rust engine, decoder, authentication or NRO. Remaining port gates:
-1. Continue auditing dependencies and redistribution terms. Compile the adapter against the real generated upstream header with `ports/con-nx2/check-upstream.sh`. The current host lacks Rust/cbindgen and the Switch 2 toolchain.
+1. Continue auditing dependencies and redistribution terms. The actual upstream C header was generated by verified cbindgen 0.29.4 and the adapter compiled successfully against it. The host mock suite also passed against that generated header. Rust linking and the Switch 2 toolchain are still pending.
 2. Establish an ounce-devkit build for the Rust library and required dependencies. Identify platform-specific networking, clock, random and threading adapters. Investigate how to reuse Swift logic when the toolchain does not target Horizon.
 3. Demonstrate user-authorised PSN sign-in and entitlement/catalog access without storing passwords in NUPlay. Keep sessions isolated and do not bypass subscriptions, region or device restrictions.
 4. Only with a legitimate allocated cloud session, connect the engine to native H.264/H.265 decode, OpenGL ES presentation, audio and input; measure session setup, loss, jitter and latency on hardware.
@@ -27,7 +28,7 @@ The independent [Con NX2 adapter](../ports/con-nx2/README.md) now implements a b
 
 ## Optional providers
 
-Xbox Remote Play is not documented as a supported mode by the current Green-NX Switch 2 release; no duplicate Xbox client is registered. Moonlight/Sunshine is PC streaming, not cloud service authentication. No confirmed official Switch 2 NRO release from the checked Moonlight upstream has been identified, so no download URL is enabled. Both remain candidates rather than installable entries.
+Xbox Remote Play is not documented as a supported mode by the current Green-NX Switch 2 release. LunarNX v0.3.3 supports Xbox Remote Play but its current NRO lacks OUN0; do not install it as a Switch 2 client. Super Moonlight NX2 is now managed: the verified v1.0.0 release includes `moonlight-nx2.nro`, a second alias `super-moonlight-nx2.nro` and an explicitly platform-labelled ZIP. Aurora prefers the canonical asset, recognises the alias, and installs the NRO to `/switch/moonlight-nx2/moonlight-nx2.nro`. The pairing data and optional Tailscale settings of both recognised Moonlight folders are excluded from NUPlay FTP. Moonlight/Sunshine requires a PC, not an Xbox or Sony cloud login; it is also a possible PC-streaming fallback, not native PS Plus integration.
 
 ## Checks
 
@@ -39,4 +40,12 @@ python3 tests/test_cloud_catalog.py
 python3 tests/test_con_nx2.py
 ```
 
-All test fixtures use synthetic local NRO headers or HTTP metadata; the FTP test starts a loopback server and the catalog test stubs drawing only. The three live GitHub release JSON objects were independently passed through the C parser, which selected the expected NRO and SHA-256 manifest. This is not a console build, a binary integrity audit of the clients, or a successful authentication/streaming test. Validate downloads, cancel/recovery, actual launch and handheld/docked controller/video/audio on Switch 2 before a public stable release.
+The offline fixtures use synthetic local NRO headers or HTTP metadata; the FTP test starts a loopback server and the catalogue test stubs drawing only.
+
+Opt-in online test (Linux/WSL, C compiler, libcurl, OpenSSL and zlib development headers):
+
+```sh
+python3 tests/test_cloud_live.py --install --zip
+```
+
+This compiles the production HTTP, asset selection, verification and installation code with the host TLS and SHA-256 libraries and installs into disposable directories only. On 2027-01-01 all four direct NRO installs and both ZIP installs succeeded with SHA-256, OUN0 and temporary-file cleanup checks. No external executable is launched or redistributed. These checks are not a full NUPlay NRO build or a real console authentication/streaming test. Validate actual launch and handheld/docked controller/video/audio on Switch 2 before a public stable release.

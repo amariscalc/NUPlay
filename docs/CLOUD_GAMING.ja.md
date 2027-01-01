@@ -9,12 +9,13 @@
 | Xbox Cloud Gaming | [Green-NX](https://github.com/davidkalil10/green-nx_switch-2/releases) | `/switch/green-nx/green-nx-switch2.nro` |
 | GeForce NOW | [Switch2NOW](https://github.com/davidkalil10/Switch2NOW/releases) | `/switch/SwitchNOW/SwitchNOW-switch2.nro` |
 | PlayStation Remote Play | [Akira](https://github.com/chiaki-ng/akira-ounce/releases) | `/switch/akira/akira.nro` |
+| Moonlight / Sunshine | [Super Moonlight NX2](https://github.com/davidkalil10/super-moonlight-nx2/releases) | `/switch/moonlight-nx2/moonlight-nx2.nro` |
 | PlayStation Plus Cloud | 開発調査中、利用不可 | — |
 
 A で起動またはインストール、X で個別管理、Y でクラウドゲームの全アプリを確認します。NUPlay 起動時にはマルチメディアとクラウドゲームの両方を確認します。ユーザーの確認なしにインストールしません。ダウンロード元、現在と最新のバージョン、容量、進行率が表示されます。Switch 1 用の NRO は選択せず、ZIP は対応する NRO のみ展開して一時ファイルを削除します。インストールと起動の前に、各クライアントの OUN0 ヘッダー（プラットフォーム 2、バージョン 1）を確認します。互換性のないファイルは修復できます。正しい OUN0 を持つ手動コピーも起動できます。最新リリースに対応ファイルがない場合、最大 15 件の過去のリリースを検索します。設定とアカウント情報は削除しません。
 
-Xbox Cloud Gaming と GeForce NOW は対応アカウント、サービス利用条件、インターネット接続が必要です。Green-NX は現在試験版です。Akira は自分の PS4 または PS5 が必要です。PS Plus のクラウドストリーミングとは異なります。各アプリでログインし、終了すると hbmenu に戻ります。既知のクラウドクライアントの保存先は NUPlay FTP から除外されますが、USB/MTP や他の保存先は保護されません。
+Xbox Cloud Gaming と GeForce NOW は対応アカウント、サービス利用条件、インターネット接続が必要です。Green-NX は現在試験版です。Akira は自分の PS4 または PS5 が必要です。PS Plus のクラウドストリーミングとは異なります。Moonlight は Sunshine を動かしている PC が必要です。AV1 で接続できない場合は H.264 を選択してください。各アプリでログインし、終了すると hbmenu に戻ります。既知のクラウドクライアントの保存先は NUPlay FTP から除外されますが、USB/MTP や他の保存先は保護されません。
 
-英語、スペイン語、日本語に対応しています。オフラインテストとリリース情報の解析は実施済みですが、Switch 2 のビルドと実機でのログイン・ゲーム配信の確認は未完了です。
+英語、スペイン語、日本語に対応しています。オフラインテストに加え、Linux の一時ディレクトリに 4 個の NRO と Akira / Moonlight の ZIP をインストールし、SHA-256 と OUN0 を確認しました。ただし、Switch 2 のビルドと実機でのログイン・ゲーム配信の確認は未完了です。
 
 PS Plus は [Con の実験用アダプター](../ports/con-nx2/README.md) の開発中です。まだ NRO のビルド、PSN ログイン、実機での配信はできていません。

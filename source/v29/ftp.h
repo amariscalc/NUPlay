@@ -75,7 +75,7 @@ static void ftp_reply(FtpConn *c,const char *fmt,...){
  * documented app directories through this unauthenticated, plaintext FTP server.
  * Reject alternate FAT short names at the switch directory boundary as well. */
 static int ftp_cloud_private(const char *path){
- static const char *const dirs[]={"/switch/green-nx","/switch/green-nx_switch-2","/switch/SwitchNOW","/switch/Switch2NOW","/switch/OpenNOWSwitch","/switch/akira","/switch/akira-ounce","/switch/NUPlay/cloud"};
+ static const char *const dirs[]={"/switch/green-nx","/switch/green-nx_switch-2","/switch/SwitchNOW","/switch/Switch2NOW","/switch/OpenNOWSwitch","/switch/akira","/switch/akira-ounce","/switch/moonlight-nx2","/switch/super-moonlight-nx2","/switch/NUPlay/cloud"};
  for(unsigned i=0;i<sizeof(dirs)/sizeof(*dirs);i++){size_t n=strlen(dirs[i]);if(!strncasecmp(path,dirs[i],n)&&(!path[n]||path[n]=='/'))return 1;}
  if(!strncasecmp(path,"/switch/",8)){
   const char *p=path+8,*q=strchr(p,'/');size_t n=q?(size_t)(q-p):strlen(p);

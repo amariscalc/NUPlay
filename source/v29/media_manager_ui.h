@@ -156,6 +156,7 @@ static void media_dialog(void){
    if(media_info_path[0]&&!media_info_platform_ok)text(360,510,560,T("Verify Switch 2 build"),F_TEXT,ACCENT);
    else if(media_info_path[0]&&mm_compare(media_info_version,r->tag)==2)text(360,510,560,T("Installed version unknown; confirm replacement"),F_TEXT,ACCENT);
    else if(!media_can_install()&&mm_job.mode==MM_IDLE)text(360,510,560,T("No newer version"),F_TEXT,GREEN);
+   else if(media_info_k==MM_MOONLIGHT)text(360,510,560,T("PC with Sunshine required"),F_TEXT,ACCENT);
    else if(mm_sources[media_info_k].group==MM_CLOUD)text(360,510,560,T("Unofficial client; own account required"),F_TEXT,ACCENT);
   }else text(360,365,560,mm_job.mode==MM_CHECK?T(mm_job.mask==MM_ALL_MASK?"Checking app updates...":media_scope==MM_CLOUD?"Checking cloud updates...":"Checking multimedia updates..."):r->state==MM_NO_ASSET?T("No compatible release"):T("Check failed"),F_BODY,MUTED);
   return;
