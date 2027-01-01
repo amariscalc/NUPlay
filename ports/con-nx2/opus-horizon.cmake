@@ -1,0 +1,17 @@
+# Minimal C toolchain for the pinned opusic-sys bundled codec only.
+# Native executable linking is performed separately with libounce switch.specs.
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+if(NOT DEFINED ENV{DEVKITPRO})
+    message(FATAL_ERROR "DEVKITPRO must point to a devkitA64/libounce installation")
+endif()
+set(_dkp "$ENV{DEVKITPRO}/devkitA64/bin/aarch64-none-elf")
+set(CMAKE_C_COMPILER "${_dkp}-gcc")
+set(CMAKE_CXX_COMPILER "${_dkp}-g++")
+set(CMAKE_ASM_COMPILER "${_dkp}-gcc")
+set(CMAKE_AR "${_dkp}-ar")
+set(CMAKE_RANLIB "${_dkp}-ranlib")
+set(CMAKE_C_FLAGS_INIT "-mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ffunction-sections -fdata-sections")
+set(CMAKE_CXX_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")
+set(CMAKE_ASM_FLAGS_INIT "${CMAKE_C_FLAGS_INIT}")

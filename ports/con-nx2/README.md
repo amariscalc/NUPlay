@@ -1,4 +1,4 @@
-# Con on Switch 2 — experimental adapter, not an NRO
+# Con on Switch 2 — experimental offline diagnostic NRO
 
 This separate component starts the actual [Con](https://github.com/houqai/Con-app)
 cloud engine through its published C ABI 2 and is not included in NUPlay's
@@ -47,7 +47,7 @@ The separate Linux host test builds and links the actual pinned Rust static engi
 sh ports/con-nx2/check-engine-host.sh /path/to/Con-app
 ```
 
-On 2027-01-01 the real engine built with Rust 1.101.0, linked with the adapter, rejected incomplete session input, started a worker aimed exclusively at a local UDP socket, and stopped/reset cleanly. The library was also compiled without Opus. The local sink sends no reply; no credentials, PSN handshake, allocated cloud session, audio/video decoding, actual streaming or Switch 2 build were tested.
+On 2027-01-01 the real engine built with Rust 1.101.0, linked with the adapter, rejected incomplete session input, started a worker aimed exclusively at a local UDP socket, and stopped/reset cleanly. The library was also compiled without Opus. The local sink sends no reply; no credentials, PSN handshake, allocated cloud session or actual streaming were tested in that host test.
 ## ARM64/Horizon build experiment
 
 The external [horizon-switch](https://github.com/MakrSas/horizon-switch/tree/main/switch)
@@ -77,23 +77,61 @@ while compiling core (SIGKILL), so it is not a validated release configuration.
 The initial attempt with the unpatched direct libc 0.2.190 failed; both libc
 consumers now use the same patched 0.2.191.
 
-The official homebrew SDK archive ounce-devkit 20261117 (libounce
-`39406be1f25a`, SHA-256
-`33cc5478324f8243dc801c3d4b8fe781885a306975f63937bd246ffdfd73cf79`)
-was inspected. Its actual archive exports `socketInitialize`, `socket`,
-`poll`, `randomGet`, and the clock/thread/TLS syscall hooks.
-`con_horizon_shim.c` supplies the two expected missing platform symbols
-`getrandom` and `nxshim_cpu_count`, using libounce's OS-seeded RNG and actual
-process core mask. The contract test `python3 tests/test_con_horizon_shim.py`
-passes with a mock SDK. The shim has **not** been compiled or linked against
-the real SDK and its randomness has not been tested on hardware.
+## Native link and diagnostic NRO (2027-01-01)
 
-The archive has 122 external symbols; 28 are defined by the inspected
-libounce archive, leaving 94 for newlib, compiler runtime, shims and link
-inspection. These counts are an archive-symbol comparison, not a linker
-result or a list of genuinely missing functions.
+The homebrew SDK ounce-devkit 20261117 (libounce `39406be1f25a`, SHA-256
+`33cc5478324f8243dc801c3d4b8fe781885a306975f63937bd246ffdfd73cf79`) was
+combined with devkitA64 GCC 15.2.0 and elf2nro/nacptool from the official
+`devkitpro/devkita64` container (linux/amd64 manifest
+`sha256:82575ea78651b530b2e232bb3799cfd1fe331514e053d5f724bb4b28191fb79d`,
+verified toolchain layer
+`sha256:da5be4661c9ac4e389f9e5f939e58bff7d32bc60569fa7c14e849d5246881691`).
+The real C adapter and platform shim compiled with libounce headers.
+The initial native link had exactly one unresolved symbol, `sysconf`;
+the new shim implements the observed page-size query (4 KiB) and
+process core count. The linked ELF has no undefined symbols.
 
-Next: validate newlib/libounce ABI, native linker, additional POSIX functions
-and Opus, then connect a separate NRO to native decode, audio and input.
-Con's Swift/Foundation cloud and authentication modules are a separate
-porting gate. Keep that logic and official user authorisation intact.
+The pinned bundled Opus codec (`opusic-sys 0.7.5`, `opus 0.4.0`) also
+cross-compiled, and the full Rust archive contains 555 AArch64 ELF objects.
+The diagnostic links actual Opus encode/decode functions, not a stub.
+An ABI audit of the actual newlib headers vs Rust libc initially found
+six differences: pthread attribute alignment, mutex size and alignment,
+mutex attribute size and alignment, and IPv6 family offset. The local
+`libc-ounce-abi.patch` corrects these without editing either upstream
+checkout. After rebuilding std and Con with the same corrected libc, all
+64 tested sizes, alignments, offsets and constants matched.
+
+The final diagnostic NRO has NACP 0.0.1, OUN0 platform 2/version 1,
+3,248,184 bytes and SHA-256
+`a816d5e06aeb830d8019dc89f2e77c153d9b866ee3df1c7bc9c2444e463bc3e3`.
+It is intentionally not registered in NUPlay until hardware validation.
+The build is unoptimised Rust, not a release benchmark. The codec
+was built as native AArch64 C with NEON code present; the first build
+used CMake's baseline architecture flags and no Opus TLS relocations
+were observed. The reproducible script explicitly requests Cortex-A78C
+and soft thread-pointer flags for new builds.
+
+### Reproduce
+
+With DEVKITPRO pointing to the SDK and devkitA64, Rust nightly as above,
+cbindgen 0.29.4, CMake and Python 3 installed:
+
+```sh
+sh ports/con-nx2/check-engine-horizon.sh /path/to/Con-app /path/to/horizon-switch /path/to/new-build --dev-opus
+python3 ports/con-nx2/audit-libc-abi.py /path/to/new-build /path/to/horizon-switch
+sh ports/con-nx2/build-probe.sh /path/to/Con-app /path/to/new-build/engine/target/aarch64-nintendo-switch-newlib/debug/libcon_engine.a /path/to/new-probe /path/to/opusic-sys-0.7.5/opus/include
+```
+
+The diagnostic shows progress and records `/switch/con-nx2-diagnostic/probe.log`.
+It checks the monotonic clock, a local Opus encode/decode round trip of
+silence, rejection of an incomplete session configuration and the Rust
+worker lifecycle against a **loopback-only UDP sink**; it never logs in
+or contacts a remote service. Press PLUS to exit. None of these
+on-console checks has yet run on Switch 2 hardware. Mock adapter and
+shim host tests pass; the 64 ABI matches and successful ELF/NRO link
+are static checks, not runtime proof.
+
+Next: execute the diagnostic on hardware and inspect its log, implement
+native video decode/presentation and PCM playback, then independently
+port Con's Swift/Foundation cloud and authentication modules with
+official user authorisation. No PS Plus streaming is available yet.

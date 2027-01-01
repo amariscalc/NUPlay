@@ -22,6 +22,7 @@ TEST = r"""
 #include <errno.h>
 #include <string.h>
 #include <sys/types.h>
+#include <unistd.h>
 ssize_t getrandom(void *, size_t, unsigned);
 size_t nxshim_cpu_count(void);
 static unsigned rng_calls, fail;
@@ -45,6 +46,10 @@ int main(void) {
     cores = 0x97; assert(nxshim_cpu_count() == 5);
     cores = 0; assert(nxshim_cpu_count() == 1);
     cores = 0xff; fail = 1; assert(nxshim_cpu_count() == 1);
+    fail=0; assert(sysconf(_SC_NPROCESSORS_ONLN)==8);
+    assert(sysconf(_SC_NPROCESSORS_CONF)==8);
+    assert(sysconf(_SC_PAGESIZE)==4096);
+    assert(sysconf(-1)==-1 && errno==EINVAL);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:
@@ -52,7 +57,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (path / "switch.h").write_text(HEADER)
     (path / "test.c").write_text(TEST)
     subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
-                    "-I", str(path), str(ROOT / "ports/con-nx2/con_horizon_shim.c"),
+                    "-Dsysconf=con_test_sysconf", "-I", str(path), str(ROOT / "ports/con-nx2/con_horizon_shim.c"),
                     str(path / "test.c"), "-o", str(path / "test")], check=True)
     subprocess.run([str(path / "test")], check=True)
 print("Horizon shim contract passed (mock SDK; no actual RNG/hardware test)")

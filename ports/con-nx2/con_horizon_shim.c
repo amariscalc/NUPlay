@@ -31,3 +31,17 @@ size_t nxshim_cpu_count(void)
     size_t count = (size_t)__builtin_popcountll(mask);
     return count ? count : 1;
 }
+
+/* newlib does not supply sysconf here. Rust std queries the page size when
+ * setting thread stacks; Horizon memory mapping uses 4 KiB pages.
+ * Unknown keys fail rather than inventing POSIX capabilities. */
+#include <unistd.h>
+long sysconf(int name)
+{
+    switch (name) {
+    case _SC_PAGESIZE: return 0x1000;
+    case _SC_NPROCESSORS_CONF:
+    case _SC_NPROCESSORS_ONLN: return (long)nxshim_cpu_count();
+    default: errno=EINVAL; return -1;
+    }
+}
