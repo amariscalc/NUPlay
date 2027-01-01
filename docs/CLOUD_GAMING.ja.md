@@ -18,4 +18,4 @@ Xbox Cloud Gaming と GeForce NOW は対応アカウント、サービス利用�
 
 英語、スペイン語、日本語に対応しています。オフラインテストに加え、Linux の一時ディレクトリに 4 個の NRO と Akira / Moonlight の ZIP をインストールし、SHA-256 と OUN0 を確認しました。ただし、Switch 2 のビルドと実機でのログイン・ゲーム配信の確認は未完了です。
 
-PS Plus は [Con の実験用アダプター](../ports/con-nx2/README.md) の開発中です。Linux では実際の Rust エンジンと Opus をリンクし、ローカル UDP で起動と停止を確認しました。まだ NRO のビルド、PSN ログイン、実機での配信はできていません。
+PS Plus は [Con の実験用アダプター](../ports/con-nx2/README.md) の開発中です。Linux では実際の Rust エンジンと Opus をリンクし、ローカル UDP で起動と停止を確認しました。ARM64/Horizon 向けに Opus なしの Rust 静的ライブラリ（410 個の AArch64 ELF オブジェクト）のビルドにも成功しました。libounce とのリンクと最適化ビルドは未検証です。まだ NRO のビルド、PSN ログイン、実機での配信はできていません。
