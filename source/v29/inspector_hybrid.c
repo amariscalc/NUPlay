@@ -618,7 +618,7 @@ static int game_tab_index(int t){for(int i=0;i<5;i++)if(game_tabs[i]==t)return i
 #define LOG_ROWS 12
 static HbLibrary hb;
 static int hbpos=0;
-static int hb_candidate_mode=0,hb_candidate_pos=0,hb_update_prompt=0;
+static int hb_candidate_mode=0,hb_candidate_pos=0,hb_update_prompt=0,hb_remove_prompt=0;
 static void hb_draw_candidates(void);
 static char hbstate[180]="Select an NRO you built or are authorized to run.";
 static int clampi(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
@@ -1247,9 +1247,10 @@ static void bar_for(void){
  if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
+ else if(tab==6&&hb_remove_prompt){bar_add(T("A Remove"),A);bar_add(T("B Cancel"),B);}
  else if(tab==6&&hb_update_prompt){bar_add(T("A Update"),A);bar_add(T("B Cancel"),B);}
  else if(tab==6&&hb_candidate_mode){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}
- else if(tab==6&&content_focus){bar_add(T("A Open"),A);bar_add(T("X Find homebrews"),X);bar_add(T("Y Check updates / repository"),Y);bar_add(T("B Home"),B);}
+ else if(tab==6&&content_focus){bar_add(T("A Open"),A);bar_add(T("X Find homebrews"),X);bar_add(T("Y Check updates / repository"),Y);bar_add(T("- Remove"),M);bar_add(T("B Home"),B);}
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
  else if(tab==HOME_TAB){if(home_n[home_row]){bar_add(T("A Play"),A);bar_add(T("X Options"),X);}else bar_add(T("A Games"),A);}
  else if(tab==0){if(narch>0){bar_add(T("A Open"),A);bar_add(T("- Play"),M);bar_add(T("X Options"),X);}bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
@@ -1504,6 +1505,14 @@ static void hb_choose_file(const char *path){
   hb_library_remove(&hb,hb.count-1);snprintf(hbstate,sizeof(hbstate),"%s",T("Could not save library"));
  }else{hbpos=hb.count-1;snprintf(hbstate,sizeof(hbstate),"%s",T("Homebrew added"));}
  fold_on=fold_hb=0;dirty=1;
+}
+static void hb_remove_selected(void){
+ if(hbpos<0||hbpos>=hb.count||hb_job.mode!=HB_JOB_IDLE)return;
+ hb_library_remove(&hb,hbpos);
+ int ok=hb_library_stage(&hb,ROOT "/homebrew-library.tmp")&&fop_replace(ROOT "/homebrew-library.tmp",ROOT "/homebrew-library.txt");
+ if(!ok)hb_library_load(&hb,ROOT "/homebrew-library.txt");
+ if(hbpos>=hb.count)hbpos=hb.count?hb.count-1:0;
+ snprintf(hbstate,sizeof(hbstate),"%s",ok?T("Removed from library; file kept"):T("Could not save library"));dirty=1;
 }
 static void hb_browse(void){fold_open(HOME_SW2);fold_hb=1;fold_read(NULL);}
 static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;snprintf(path,sizeof(path),"%s",hb.paths[hbpos]);if(!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
@@ -2005,6 +2014,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dm==DM_RUN){if(k&HidNpadButton_B)dm_cancel();k=0;}
   dm_watch();
   if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
+  else if(tab==6&&hb_remove_prompt){if(k&HidNpadButton_B)hb_remove_prompt=0;else if(k&HidNpadButton_A){hb_remove_prompt=0;hb_remove_selected();}dirty=1;k=0;}
   else if(tab==6&&hb_update_prompt){if(k&HidNpadButton_B)hb_update_prompt=0;else if(k&HidNpadButton_A){hb_update_prompt=0;if(hb_install_start(hb_query_path,&hb_job.release))snprintf(hbstate,sizeof(hbstate),"%s",T("Downloading update..."));else snprintf(hbstate,sizeof(hbstate),"%s",T("Cannot start installation"));}dirty=1;k=0;}
   else if(tab==6&&hb_candidate_mode){if(k&HidNpadButton_B)hb_candidate_mode=0;else if(k&HidNpadButton_A)hb_confirm_candidate();else if(k&(up|down))hb_candidate_pos=clampi(hb_candidate_pos+((k&down)?1:-1),0,hb_job.count-1);dirty=1;k=0;}
   else if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
@@ -2012,6 +2022,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(pop){if(pop_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0))break;previous=padGetButtons(&app_pad);k=0;}
   int gt=game_tab_index(tab)>=0;
   /* - : play the selected game, from the library or its page (its page shows the progress the first time) */
+  if((k&HidNpadButton_Minus)&&tab==6){if(content_focus&&hb.count&&hb_job.mode==HB_JOB_IDLE){hb_remove_prompt=1;snprintf(hbstate,sizeof(hbstate),"%s",T("Remove from library? File will be kept"));dirty=1;}k=0;}
   if((k&HidNpadButton_Minus)&&tab==EMU_TAB){if(emu_launch())break;dirty=1;previous=padGetButtons(&app_pad);continue;}
   if((k&HidNpadButton_Minus)&&tab==SWITCH1_TAB){if(ns1_wait&&ns1_launch(1))break;dirty=1;}
   if((k&HidNpadButton_Minus)&&tab==HOME_TAB)k|=HidNpadButton_A;
