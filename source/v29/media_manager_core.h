@@ -243,7 +243,8 @@ static int mm_zip_name(const char *s){
   p=q+1;
  }return 1;
 }
-static int mm_zip_find(FILE *f,int k,MMZipEntry e[2]){
+static int mm_zip_find_named(FILE *f,int k,const char *exact,MMZipEntry e[2]){
+ if(!exact&&(k<0||k>=MM_COUNT))return 0;
  if(fseeko(f,0,SEEK_END)||ftello(f)<22)return 0;
  uint64_t size=(uint64_t)ftello(f);size_t tail=(size_t)(size<65557?size:65557);unsigned char *b=malloc(tail);if(!b)return 0;
  if(!mm_at(f,size-tail,b,tail)){free(b);return 0;}
@@ -257,17 +258,18 @@ static int mm_zip_find(FILE *f,int k,MMZipEntry e[2]){
   char name[256];if(!mm_at(f,at+46,name,nl)||memchr(name,0,nl))return 0;name[nl]=0;at+=46ULL+nl+xl+cl;
   if(!mm_zip_name(name)||((mm_le32(h+38)>>16)&0170000)==0120000)return 0;
   const char *base=strrchr(name,'/');base=base?base+1:name;
-  int which=mm_nro_name(k,base)?0:mm_sources[k].companion&&!strcasecmp(base,"libcobalt.img")?1:-1;
+  int which=exact?(!strcasecmp(base,exact)?0:-1):mm_nro_name(k,base)?0:mm_sources[k].companion&&!strcasecmp(base,"libcobalt.img")?1:-1;
   if(which<0)continue;
-  if(mm_sources[k].companion&&strncasecmp(name,"switch/ouncetube/",17))return 0;
+  if(!exact&&mm_sources[k].companion&&strncasecmp(name,"switch/ouncetube/",17))return 0;
   if(got&(1u<<which))return 0;
   got|=1u<<which;
   MMZipEntry *z=&e[which];z->method=mm_le16(h+10);z->flags=mm_le16(h+8);z->crc=mm_le32(h+16);z->packed=mm_le32(h+20);z->size=mm_le32(h+24);z->local=mm_le32(h+42);memcpy(z->name,name,nl+1);
   if(z->flags&1||mm_le16(h+34)||!z->packed||!z->size||z->size>MM_LIMIT||z->packed>MM_LIMIT||(z->method!=0&&z->method!=8)||z->local>=off||(uint64_t)z->local+30+z->packed>off)return 0;
   if(z->method==0&&z->packed!=z->size)return 0;
  }
- return at==limit&&got==(mm_sources[k].companion?3u:1u)&&((uint64_t)e[0].size+e[1].size)<=MM_LIMIT;
+ return at==limit&&got==(!exact&&mm_sources[k].companion?3u:1u)&&((uint64_t)e[0].size+e[1].size)<=MM_LIMIT;
 }
+static int mm_zip_find(FILE *f,int k,MMZipEntry e[2]){return mm_zip_find_named(f,k,NULL,e);}
 typedef int (*MMCancel)(void *);
 static int mm_zip_extract(FILE *zip,const MMZipEntry *e,const char *dest,MMCancel cancel,void *arg){
  unsigned char h[30];if(!mm_at(zip,e->local,h,sizeof(h))||mm_le32(h)!=0x04034b50||mm_le16(h+6)!=e->flags||mm_le16(h+8)!=e->method)return 0;
