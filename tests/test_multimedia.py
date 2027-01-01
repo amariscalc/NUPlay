@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline synthetic fixtures; no console, Internet, or copyrighted binaries needed."""
 import pathlib
+import random
 import struct
 import subprocess
 import tempfile
@@ -35,6 +36,8 @@ def main():
         link.external_attr=0o120777 << 16
         pack("symlink.zip",entries+[(link,b"../elsewhere")])
         pack("single.zip",[("KaiVideo.nro",nro)],zipfile.ZIP_STORED)
+        # Exercise multiple input/output blocks, both incompressible and highly compressible.
+        pack("large.zip",[("KaiVideo.nro",nro+random.Random(42).randbytes(262144)+bytes(196608))])
         exe=d/"test"
         subprocess.run(["cc","-std=c11","-Wall","-Wextra","-Wno-unused-function","-Werror",
                         "-o",str(exe),str(ROOT/"tests/test_multimedia.c"),"-lz"],check=True)

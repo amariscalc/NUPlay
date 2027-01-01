@@ -208,6 +208,8 @@ static int mm_zip_extract(FILE *zip,const MMZipEntry *e,const char *dest,MMCance
    if(written+nout>e->size||fwrite(out,1,nout,f)!=nout)goto end;
    crc=crc32(crc,out,(uInt)nout);written+=nout;
    if(rc==Z_STREAM_END){if(left||z.avail_in)goto end;ended=1;break;}
+   /* No input and no pending output: fetch the next compressed block. */
+   if(rc==Z_BUF_ERROR&&!z.avail_in&&!nout&&left)break;
    if(rc!=Z_OK||(before==z.avail_in&&!nout))goto end;
    if(cancel&&cancel(arg))goto end;
   }while(z.avail_in||!z.avail_out);

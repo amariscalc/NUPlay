@@ -30,6 +30,7 @@ static void archives(void){
  const char *bad[]={"traversal.zip","duplicate.zip","missing.zip","symlink.zip"};
  for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){f=fopen(bad[i],"rb");assert(f);assert(!mm_zip_find(f,0,e));fclose(f);}
  f=fopen("single.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"single.nro",NULL,NULL));fclose(f);assert(mm_nro_version("single.nro",v));
+ f=fopen("large.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"large.nro",NULL,NULL));fclose(f);assert(mm_nro_version("large.nro",v));
  assert(mm_save_version("test.nro","v1.2.4"));mm_local_version("test.nro",v);assert(!strcmp(v,"v1.2.4"));
  f=fopen("test.nro","ab");assert(f);fputc(0,f);fclose(f);mm_local_version("test.nro",v);assert(!strcmp(v,"1.2.3"));
 }
