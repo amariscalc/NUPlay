@@ -107,8 +107,8 @@ static float cov_region(const char *query,const char *name){
  unsigned q=cov_tags(query,word,15),c=cov_tags(name,word,8),want=0;float s=0;
  for(int i=0;i<15;i++)if(q>>i&1)want|=1u<<as[i];
  if(want&c)s=.06f;
- static const float es[8]={.04f,.03f,.02f,.01f,0,0,0,0},en[8]={0,.03f,.03f,.04f,0,0,0,0};float best=0;
- for(int i=0;i<8;i++)if(c>>i&1){float v=ui_lang==LANG_ES?es[i]:en[i];if(v>best)best=v;}
+ static const float es[8]={.04f,.03f,.02f,.01f,0,0,0,0},en[8]={0,.03f,.03f,.04f,0,0,0,0},fr[8]={0,.03f,.02f,.01f,0,.04f,0,0};float best=0;
+ for(int i=0;i<8;i++)if(c>>i&1){float v=ui_lang==LANG_ES?es[i]:ui_lang==LANG_FR?fr[i]:en[i];if(v>best)best=v;}
  if(cov_tags(name,odd,13)&~cov_tags(query,odd,13))s-=.08f;
  return s+best-(float)strlen(name)*.00002f;}
 /* the collections that have a system's games; a folder may have more than one console's */

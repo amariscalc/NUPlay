@@ -129,7 +129,7 @@ static void dm_names(void){
    int k=stbi_zlib_decode_noheader_buffer((char*)own,32*0x300,(const char*)dg.nacp+2,(int)n);if(k>0){t=own;count=k/0x300;}
 #endif
   }}
- const int es[]={6,5,0,1},en[]={0,1,6,5};const int *first=ui_lang==LANG_ES?es:en;int pick=-1;
+ const int es[]={6,5,0,1},en[]={0,1,6,5},fr[]={3,9,1,0};const int *first=ui_lang==LANG_ES?es:ui_lang==LANG_FR?fr:en;int pick=-1;
  for(int i=0;i<4&&pick<0;i++)if(first[i]<count&&t[first[i]*0x300])pick=first[i];
  for(int i=0;i<count&&pick<0;i++)if(t[i*0x300])pick=i;
  if(pick>=0){char s[0x201];memcpy(s,t+pick*0x300,0x200);s[0x200]=0;ns1_copy(dg.name,sizeof(dg.name),s);

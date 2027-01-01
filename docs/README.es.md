@@ -106,7 +106,7 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 | Multimedia | <kbd>A</kbd> Abrir o instalar · <kbd>X</kbd> Gestionar la app oficial seleccionada · <kbd>Y</kbd> Comprobar todas · <kbd>B</kbd> Volver o cancelar |
 | Volcar juego | <kbd>A</kbd> Volcar · <kbd>B</kbd> Cancelar durante el volcado |
 | Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
-| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español, inglés o japonés; se pregunta la primera vez que se abre NUPlay), portadas o lista, animaciones (también la intro, que se salta con cualquier botón), renderizador e [icono de NUPlay en el menú HOME](../home-icon/README.md) · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
+| Ajustes | Arriba / abajo y <kbd>A</kbd> Idioma (español, inglés, japonés o francés; se pregunta la primera vez que se abre NUPlay), portadas o lista, animaciones (también la intro, que se salta con cualquier botón), renderizador e [icono de NUPlay en el menú HOME](../home-icon/README.md) · <kbd>X</kbd> Animaciones · <kbd>Y</kbd> Renderizador al reiniciar |
 
 ## Multimedia
 

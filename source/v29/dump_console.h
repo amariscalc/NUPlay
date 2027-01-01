@@ -136,8 +136,9 @@ static void dm_about(const DmContent *c,u64 program){
  for(int i=0;i<2&&R_FAILED(r);i++){const struct {u8 attr,pad[3];u32 type;u64 id;} in={tries[i],{0},FsFileSystemType_ContentControl,program};r=dm_fs_open(10,&in,sizeof(in),c->path,&fs.s);}
  if(!dm_ok("name and icon",r))return;
  dg.nacp=dm_whole(&fs,"control.nacp",0x100000,&dg.nacp_n);
- static const char *const es[]={"icon_Spanish.dat","icon_LatinAmericanSpanish.dat","icon_AmericanEnglish.dat","icon_BritishEnglish.dat"},*const en[]={"icon_AmericanEnglish.dat","icon_BritishEnglish.dat"};
- for(int i=0;i<4&&!dg.icon;i++){const char *n=ui_lang==LANG_ES?es[i]:i<2?en[i]:NULL;if(n)dg.icon=dm_whole(&fs,n,2u<<20,&dg.icon_n);}
+ static const char *const es[]={"icon_Spanish.dat","icon_LatinAmericanSpanish.dat","icon_AmericanEnglish.dat","icon_BritishEnglish.dat"},*const en[]={"icon_AmericanEnglish.dat","icon_BritishEnglish.dat"},
+  *const fr[]={"icon_French.dat","icon_CanadianFrench.dat","icon_BritishEnglish.dat","icon_AmericanEnglish.dat"};
+ for(int i=0;i<4&&!dg.icon;i++){const char *n=ui_lang==LANG_ES?es[i]:ui_lang==LANG_FR?fr[i]:i<2?en[i]:NULL;if(n)dg.icon=dm_whole(&fs,n,2u<<20,&dg.icon_n);}
  if(!dg.icon){FsDir d;char root[FS_MAX_PATH]="/";static FsDirectoryEntry e;s64 n;
   if(R_SUCCEEDED(fsFsOpenDirectory(&fs,root,FsDirOpenMode_ReadFiles,&d))){while(!dg.icon&&R_SUCCEEDED(fsDirRead(&d,&n,1,&e))&&n>0)if(!strncmp(e.name,"icon_",5))dg.icon=dm_whole(&fs,e.name,2u<<20,&dg.icon_n);fsDirClose(&d);}}
  dm_log(" control data %u bytes, icon %u bytes",(unsigned)dg.nacp_n,(unsigned)dg.icon_n);fsFsClose(&fs);}
