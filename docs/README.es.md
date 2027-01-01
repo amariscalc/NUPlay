@@ -7,17 +7,17 @@
 
 **NUPlay Aurora** organiza tu colección en una estantería. Pasa de Game Boy a Dreamcast con los botones superiores, toca una portada para seleccionarla o abre un archivo de Switch 2 para explorar su contenido, ver vídeos y comprobar su integridad.
 
-## Estado de esta rama: gestor de aplicaciones Multimedia
+## Estado de esta rama: Juego en la nube y Multimedia
 
 > [!IMPORTANT]
-> La rama `feature/multimedia-app-manager` conserva todas las funcionalidades de **NUPlay Aurora 0.6.0** y añade el instalador y actualizador de aplicaciones multimedia oficiales. La numeración se mantiene en 0.6.0 durante el desarrollo. El código y las pruebas sin conexión están disponibles; la compilación completa para Switch 2 y la validación del nuevo gestor en consola siguen pendientes. El paquete original de 0.6.0 no contiene los cambios de esta rama salvo que se vuelva a compilar desde ella.
+> La rama `feature/cloud-gaming` conserva todas las funcionalidades de **NUPlay Aurora 0.6.0** e incorpora el gestor de Multimedia y una nueva sección Juego en la nube, basada en los clientes homebrew de sus autores. La numeración se mantiene en 0.6.0 durante el desarrollo. El código y las pruebas sin conexión están disponibles; la compilación completa para Switch 2 y la validación del nuevo gestor en consola siguen pendientes. El paquete original de 0.6.0 no contiene los cambios de esta rama salvo que se vuelva a compilar desde ella.
 
 ### Funcionalidades incluidas
 
 - Bibliotecas de Switch 2 y Switch 1, gestión de portadas, favoritos, últimos juegos, inspección de archivos y previsualización multimedia.
 - Doce sistemas emulados, incluida Nintendo 3DS; núcleos integrados y externos, estados de guardado y opciones por juego donde estén disponibles.
 - Explorador de la SD, transferencias USB/MTP y Wi-Fi/FTP, volcado de cartuchos propios de Switch 2 y copia de solo lectura de la NAND, tal como se describe a continuación.
-- **Novedad:** instalación y actualización de cinco proyectos multimedia oficiales, comprobación al arrancar, comprobaciones manuales por aplicación, cola selectiva, progreso en directo, gestión de NRO/ZIP, integridad y recuperación.
+- **Novedad:** instalación y actualización de cinco proyectos multimedia y tres clientes de streaming, comprobación al arrancar, comprobaciones manuales por aplicación, cola selectiva, progreso en directo, gestión de NRO/ZIP, integridad y recuperación.
 - Se conserva la interfaz original de Aurora y el soporte de español, inglés y japonés; los controles, avisos y errores del gestor utilizan las mismas tablas de idioma.
 
 ## Primeros pasos
@@ -90,6 +90,7 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 | Biblioteca | <kbd>A</kbd> Abrir o jugar · <kbd>Y</kbd> Actualizar · <kbd>B</kbd> Inicio · <kbd>+</kbd> Salir de Aurora |
 | Emuladores | <kbd>L</kbd> / <kbd>R</kbd>, o arriba hasta la fila de sistemas, Cambiar de sistema · <kbd>A</kbd> Jugar |
 | Núcleos integrados y PSX | Pulsa ambos sticks a la vez o toca la pantalla para guardar y cargar estados, ajustar la imagen o elegir **Back to NUPlay** |
+| Juego en la nube | <kbd>A</kbd> Abrir o instalar · <kbd>X</kbd> Gestionar cliente · <kbd>Y</kbd> Comprobar todos · <kbd>B</kbd> Volver |
 | Multimedia | <kbd>A</kbd> Abrir o instalar · <kbd>X</kbd> Gestionar la app oficial seleccionada · <kbd>Y</kbd> Comprobar todas · <kbd>B</kbd> Volver o cancelar |
 | Volcar juego | <kbd>A</kbd> Volcar · <kbd>B</kbd> Cancelar durante el volcado |
 | Ficha de Switch 2 | <kbd>L</kbd> / <kbd>R</kbd> Cambiar de pestaña · <kbd>R3</kbd> Ajustes del juego · <kbd>X</kbd> Verificar SHA-256 en **Integridad** |
@@ -122,7 +123,7 @@ Se mantienen las rutas detectadas de las instalaciones reconocidas existentes. C
 
 ### Comprobación de actualizaciones y cola selectiva
 
-- Al arrancar, Aurora consulta en segundo plano los cinco repositorios oficiales. Si una versión instalada reconocida es más antigua, el aviso muestra la versión actual, la nueva y el tamaño de descarga. No se instala nada sin autorización.
+- Al arrancar, Aurora consulta en segundo plano los ocho repositorios de los autores (cinco de Multimedia y tres de Juego en la nube). Si una versión instalada reconocida es más antigua, el aviso muestra la versión actual, la nueva y el tamaño de descarga. No se instala nada sin autorización.
 - Pulsa <kbd>X</kbd> para marcar o desmarcar una actualización, <kbd>A</kbd> para instalar las seleccionadas de forma secuencial o <kbd>B</kbd> para posponer el aviso. En la estantería Multimedia, <kbd>Y</kbd> vuelve a escanear el catálogo y comprueba los cinco proyectos.
 - Las versiones instaladas se leen de los metadatos NRO o de una etiqueta de publicación registrada localmente y vinculada al archivo. Las versiones desconocidas solo se sustituyen con confirmación expresa; no se vuelve a una versión inferior.
 
@@ -143,6 +144,25 @@ El diálogo muestra la aplicación, el cambio de versión, la posición en la co
 El analizador de publicaciones, comparación de versiones, validación NRO, extracción ZIP (incluidos múltiples bloques comprimidos), CRC, cancelación y recuperación de transacciones han superado pruebas sin conexión. También se han analizado correctamente los metadatos oficiales de los cinco proyectos. Estas pruebas no sustituyen una compilación completa para Switch 2, las descargas reales en consola ni las pruebas en hardware.
 
 Pruebas del gestor sin conexión (Linux/WSL, compilador C y cabeceras de desarrollo de zlib): `python3 tests/test_multimedia.py`. Para comprobar cobertura de los tres idiomas y los caracteres de la fuente japonesa: `python3 tests/test_multimedia_languages.py`.
+
+## Juego en la nube
+
+Nueva entrada lateral independiente de Multimedia, con los mismos colores, tarjetas, foco táctil y controles de Aurora. Los clientes son homebrew de terceros: **no son aplicaciones oficiales de Microsoft, NVIDIA ni Sony**. NUPlay no incluye sus binarios ni solicita contraseñas; descarga las publicaciones de sus autores y el inicio de sesión se realiza dentro de cada cliente.
+
+| Servicio | Cliente y repositorio de Switch 2 | Destino de instalación |
+| --- | --- | --- |
+| Xbox Cloud Gaming | [Green-NX](https://github.com/davidkalil10/green-nx_switch-2/releases) | `/switch/green-nx/green-nx-switch2.nro` |
+| GeForce NOW | [Switch2NOW](https://github.com/davidkalil10/Switch2NOW/releases) | `/switch/SwitchNOW/SwitchNOW-switch2.nro` |
+| PlayStation Remote Play | [Akira](https://github.com/chiaki-ng/akira-ounce/releases) | `/switch/akira/akira.nro` |
+| PlayStation Plus Cloud Gaming | En investigación; no disponible | — |
+
+- **A** abre o inicia la instalación individual, **X** gestiona la aplicación y **Y** comprueba los tres servicios de la sección. La comprobación de arranque incluye ambos catálogos y permite seleccionar las actualizaciones. No se instala nada sin autorización.
+- Se muestran versiones (incluidas las etiquetas con sufijos de Switch 2), tamaño, espacio libre y progreso. Las descargas de Switch 1 no se eligen; se aceptan los NRO explícitos para Switch 2 o ZIP compatibles con un NRO identificable. Se comprueba SHA-256 cuando se publica, se eliminan los temporales y se conservan los datos de las cuentas. En Akira, cuyo NRO tiene el mismo nombre para ambas plataformas, una copia manual sin registro de instalación NUPlay exige confirmar su sustitución por la publicación de Switch 2 antes de ofrecer el lanzamiento.
+- Green-NX y Switch2NOW permiten streaming directamente desde el servicio, según la cuenta, región, juegos y plan. Green-NX publica actualmente una compilación preliminar aunque GitHub la marca como publicación normal; es experimental. Akira necesita una PS4 o PS5 propia: no es PS Plus Cloud Gaming.
+- Se necesitan una conexión estable, cuentas y derechos de acceso válidos y un entorno homebrew compatible con los clientes. Al cerrar un NRO se regresa a hbmenu, no necesariamente a Aurora. No se han validado el inicio de sesión, el streaming ni el rendimiento real en consola.
+- Las carpetas conocidas de Green-NX, SwitchNOW/OpenNOWSwitch y Akira se excluyen del FTP de NUPlay, incluidas sus rutas normalizadas y operaciones de renombrado de los directorios padre. Esto reduce la exposición de credenciales, pero no protege copias guardadas en otras rutas ni el acceso físico o USB/MTP a la SD. No inicies FTP en redes no confiables.
+
+**Validación:** pruebas de selección de plataforma y ZIP, comparación de versiones, separación de catálogos, selección de actualizaciones y protección FTP; metadatos de las tres publicaciones consultados y analizados correctamente. El código de la interfaz está disponible en español, inglés y japonés. Pendientes: compilación completa y pruebas reales en Switch 2. Véase [guía técnica y estado de PS Plus](CLOUD_GAMING.md) y [guía japonesa](CLOUD_GAMING.ja.md).
 
 ## Rutas personalizadas y explorador de archivos
 
@@ -178,10 +198,10 @@ En las opciones de un juego de Switch 1, **Modo: directo (prueba)** inicia su NS
 ## Transferencias
 
 > [!WARNING]
-> El servidor FTP da acceso a toda la SD, acepta cualquier credencial y transmite sin cifrar: quien esté en la misma red puede leer, cambiar y borrar archivos. Sigue activo en el resto de Aurora hasta que lo detienes, abres un juego o sales. Usa una red de confianza y detenlo al terminar.
+> El servidor FTP da acceso a la SD salvo las carpetas conocidas de los clientes de nube, acepta cualquier credencial y transmite sin cifrar: quien esté en la misma red puede leer, cambiar y borrar archivos. Sigue activo en el resto de Aurora hasta que lo detienes, abres un juego o sales. Usa una red de confianza y detenlo al terminar.
 
 - **USB / MTP** — Conecta un cable USB de datos al puerto USB-C inferior de la consola (ni el superior ni el dock), pulsa <kbd>X</kbd> para elegir MTP y <kbd>A</kbd> para iniciarlo. La SD aparece en el ordenador como "Nintendo Switch 2". El USB sigue activo mientras usas el resto de Aurora y se detiene al salir o al abrir un juego en otro NRO. Mientras copia se ven el nombre del archivo, una barra de progreso, la velocidad y el tiempo que falta, y el porcentaje en la barra lateral de las demás pantallas. <kbd>Y</kbd> cancela la copia, borra el archivo a medias y reinicia la conexión. Espera a que termine la escritura antes de desconectar. Un archivo que no cabe se rechaza antes de copiarlo, y la pantalla dice cuánto espacio liberar.
-- **Wi-Fi / FTP** — En **Transferir**, pulsa <kbd>A</kbd> para iniciarlo o detenerlo. Usa el modo pasivo y la dirección que aparece en pantalla. Se ve la SD entera, también las carpetas ocultas, y se pueden copiar archivos en los dos sentidos, crear carpetas, renombrar y borrar. Los juegos `.nup` van en `/switch/GAMES/`. Funciona por el puerto `21`, el habitual de FTP, o por el `1337` o el `5000` si el 21 no está disponible. Un `.nup` que no cabe se rechaza nada más empezar; con los demás archivos, la pantalla avisa cuando la tarjeta está casi llena.
+- **Wi-Fi / FTP** — En **Transferir**, pulsa <kbd>A</kbd> para iniciarlo o detenerlo. Usa el modo pasivo y la dirección que aparece en pantalla. Se ve la SD, también las carpetas ocultas salvo las rutas protegidas de clientes en la nube, y se pueden copiar archivos en los dos sentidos, crear carpetas, renombrar y borrar. Los juegos `.nup` van en `/switch/GAMES/`. Funciona por el puerto `21`, el habitual de FTP, o por el `1337` o el `5000` si el 21 no está disponible. Un `.nup` que no cabe se rechaza nada más empezar; con los demás archivos, la pantalla avisa cuando la tarjeta está casi llena.
 
 ## Compilar
 
@@ -202,7 +222,7 @@ La compilación requiere devkitA64, libounce, portlibs de Switch 2 y bibliotecas
 </details>
 
 ```bash
-git clone --depth 1 --branch feature/multimedia-app-manager https://github.com/amariscalc/NUPlay.git
+git clone --depth 1 --branch feature/cloud-gaming https://github.com/amariscalc/NUPlay.git
 cd NUPlay
 docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
@@ -210,7 +230,7 @@ python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 
 Las ocho [pruebas locales](../tests/test_package_sd.py) usan archivos sintéticos. Después, [switch2.sh](../switch2.sh) compila los núcleos, Aurora, PSP, PS2, RetroArch con Flycast y Toronja. Genera los dos ZIP y comprueba sus sumas SHA-256. Cada ejecución guarda sus registros en `build/run-*/`.
 
-Si ya tienes el repositorio, descarga los cambios y cambia a `feature/multimedia-app-manager` antes de compilar. Ejecuta `python3 tests/test_multimedia.py` por separado para las nuevas pruebas sin conexión (requiere un compilador C y cabeceras de desarrollo de zlib).
+Si ya tienes el repositorio, descarga los cambios y cambia a `feature/cloud-gaming` antes de compilar. Ejecuta `python3 tests/test_multimedia.py` por separado para las nuevas pruebas sin conexión (requiere un compilador C y cabeceras de desarrollo de zlib).
 
 ### Contenido de dist/
 

@@ -35,6 +35,8 @@ def main():
         link.create_system=3
         link.external_attr=0o120777 << 16
         pack("symlink.zip",entries+[(link,b"../elsewhere")])
+        pack("cloud.zip",[("switch/green-nx/green-nx.nro",nro),("switch/green-nx/green-nx-switch2.nro",nro)])
+        pack("wrong-cloud.zip",[("switch/green-nx/green-nx.nro",nro)])
         pack("single.zip",[("KaiVideo.nro",nro)],zipfile.ZIP_STORED)
         # Exercise multiple input/output blocks, both incompressible and highly compressible.
         pack("large.zip",[("KaiVideo.nro",nro+random.Random(42).randbytes(262144)+bytes(196608))])

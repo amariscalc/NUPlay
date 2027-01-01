@@ -2,16 +2,16 @@
 #define NUPLAY_MEDIA_MANAGER_UI_H
 /* UI uses Aurora's existing text, panels, bars, colours, controls and touch handling. */
 enum {MM_UI_NONE,MM_UI_CHECK,MM_UI_INFO,MM_UI_PROMPT,MM_UI_DOWNLOAD,MM_UI_RESULT};
-static int media_ui,media_check_kind,media_info_k,media_pending_prompt,media_prompt_pos,media_batch_pos,media_batch_count,media_batch_done;
+static int media_ui,media_check_kind,media_info_k,media_pending_prompt,media_prompt_pos,media_prompt_mask,media_batch_pos,media_batch_count,media_batch_done;
 static char media_info_path[MM_PATH],media_info_version[MM_VERSION],media_result[200];
 typedef struct {int k,selected;char path[MM_PATH],version[MM_VERSION];} MMChoice;
 static MMChoice media_choices[MEDIA_MAX],media_queue[MEDIA_MAX];static int media_choice_n;
 static double media_progress_time,media_progress_sample,media_speed,media_redraw;static uint64_t media_progress_last;
-static int media_find_path(const char *path,int k){for(int i=0;i<media_n;i++)if(media_app[i].known==k&&!strcmp(media_app[i].path,path))return i;return -1;}
+static int media_find_path(const char *path,int k){for(int i=0;i<media_n;i++)if(media_at(i)->known==k&&!strcmp(media_at(i)->path,path))return i;return -1;}
 static void media_choice_set(MMChoice *c,const MediaApp *a){c->k=a->known;c->selected=1;snprintf(c->path,sizeof(c->path),"%s",a->path);snprintf(c->version,sizeof(c->version),"%s",a->version);}
 static void media_choice_list(void){
  media_choice_n=0;media_prompt_pos=0;
- for(int i=0;i<media_n&&media_choice_n<MEDIA_MAX;i++)if(media_update(&media_app[i]))media_choice_set(&media_choices[media_choice_n++],&media_app[i]);
+ for(int i=0;i<media_total&&media_choice_n<MEDIA_MAX;i++)if(media_app[i].known>=0&&(media_prompt_mask&(1<<media_app[i].known))&&media_update(&media_app[i]))media_choice_set(&media_choices[media_choice_n++],&media_app[i]);
 }
 static void media_result_set(const char *s){snprintf(media_result,sizeof(media_result),"%s",s);media_ui=MM_UI_RESULT;dirty=1;}
 static void media_check(int kind,int mask){ /* 0 boot, 1 all, 2 individual */
@@ -21,15 +21,15 @@ static void media_check(int kind,int mask){ /* 0 boot, 1 all, 2 individual */
  if(kind)media_ui=MM_UI_CHECK;
  mm_start();dirty=1;
 }
-static void media_boot_check(void){media_refresh();media_check(0,(1<<MM_COUNT)-1);}
+static void media_boot_check(void){media_refresh();media_check(0,MM_ALL_MASK);}
 static void media_check_all(void){
  if(mm_job.mode==MM_CHECK&&media_check_kind==0){media_check_kind=1;media_ui=MM_UI_CHECK;dirty=1;return;}
  if(mm_job.mode!=MM_IDLE)return;
- media_refresh();media_check(1,(1<<MM_COUNT)-1);
+ media_refresh();media_check(1,mm_group_mask(media_scope));
 }
 static void media_manage(void){
  if(!media_managed())return;
- MediaApp *a=&media_app[media_pos];
+ MediaApp *a=media_at(media_pos);
  media_info_k=a->known;snprintf(media_info_path,sizeof(media_info_path),"%s",a->path);
  snprintf(media_info_version,sizeof(media_info_version),"%s",a->version);
  if(mm_job.mode==MM_CHECK){media_ui=MM_UI_INFO;dirty=1;return;}
@@ -53,7 +53,7 @@ static void media_begin_next(void){
  else snprintf(mm_job.target,sizeof(mm_job.target),SD_PREFIX "%s",mm_sources[q->k].dest);
  struct stat st;mm_job.had=mm_regular(mm_job.target,&st);
  if(mm_job.had!=(q->path[0]!=0)){media_result_set("Application changed; check again");return;}
- if(mm_job.had){char version[MM_VERSION];mm_local_version(mm_job.target,version);
+ if(mm_job.had){char version[MM_VERSION];mm_app_version(q->k,mm_job.target,version);
   if(strcmp(version,q->version)){media_result_set("Application changed; check again");return;}
   mm_job.expected_size=(uint64_t)st.st_size;mm_job.expected_time=(long long)st.st_mtime;}
  mm_job.k=q->k;mm_job.release=*r;mm_job.mode=MM_DOWNLOAD;
@@ -80,9 +80,9 @@ static void media_tick(void){
    if(mm_cancelled(&mm_job)){if(media_ui==MM_UI_CHECK)media_ui=MM_UI_NONE;}
    else if(media_check_kind==2)media_ui=MM_UI_INFO;
    else{
-    media_refresh();media_choice_list();
+    media_refresh();media_prompt_mask=mm_job.mask;media_choice_list();
     if(media_choice_n){media_pending_prompt=1;if(media_ui==MM_UI_CHECK)media_ui=MM_UI_NONE;}
-    else if(media_check_kind==1&&media_ui==MM_UI_CHECK){int errors=0;for(int k=0;k<MM_COUNT;k++)errors+=media_releases[k].state==MM_ERROR||media_releases[k].state==MM_UNKNOWN;
+    else if(media_check_kind==1&&media_ui==MM_UI_CHECK){int errors=0;for(int k=0;k<MM_COUNT;k++)if(mm_job.mask&(1<<k))errors+=media_releases[k].state==MM_ERROR||media_releases[k].state==MM_UNKNOWN;
      media_result_set(errors?"Some update checks failed":"No updates available");}
    }
    dirty=1;
@@ -95,7 +95,7 @@ static void media_tick(void){
   }
  }
  if(media_pending_prompt&&media_prompt_allowed()){media_pending_prompt=0;media_choice_list();if(media_choice_n)media_ui=MM_UI_PROMPT;dirty=1;}
- if(media_ui==MM_UI_DOWNLOAD||media_ui==MM_UI_CHECK||(tab==MEDIA_TAB&&mm_job.mode==MM_CHECK)){
+ if(media_ui==MM_UI_DOWNLOAD||media_ui==MM_UI_CHECK||(media_tab(tab)&&mm_job.mode==MM_CHECK)){
   double t=now();if(t-media_redraw>=.15){media_redraw=t;dirty=1;}
   if(media_ui==MM_UI_DOWNLOAD&&t-media_progress_sample>=.5){uint64_t z=atomic_load(&mm_job.received);double rate=(double)(z-media_progress_last)/(t-media_progress_sample);
    media_speed=media_speed?media_speed*.6+rate*.4:rate;media_progress_sample=t;media_progress_last=z;}
@@ -137,7 +137,7 @@ static void media_dialog(void){
  if(!media_ui)return;
  char v[400],a[64],b[64];ring_on=0;rect(0,0,LOG_W,LOG_H,C(3,6,14),166);pop_panel(330,145,620,455);
  if(media_ui==MM_UI_CHECK){
-  text(360,190,560,T("Checking multimedia updates..."),F_HEAD,WHITE);
+  text(360,190,560,T(mm_job.mask==MM_ALL_MASK?"Checking app updates...":media_scope==MM_CLOUD?"Checking cloud updates...":"Checking multimedia updates..."),F_HEAD,WHITE);
   int done=atomic_load(&mm_job.checked),total=0;for(int k=0;k<MM_COUNT;k++)total+=!!(mm_job.mask&(1<<k));
   snprintf(v,sizeof(v),"%d / %d",done,total);text(360,270,560,v,F_BODY,MUTED);draw_bar(360,300,560,8,total?(double)done/total:0,ACCENT);
   if(mm_cancelled(&mm_job))text(360,355,560,T("Stopping..."),F_BODY,MUTED);
@@ -153,13 +153,15 @@ static void media_dialog(void){
    media_pair(425,"Integrity",r->digest[0]||r->sums[0]?"SHA-256":T("Size and NRO validation"),MUTED);
    if(!media_info_path[0])text(360,463,560,mm_sources[media_info_k].dest,F_SMALL,MUTED);
    else text(360,463,560,sd_less(media_info_path),F_SMALL,MUTED);
-   if(media_info_path[0]&&mm_compare(media_info_version,r->tag)==2)text(360,510,560,T("Installed version unknown; confirm replacement"),F_TEXT,ACCENT);
+   if(media_info_path[0]&&media_info_k==MM_COUNT-1&&!media_info_version[0])text(360,510,560,T("Verify Switch 2 build"),F_TEXT,ACCENT);
+   else if(media_info_path[0]&&mm_compare(media_info_version,r->tag)==2)text(360,510,560,T("Installed version unknown; confirm replacement"),F_TEXT,ACCENT);
    else if(!media_can_install()&&mm_job.mode==MM_IDLE)text(360,510,560,T("No newer version"),F_TEXT,GREEN);
-  }else text(360,365,560,mm_job.mode==MM_CHECK?T("Checking multimedia updates..."):r->state==MM_NO_ASSET?T("No compatible release"):T("Check failed"),F_BODY,MUTED);
+   else if(mm_sources[media_info_k].group==MM_CLOUD)text(360,510,560,T("Unofficial client; own account required"),F_TEXT,ACCENT);
+  }else text(360,365,560,mm_job.mode==MM_CHECK?T(mm_job.mask==MM_ALL_MASK?"Checking app updates...":media_scope==MM_CLOUD?"Checking cloud updates...":"Checking multimedia updates..."):r->state==MM_NO_ASSET?T("No compatible release"):T("Check failed"),F_BODY,MUTED);
   return;
  }
  if(media_ui==MM_UI_PROMPT){
-  text(360,190,560,T("Multimedia updates available"),F_HEAD,WHITE);
+  text(360,190,560,T(media_prompt_mask==MM_ALL_MASK?"App updates available":media_prompt_mask==mm_group_mask(MM_CLOUD)?"Cloud updates available":"Multimedia updates available"),F_HEAD,WHITE);
   int base=media_prompt_pos/5*5;unsigned selected=0;uint64_t bytes=0;
   for(int i=0;i<media_choice_n;i++)if(media_choices[i].selected){selected++;bytes+=media_releases[media_choices[i].k].size;}
   for(int i=base;i<media_choice_n&&i<base+5;i++){
@@ -187,7 +189,7 @@ static void media_dialog(void){
   if(media_speed>0&&got<total)snprintf(v,sizeof(v),"%.0f s",(total-got)/media_speed);else snprintf(v,sizeof(v),"-");media_pair(464,"Time remaining",v,WHITE);
   text(360,510,560,mm_job.release.name,F_SMALL,MUTED);return;
  }
- text(360,190,560,T("Multimedia"),F_HEAD,WHITE);
+ text(360,190,560,T(media_title()),F_HEAD,WHITE);
  cov_lines(360,275,560,4,T(media_result),F_BODY,WHITE);
  if(media_batch_count){snprintf(v,sizeof(v),T("%d / %d installed"),media_batch_done,media_batch_count);text(360,420,560,v,F_BODY,media_batch_count==media_batch_done?GREEN:MUTED);}
 }

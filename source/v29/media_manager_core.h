@@ -17,15 +17,21 @@
 #define MM_PATH 800
 #define MM_VERSION 64
 #define MM_URL 1024
-typedef struct { const char *repo,*prefix,*name,*dest; int companion; } MMSource;
+enum {MM_MULTIMEDIA,MM_CLOUD};
+typedef struct { const char *repo,*prefix,*name,*dest; int companion,group; const char *exact_nro; } MMSource;
 static const MMSource mm_sources[]={
- {"nyathea/ouncetube","ouncetube","OunceTube","/switch/ouncetube/ouncetube.nro",1},
- {"Sank-kab/KaiTube","kaitube","KaiTube","/switch/KaiTube.nro",0},
- {"mizuiroame/kaivideo","kaivideo","KaiVideo","/switch/kaivideo/KaiVideo.nro",0},
- {"mizuiroame/kaiplayer","kaiplayer","KaiPlayer","/switch/kaiplayer/KaiPlayer.nro",0},
- {"mizuiroame/kairadio","kairadio","KaiRadio","/switch/kairadio/KaiRadio.nro",0}
+ {"nyathea/ouncetube","ouncetube","OunceTube","/switch/ouncetube/ouncetube.nro",1,MM_MULTIMEDIA,NULL},
+ {"Sank-kab/KaiTube","kaitube","KaiTube","/switch/KaiTube.nro",0,MM_MULTIMEDIA,NULL},
+ {"mizuiroame/kaivideo","kaivideo","KaiVideo","/switch/kaivideo/KaiVideo.nro",0,MM_MULTIMEDIA,NULL},
+ {"mizuiroame/kaiplayer","kaiplayer","KaiPlayer","/switch/kaiplayer/KaiPlayer.nro",0,MM_MULTIMEDIA,NULL},
+ {"mizuiroame/kairadio","kairadio","KaiRadio","/switch/kairadio/KaiRadio.nro",0,MM_MULTIMEDIA,NULL},
+ {"davidkalil10/green-nx_switch-2","green-nx","Xbox Cloud Gaming","/switch/green-nx/green-nx-switch2.nro",0,MM_CLOUD,"green-nx-switch2.nro"},
+ {"davidkalil10/Switch2NOW","SwitchNOW","GeForce NOW","/switch/SwitchNOW/SwitchNOW-switch2.nro",0,MM_CLOUD,"SwitchNOW-switch2.nro"},
+ {"chiaki-ng/akira-ounce","akira","PlayStation Remote Play","/switch/akira/akira.nro",0,MM_CLOUD,"akira.nro"}
 };
 #define MM_COUNT ((int)(sizeof(mm_sources)/sizeof(*mm_sources)))
+#define MM_ALL_MASK ((1<<MM_COUNT)-1)
+static int mm_group_mask(int group){int mask=0;for(int k=0;k<MM_COUNT;k++)if(mm_sources[k].group==group)mask|=1<<k;return mask;}
 enum {MM_UNKNOWN,MM_OK,MM_NO_ASSET,MM_ERROR};
 typedef struct {int state,zip; uint64_t size; char tag[MM_VERSION],name[256],url[MM_URL],digest[65],sums[MM_URL];} MMRelease;
 
@@ -73,7 +79,16 @@ static int mm_safe_value(const char *s){
  return 1;
 }
 static int mm_suffix(const char *name,const char *ext){size_t n=strlen(name),e=strlen(ext);return n>=e&&!strcasecmp(name+n-e,ext);}
-static int mm_nro_name(int k,const char *name){return !strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix))&&mm_suffix(name,".nro");}
+static int mm_nro_name(int k,const char *name){return mm_sources[k].exact_nro?!strcasecmp(name,mm_sources[k].exact_nro):!strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix))&&mm_suffix(name,".nro");}
+/* The Switch 2 forks publish both platforms. Accept only the explicit Switch 2 asset;
+ * ZIP fallback is allowed only with an explicitly platform-labelled archive. */
+static int mm_zip_asset(int k,const char *name){
+ if(!mm_suffix(name,".zip")||!strncasecmp(name,"Source",6))return 0;
+ if(strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix)))return 0;
+ if(mm_sources[k].group!=MM_CLOUD)return 1;
+ return mm_suffix(name,"-switch2.zip")||mm_suffix(name,"_switch2.zip")||
+        (k==MM_COUNT-1&&!strncasecmp(name,"akira-ounce-",12)&&!mm_suffix(name,"-debug-symbols.zip"));
+}
 static int mm_asset_url(int k,const char *url,const char *tag,const char *name){
  char expect[MM_URL];int n=snprintf(expect,sizeof(expect),"https://github.com/%s/releases/download/%s/%s",mm_sources[k].repo,tag,name);
  return n>0&&(size_t)n<sizeof(expect)&&!strcasecmp(url,expect);
@@ -91,8 +106,8 @@ static int mm_parse_release(int k,const char *s,size_t len,MMRelease *r){
  for(int i=a+1;i<t[a].next;i=t[i].next){
   char name[256],url[MM_URL],hash[80]="";uint64_t size=mm_number(&j,mm_key(&j,i,"size"));
   if(!size||!mm_str(&j,mm_key(&j,i,"name"),name,sizeof(name))||!mm_safe_value(name)||!mm_str(&j,mm_key(&j,i,"browser_download_url"),url,sizeof(url))||!mm_asset_url(k,url,r->tag,name))continue;
-  if(!strcasecmp(name,"SHA256SUMS")&&size<=65536){snprintf(r->sums,sizeof(r->sums),"%s",url);continue;}
-  int z=mm_nro_name(k,name)?(mm_sources[k].companion?1:3):(!strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix))&&mm_suffix(name,".zip"))?(mm_sources[k].companion?3:2):0;
+  if((!strcasecmp(name,"SHA256SUMS")||!strcasecmp(name,"SHA256SUMS.txt"))&&size<=65536){snprintf(r->sums,sizeof(r->sums),"%s",url);continue;}
+  int z=mm_nro_name(k,name)?(mm_sources[k].companion?1:3):mm_zip_asset(k,name)?(mm_sources[k].companion?3:2):0;
   if(!z||size>MM_LIMIT||z<rank)continue;
   if(z==rank){ambiguous=1;continue;}
   rank=z;ambiguous=0;r->zip=mm_suffix(name,".zip");r->size=size;
@@ -103,16 +118,27 @@ static int mm_parse_release(int k,const char *s,size_t len,MMRelease *r){
  if(rank&&!ambiguous&&(!mm_sources[k].companion||r->zip))r->state=MM_OK;
  end:free(t);return r->state!=MM_ERROR;
 }
-/* Numeric stable versions only; unknown formats never trigger an automatic downgrade/replacement. */
-static int mm_parts(const char *p,unsigned v[4]){
- memset(v,0,4*sizeof(*v));if(*p=='v'||*p=='V')p++;
- for(int i=0;i<4;i++){if(!isdigit((unsigned char)*p))return 0;unsigned n=0;while(isdigit((unsigned char)*p)){if(n>10000000)return 0;n=n*10+(unsigned)(*p++-'0');}v[i]=n;if(!*p)return 1;if(*p++!='.')return 0;}return 0;
+/* Numeric release tags, with explicit pre/rc stages and Switch 2 platform suffix.
+ * Unknown formats remain unknown, never trigger replacement automatically. */
+typedef struct {unsigned part[4],stage,serial;} MMVersion;
+static int mm_uint(const char **p,unsigned *out){
+ if(!isdigit((unsigned char)**p))return 0;
+ unsigned n=0;while(isdigit((unsigned char)**p)){if(n>10000000)return 0;n=n*10+(unsigned)(*(*p)++-'0');}*out=n;return 1;
+}
+static int mm_parts(const char *p,MMVersion *v){
+ memset(v,0,sizeof(*v));v->stage=2;if(*p=='v'||*p=='V')p++;
+ for(int i=0;i<4;i++){if(!mm_uint(&p,&v->part[i]))return 0;if(*p!='.')break;if(i==3)return 0;p++;}
+ if(!strncmp(p,"pre",3)){v->stage=0;p+=3;if(!mm_uint(&p,&v->serial))return 0;}
+ else if(!strncmp(p,"-rc.",4)){v->stage=1;p+=4;if(!mm_uint(&p,&v->serial))return 0;}
+ if(!strcasecmp(p,"-switch2"))p+=8;
+ return !*p;
 }
 static int mm_compare(const char *current,const char *latest){ /* 2 unknown, -1 update, 0 same, 1 installed newer */
  if(*current&&!strcasecmp(current,latest))return 0;
- unsigned a[4],b[4];if(!mm_parts(current,a)||!mm_parts(latest,b))return 2;
- for(int i=0;i<4;i++)if(a[i]!=b[i])return a[i]<b[i]?-1:1;
- return 0;
+ MMVersion a,b;if(!mm_parts(current,&a)||!mm_parts(latest,&b))return 2;
+ for(int i=0;i<4;i++)if(a.part[i]!=b.part[i])return a.part[i]<b.part[i]?-1:1;
+ if(a.stage!=b.stage)return a.stage<b.stage?-1:1;
+ return a.serial==b.serial?0:a.serial<b.serial?-1:1;
 }
 static uint16_t mm_le16(const unsigned char *p){return (uint16_t)(p[0]|(unsigned)p[1]<<8);}
 static uint32_t mm_le32(const unsigned char *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
@@ -135,13 +161,20 @@ static int mm_nro_version(const char *path,char out[MM_VERSION]){
 static int mm_path_suffix(char *out,size_t cap,const char *path,const char *suffix){int n=snprintf(out,cap,"%s%s",path,suffix);return n>0&&(size_t)n<cap;}
 static int mm_regular(const char *path,struct stat *st){return !stat(path,st)&&S_ISREG(st->st_mode);}
 static int mm_exists(const char *path){struct stat st;return !stat(path,&st);}
-static void mm_local_version(const char *path,char out[MM_VERSION]){
+static int mm_local_version(const char *path,char out[MM_VERSION]){
  mm_nro_version(path,out);char side[MM_PATH],tag[MM_VERSION],nacp[MM_VERSION],current[MM_VERSION];struct stat st;unsigned long long z;long long mt;
  snprintf(current,sizeof(current),"%s",out);
- if(!mm_regular(path,&st)||!mm_path_suffix(side,sizeof(side),path,".nuplay-version"))return;
- FILE *f=fopen(side,"r");if(!f)return;
- if(fscanf(f,"%llu %lld %63s %63s",&z,&mt,tag,nacp)==4&&z==(unsigned long long)st.st_size&&mt==(long long)st.st_mtime&&mm_safe_value(tag)&&!strcmp(nacp,current[0]?current:"-"))snprintf(out,MM_VERSION,"%s",tag);
- fclose(f);
+ if(!mm_regular(path,&st)||!mm_path_suffix(side,sizeof(side),path,".nuplay-version"))return 0;
+ FILE *f=fopen(side,"r");if(!f)return 0;
+ int recorded=fscanf(f,"%llu %lld %63s %63s",&z,&mt,tag,nacp)==4&&z==(unsigned long long)st.st_size&&mt==(long long)st.st_mtime&&mm_safe_value(tag)&&!strcmp(nacp,current[0]?current:"-");
+ if(recorded)snprintf(out,MM_VERSION,"%s",tag);
+ fclose(f);return recorded;
+}
+/* Akira has the same filename on both consoles. Unknown/manual copies must be replaced
+ * explicitly with the Switch 2 release before NUPlay offers to launch them. */
+static void mm_app_version(int k,const char *path,char out[MM_VERSION]){
+ int recorded=mm_local_version(path,out);
+ if(k==MM_COUNT-1&&!recorded)out[0]=0;
 }
 static int mm_sync(FILE *f){int ok=!fflush(f);if(ok&&fsync(fileno(f))&&errno!=ENOSYS&&errno!=EINVAL)ok=0;if(fclose(f))ok=0;return ok;}
 static int mm_save_version(const char *path,const char *tag){

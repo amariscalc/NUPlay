@@ -7,17 +7,17 @@
 
 **NUPlay Aurora** puts your collection on a shelf. Flip from Game Boy to Dreamcast with the shoulder buttons, tap a cover to select it, or open a Switch 2 archive to browse its files, preview media and check its integrity.
 
-## Current branch: Multimedia app manager
+## Current branch: Cloud Gaming and Multimedia
 
 > [!IMPORTANT]
-> This branch, `feature/multimedia-app-manager`, retains the complete **NUPlay Aurora 0.6.0** feature set and adds the official multimedia app installer/updater. The application version remains 0.6.0 while the new feature is under development. The source and offline tests are available; a complete Switch 2 build and on-console validation of the new manager are still pending. The existing 0.6.0 SD package does not contain these branch changes unless rebuilt from this branch.
+> This branch, `feature/cloud-gaming`, retains the complete **NUPlay Aurora 0.6.0** feature set and adds the Multimedia manager plus a separate Cloud Gaming shelf for independent homebrew clients. The application version remains 0.6.0 while the new feature is under development. The source and offline tests are available; a complete Switch 2 build and on-console validation of the new manager are still pending. The existing 0.6.0 SD package does not contain these branch changes unless rebuilt from this branch.
 
 ### What is included
 
 - Switch 2 and Switch 1 libraries, cover management, favourites and recent games, file inspection and media previews.
 - Twelve emulated systems, including Nintendo 3DS; external and integrated cores, save states and per-game options where supported.
 - SD file browser, USB/MTP and Wi-Fi/FTP transfer, backups of owned Switch 2 cartridges and read-only NAND backup, as described below.
-- **New:** installation and update management for five official multimedia projects, startup checks, per-app manual checks, selective update queues, live progress, NRO/ZIP handling, integrity checks and recovery.
+- **New:** installation and update management for five multimedia projects and three streaming clients, startup checks, per-app manual checks, selective update queues, live progress, NRO/ZIP handling, integrity checks and recovery.
 - Original Aurora interface and existing Spanish, English and Japanese language support retained; the new manager's controls, messages and errors use the same language tables.
 
 ## Quick start
@@ -90,6 +90,7 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 | Library | <kbd>A</kbd> Open or play · <kbd>Y</kbd> Refresh · <kbd>B</kbd> Home · <kbd>+</kbd> Exit Aurora |
 | Emulators | <kbd>L</kbd> / <kbd>R</kbd>, or up to the row of systems, Change system · <kbd>A</kbd> Play |
 | Integrated cores and PSX | Press both sticks together or tap the screen for save states, picture settings and **Back to NUPlay** |
+| Cloud Gaming | <kbd>A</kbd> Open / install · <kbd>X</kbd> Manage client · <kbd>Y</kbd> Check all · <kbd>B</kbd> Back |
 | Multimedia | <kbd>A</kbd> Open / install · <kbd>X</kbd> Manage selected official app · <kbd>Y</kbd> Check all · <kbd>B</kbd> Back / cancel |
 | Dump game | <kbd>A</kbd> Dump · <kbd>B</kbd> Cancel while it dumps |
 | Switch 2 details | <kbd>L</kbd> / <kbd>R</kbd> Browse tabs · <kbd>R3</kbd> Game settings · <kbd>X</kbd> Verify SHA-256 on **Integrity** |
@@ -122,7 +123,7 @@ Existing recognised installations keep their detected paths. Any other trusted c
 
 ### Update checks and selective queues
 
-- At launch, Aurora queries all five official repositories in a background thread. When a recognised installed version is older, the dialog lists its current and new versions and download size. No installation is performed without consent.
+- At launch, Aurora queries all eight upstream repositories (five multimedia and three streaming clients) in a background thread. When a recognised installed version is older, the dialog lists its current and new versions and download size. No installation is performed without consent.
 - Press <kbd>X</kbd> to select or deselect an update, <kbd>A</kbd> to install the selected apps sequentially, or <kbd>B</kbd> to dismiss the notice. In the Multimedia shelf, <kbd>Y</kbd> refreshes the catalogue and checks all five projects.
 - Installed versions are read from NRO metadata or a matching locally recorded release tag. Unknown versions require explicit confirmation before replacement, and a newer installed version is not downgraded.
 
@@ -143,6 +144,25 @@ The dialog displays the application, version change, queue position, received an
 The release metadata parser, version comparison, NRO validation, ZIP extraction (including multiple compressed blocks), CRC, cancellation and transaction recovery have passed offline tests. The official release metadata for all five projects was also successfully parsed. These tests are not a substitute for a complete Switch 2 build, actual downloads on the console or hardware testing.
 
 Offline manager tests (Linux/WSL, C compiler and zlib development headers): `python3 tests/test_multimedia.py`. The language coverage and Japanese glyph test is `python3 tests/test_multimedia_languages.py`.
+
+## Cloud Gaming
+
+A separate sidebar shelf uses Aurora's existing colours, cards, focus, touch and controls. These are independent homebrew clients, **not official Microsoft, NVIDIA or Sony applications**. NUPlay does not bundle their executables or request account passwords; it downloads from their maintainers' release repositories and sign-in is handled by the clients.
+
+| Service | Switch 2 client and releases | New installation |
+| --- | --- | --- |
+| Xbox Cloud Gaming | [Green-NX](https://github.com/davidkalil10/green-nx_switch-2/releases) | `/switch/green-nx/green-nx-switch2.nro` |
+| GeForce NOW | [Switch2NOW](https://github.com/davidkalil10/Switch2NOW/releases) | `/switch/SwitchNOW/SwitchNOW-switch2.nro` |
+| PlayStation Remote Play | [Akira](https://github.com/chiaki-ng/akira-ounce/releases) | `/switch/akira/akira.nro` |
+| PlayStation Plus Cloud Gaming | Research only; unavailable | — |
+
+- **A** opens or starts individual installation, **X** manages the selected client, **Y** checks all three clients in this shelf. Startup checks cover both shelves and show a selective update queue. Nothing is installed without consent.
+- Current and latest versions (including Switch 2 tag suffixes), size, free space and progress are displayed. Switch 1 assets are never selected for installation: only explicit Switch 2 NROs or compatible ZIPs containing the recognised NRO are accepted. Published SHA-256 is checked, temporary files are removed and account data is preserved. Because both Akira builds use the same filename, a manual Akira copy without a NUPlay installation record requires explicit replacement with the Switch 2 release before NUPlay offers to launch it.
+- Green-NX and Switch2NOW stream directly from their services subject to account, region, games and plan. Green-NX currently publishes a preliminary build even though GitHub marks it as a regular release; treat it as experimental. Akira requires your own PS4 or PS5; it is not PS Plus cloud streaming.
+- A stable connection, valid accounts and entitlements, and a compatible homebrew environment are necessary. Leaving an external NRO returns to hbmenu, not necessarily Aurora. Sign-in, streaming and real hardware performance have not been verified.
+- NUPlay's FTP server excludes known Green-NX, SwitchNOW/OpenNOWSwitch and Akira account directories, including normalised paths and parent directory renames. This reduces exposure but does not protect copies stored elsewhere, physical SD access or USB/MTP. Do not start FTP on an untrusted network.
+
+**Validation:** platform-specific asset and ZIP selection, version ordering, isolated catalogues, selective update queues and FTP path protection tested offline; all three live release metadata objects were parsed successfully. English, Spanish and Japanese UI strings are covered. A full Switch 2 build and on-console tests remain pending. See the [technical status and PS Plus research](docs/CLOUD_GAMING.md) and [Japanese guide](docs/CLOUD_GAMING.ja.md).
 
 ## Your own game folders and the file browser
 
@@ -178,10 +198,10 @@ In a Switch 1 game's options, **Mode: direct (test)** starts its NSP or XCI as i
 ## Transfer
 
 > [!WARNING]
-> The FTP server gives access to the whole SD card, accepts any credentials and sends traffic in plain text: anyone on the same network can read, change and delete files. It stays on in the rest of Aurora until you stop it, open a game or exit. Use a trusted network and stop it when finished.
+> The FTP server gives access to the SD card except known cloud-client directories, accepts any credentials and sends traffic in plain text: anyone on the same network can read, change and delete files. It stays on in the rest of Aurora until you stop it, open a game or exit. Use a trusted network and stop it when finished.
 
 - **USB / MTP** — Connect a USB data cable to the USB-C port on the bottom of the console (not the top port or the dock), press <kbd>X</kbd> to select MTP and <kbd>A</kbd> to start it. The card appears on the computer as "Nintendo Switch 2". USB stays on while you use the rest of Aurora and stops when you exit or start a game in another NRO. While a file is copied, Transfer shows its name, a progress bar, the speed and the time left, and the sidebar shows the percentage on the other screens. <kbd>Y</kbd> cancels the copy, removes the partial file and restarts the connection. Wait for writes to finish before unplugging. A file that does not fit is refused before it is copied, and the screen says how much space to free.
-- **Wi-Fi / FTP** — In **Transfer**, press <kbd>A</kbd> to start or stop it. Use passive mode and the address shown on screen. The whole card is there, hidden folders too: copy files both ways, make folders, rename and delete. `.nup` games go in `/switch/GAMES/`. It works on port `21`, the usual one for FTP, or on `1337` or `5000` if 21 is not available. A `.nup` that does not fit is refused as soon as it starts; for any other file, the screen warns when the card is almost full.
+- **Wi-Fi / FTP** — In **Transfer**, press <kbd>A</kbd> to start or stop it. Use passive mode and the address shown on screen. The card is there, hidden folders too except protected cloud-client directories: copy files both ways, make folders, rename and delete. `.nup` games go in `/switch/GAMES/`. It works on port `21`, the usual one for FTP, or on `1337` or `5000` if 21 is not available. A `.nup` that does not fit is refused as soon as it starts; for any other file, the screen warns when the card is almost full.
 
 ## Build
 
@@ -202,7 +222,7 @@ The build expects devkitA64, libounce, Switch 2 portlibs and static FFmpeg, libc
 </details>
 
 ```bash
-git clone --depth 1 --branch feature/multimedia-app-manager https://github.com/amariscalc/NUPlay.git
+git clone --depth 1 --branch feature/cloud-gaming https://github.com/amariscalc/NUPlay.git
 cd NUPlay
 docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
@@ -210,7 +230,7 @@ python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 
 The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2, RetroArch with Flycast and Toronja. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
 
-For an existing checkout, fetch and switch to `feature/multimedia-app-manager` before building. Run `python3 tests/test_multimedia.py` separately for the new offline tests (requires a host C compiler and zlib development headers).
+For an existing checkout, fetch and switch to `feature/cloud-gaming` before building. Run `python3 tests/test_multimedia.py` separately for the new offline tests (requires a host C compiler and zlib development headers).
 
 ### Inside dist/
 

@@ -24,12 +24,36 @@ static void metadata(void){
  assert(mm_compare("unknown","v1.2.0")==2);
  assert(mm_compare("v1.2-alpha","v1.2.0")==2);
 }
+/* Both platform-specific release assets may be present in arbitrary order. */
+static void cloud_metadata(void){
+ MMRelease r;char json[4096];
+ assert(MM_COUNT==8&&mm_group_mask(MM_MULTIMEDIA)==31&&mm_group_mask(MM_CLOUD)==224);
+ for(int k=5;k<=6;k++){
+  const MMSource *m=&mm_sources[k];const char *tag=k==5?"v1.0.31pre1-switch2":"v1.3.0";
+  snprintf(json,sizeof(json),"{\"tag_name\":\"%s\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"%s.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s.nro\"},{\"name\":\"%s\",\"size\":256,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s\"},{\"name\":\"SHA256SUMS.txt\",\"size\":160,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/SHA256SUMS.txt\"}]}",tag,m->prefix,m->repo,tag,m->prefix,m->exact_nro,m->repo,tag,m->exact_nro,m->repo,tag);
+  assert(mm_parse_release(k,json,strlen(json),&r)&&r.state==MM_OK&&!r.zip&&r.size==256&&!strcmp(r.name,m->exact_nro)&&r.sums[0]);
+  snprintf(json,sizeof(json),"{\"tag_name\":\"%s\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"%s.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s.nro\"}]}",tag,m->prefix,m->repo,tag,m->prefix);
+  assert(mm_parse_release(k,json,strlen(json),&r)&&r.state==MM_NO_ASSET);
+ }
+ const char *akira="{\"tag_name\":\"v1.2.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"akira-ounce-1.2.0-debug-symbols.zip\",\"size\":256,\"browser_download_url\":\"https://github.com/chiaki-ng/akira-ounce/releases/download/v1.2.0/akira-ounce-1.2.0-debug-symbols.zip\"},{\"name\":\"akira.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/chiaki-ng/akira-ounce/releases/download/v1.2.0/akira.nro\"}]}";
+ assert(mm_parse_release(7,akira,strlen(akira),&r)&&r.state==MM_OK&&!r.zip&&!strcmp(r.name,"akira.nro"));
+ assert(mm_compare("v1.0.31pre1-switch2","v1.0.31pre2-switch2")==-1);
+ assert(mm_compare("v1.0.31pre1-switch2","1.0.31")==-1);
+ assert(mm_compare("v1.0.31-switch2","1.0.31")==0);
+ assert(mm_compare("v1.3.0-rc.2","v1.3.0-rc.1")==1);
+ assert(mm_compare("1.0.32","v1.0.31pre1-switch2")==1);
+ assert(!mm_zip_asset(5,"green-nx.zip")&&mm_zip_asset(5,"green-nx-switch2.zip"));
+ assert(!mm_zip_asset(7,"akira-ounce-1.2.0-debug-symbols.zip")&&mm_zip_asset(7,"akira-ounce-1.2.0.zip"));
+}
 static void archives(void){
  FILE *f=fopen("good.zip","rb");assert(f);MMZipEntry e[2];assert(mm_zip_find(f,0,e));assert(mm_zip_extract(f,&e[0],"test.nro",NULL,NULL));assert(mm_zip_extract(f,&e[1],"resource.img",NULL,NULL));expect("resource.img","resource contents");char v[MM_VERSION];assert(mm_nro_version("test.nro",v)&&!strcmp(v,"1.2.3"));
  assert(!mm_zip_extract(f,&e[0],"cancel.nro",cancel,NULL));assert(!mm_exists("cancel.nro"));e[0].crc^=1;assert(!mm_zip_extract(f,&e[0],"bad.nro",NULL,NULL));assert(!mm_exists("bad.nro"));fclose(f);
  const char *bad[]={"traversal.zip","duplicate.zip","missing.zip","symlink.zip"};
  for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){f=fopen(bad[i],"rb");assert(f);assert(!mm_zip_find(f,0,e));fclose(f);}
  f=fopen("single.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"single.nro",NULL,NULL));fclose(f);assert(mm_nro_version("single.nro",v));
+ f=fopen("cloud.zip","rb");assert(f);assert(mm_zip_find(f,5,e));assert(!strcmp(e[0].name,"switch/green-nx/green-nx-switch2.nro"));fclose(f);
+ f=fopen("wrong-cloud.zip","rb");assert(f);assert(!mm_zip_find(f,5,e));fclose(f);
+ mm_app_version(7,"single.nro",v);assert(!v[0]);assert(mm_save_version("single.nro","v1.2.0"));mm_app_version(7,"single.nro",v);assert(!strcmp(v,"v1.2.0"));
  f=fopen("large.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"large.nro",NULL,NULL));fclose(f);assert(mm_nro_version("large.nro",v));
  assert(mm_save_version("test.nro","v1.2.4"));mm_local_version("test.nro",v);assert(!strcmp(v,"v1.2.4"));
  f=fopen("test.nro","ab");assert(f);fputc(0,f);fclose(f);mm_local_version("test.nro",v);assert(!strcmp(v,"1.2.3"));
@@ -46,4 +70,4 @@ static void transaction(void){
  remove(fs[0].final);remove(fs[1].final);file(fs[0].final,"partial install");file(fs[1].stage,"staged resource");file("app/ouncetube.nro.nuplay-txn","NUPLAY-MM1 0\n");
  assert(mm_recover(j.target,0));assert(!mm_exists(fs[0].final)&&!mm_exists(fs[1].stage));expect("app/settings.txt","settings");
 }
-int main(void){metadata();archives();transaction();puts("Multimedia: release, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}
+int main(void){metadata();cloud_metadata();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}
