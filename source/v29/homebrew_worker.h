@@ -2,7 +2,7 @@
 #define NX2_HOMEBREW_WORKER_H
 #include "homebrew_upstream_net.h"
 #include "homebrew_sources.h"
-enum {HB_JOB_IDLE,HB_JOB_SEARCH,HB_JOB_CHECK};
+enum {HB_JOB_IDLE,HB_JOB_SEARCH,HB_JOB_CHECK,HB_JOB_INSTALL};
 typedef struct {
  int mode,count,success;
  HbMetadata metadata;
@@ -31,6 +31,7 @@ static void hb_worker(void *arg){
     int n=hb_search_online(c,&j->transport,&j->metadata,j->candidates,10);
     j->count=n>0?n:0;j->success=n>=0;
    }else if(j->mode==HB_JOB_CHECK)j->success=hb_check_online(c,&j->transport,&j->source,&j->release);
+   else if(j->mode==HB_JOB_INSTALL)j->success=mm_download(c,&j->transport);
    curl_easy_cleanup(c);
   }
   curl_global_cleanup();
@@ -44,7 +45,7 @@ static void hb_worker(void *arg){
  atomic_store(&j->transport.done,1);
 }
 static int hb_job_start(int mode,const HbMetadata *m,const HbUpstream *u){
- if(hb_job.mode!=HB_JOB_IDLE||(mode!=HB_JOB_SEARCH&&mode!=HB_JOB_CHECK))return 0;
+ if(mm_job.mode!=MM_IDLE||hb_job.mode!=HB_JOB_IDLE||(mode!=HB_JOB_SEARCH&&mode!=HB_JOB_CHECK&&mode!=HB_JOB_INSTALL))return 0;
  if((mode==HB_JOB_SEARCH&&!m)||(mode==HB_JOB_CHECK&&!u))return 0;
  hb_job.mode=mode;hb_job.count=hb_job.success=0;
  if(m)hb_job.metadata=*m;
@@ -58,6 +59,16 @@ static int hb_job_start(int mode,const HbMetadata *m,const HbUpstream *u){
  }
 #endif
  hb_job.mode=HB_JOB_IDLE;return 0;
+}
+static int hb_install_start(const char *path,const MMRelease *r){
+ if(hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||!r||r->state!=MM_OK||!hb_library_path(path))return 0;
+ MMJob *j=&hb_job.transport;struct stat st;
+ const char *name=strrchr(path,'/');name=name?name+1:path;
+ if(strlen(path)>=sizeof(j->target)||strlen(name)>=sizeof(j->external_nro)||!mm_regular(path,&st))return 0;
+ j->mode=MM_DOWNLOAD;j->k=-1;j->release=*r;j->had=1;j->expected_size=st.st_size;j->expected_time=st.st_mtime;
+ strcpy(j->target,path);strcpy(j->external_nro,name);j->error[0]=0;j->warning=0;
+ atomic_store(&j->received,0);atomic_store(&j->total,0);atomic_store(&j->phase,MM_PHASE_NETWORK);
+ return hb_job_start(HB_JOB_INSTALL,NULL,NULL);
 }
 static int hb_job_ready(void){return hb_job.mode!=HB_JOB_IDLE&&atomic_load(&hb_job.transport.done);}
 static void hb_job_cancel(void){if(hb_job.mode!=HB_JOB_IDLE)atomic_store(&hb_job.transport.stop,1);}
