@@ -82,11 +82,20 @@ Utiliza la cruceta, cualquiera de los dos sticks o la pantalla táctil para move
 
 ## Multimedia
 
-Las apps de YouTube, vídeo, música y radio que haya en la tarjeta, cada una con su icono. <kbd>A</kbd> abre la elegida, y al salir de ella se vuelve a hbmenu. Aurora no las incluye: si falta alguna, indica de dónde descargarla y dónde copiarla.
+Las apps de YouTube, vídeo, música y radio que haya en la tarjeta, cada una con su icono. <kbd>A</kbd> abre la elegida, y al salir de ella se vuelve a hbmenu. Aurora no las incluye: selecciona una aplicación sin instalar y pulsa <kbd>A</kbd> para descargar su última publicación estable compatible del repositorio oficial, previa confirmación.
 
 - Reconoce [OunceTube](https://github.com/nyathea/ouncetube) y [KaiTube](https://github.com/Sank-kab/KaiTube) (YouTube), [KaiVideo](https://github.com/mizuiroame/kaivideo), [KaiPlayer](https://github.com/mizuiroame/kaiplayer) y [KaiRadio](https://github.com/mizuiroame/kairadio) en `/switch/` o en su propia carpeta dentro de ella.
 - También aparece cualquier otro NRO de Switch 2 que copies en `/switch/NUPlay/multimedia/`.
 - Para cambiar un icono, pon en esa carpeta un PNG o JPG con el nombre del NRO, como `ouncetube.png`.
+- Al iniciar NUPlay se comprueban los cinco repositorios oficiales en segundo plano. Si hay una versión instalada más antigua, el aviso muestra ambas versiones y el tamaño de descarga. <kbd>X</kbd> marca o desmarca cada aplicación, <kbd>A</kbd> instala las seleccionadas en orden y <kbd>B</kbd> pospone la operación: nunca se instala sin autorización.
+- En Multimedia, <kbd>X</kbd> comprueba y gestiona la aplicación oficial seleccionada y <kbd>Y</kbd> vuelve a escanear la biblioteca y consulta las cinco. Los NRO personalizados siguen pudiendo abrirse, pero no se actualizan automáticamente. Una versión instalada desconocida solo se sustituye con confirmación expresa; no se vuelve a una versión inferior.
+- Si la publicación ofrece un NRO, se instala directamente. Si ofrece un ZIP, se descarga temporalmente y se extrae únicamente el ejecutable reconocido y sus recursos necesarios. OunceTube requiere `ouncetube.nro` y `libcobalt.img`. Tras la operación se eliminan el ZIP y los temporales.
+- La confirmación muestra las versiones, el tamaño, el espacio libre y la comprobación de integridad disponible. Durante la descarga se muestran bytes recibidos, porcentaje, velocidad, tiempo transcurrido y estimado restante, además de las fases de verificación, extracción e instalación. La descarga y extracción se pueden cancelar; la sustitución final no se interrumpe.
+- Se exige HTTPS y una URL de publicación oficial. Se comprueba SHA-256 si GitHub facilita el digest o existe un manifiesto SHA256SUMS; en otro caso se valida el tamaño y el NRO (y el CRC de las entradas ZIP). Se preparan los ficheros antes de sustituir la versión anterior; las transacciones interrumpidas se recuperan en el siguiente escaneo. No se borran configuraciones de aplicaciones. Detén FTP/USB antes de instalar. Los errores se registran en `/switch/NUPlay/multimedia.log`.
+- No se instalan publicaciones sin un recurso compatible e inequívoco. Los ZIP admitidos usan almacenamiento o deflate; no se admiten ZIP64, cifrado ni diseños desconocidos de archivos auxiliares. Las aplicaciones siguen siendo NRO externos y al cerrarlas se vuelve a hbmenu.
+
+Pruebas del gestor sin conexión (Linux/WSL, compilador C y cabeceras de desarrollo de zlib): `python3 tests/test_multimedia.py`.
+
 
 ## Rutas personalizadas y explorador de archivos
 

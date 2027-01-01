@@ -3,19 +3,22 @@
  * would. Any other program works too, in multimedia/. */
 #include <dirent.h>
 #define MEDIA_DIR ROOT "/multimedia"
+#include "media_manager_net.h"
 #define MEDIA_MAX 40
 #define MEDIA_X(c) GRID_X(c)
 #define MEDIA_Y(r) GRID_Y(r)
 /* the ones it knows by the start of their file's name; `show`: also when it is not on the card, to say where it goes */
 static const struct {const char *file,*name,*what,*folder,*web;int show;} media_known[]={
  {"ouncetube","OunceTube","YouTube","/switch/ouncetube/","github.com/nyathea/ouncetube",1},
- {"kaitube","KaiTube","YouTube","/switch/","github.com/Sank-kab/KaiTube",0},
+ {"kaitube","KaiTube","YouTube","/switch/","github.com/Sank-kab/KaiTube",1},
  {"kaivideo","KaiVideo","Videos","/switch/kaivideo/","github.com/mizuiroame/kaivideo",1},
  {"kaiplayer","KaiPlayer","Music","/switch/kaiplayer/","github.com/mizuiroame/kaiplayer",1},
  {"kairadio","KaiRadio","Radio","/switch/kairadio/","github.com/mizuiroame/kairadio",1}};
 #define MEDIA_KNOWN ((int)(sizeof(media_known)/sizeof(*media_known)))
-typedef struct {char path[600],name[128];int known;EmuCover icon;} MediaApp;  /* path: empty when it is not on the card */
+_Static_assert(MEDIA_KNOWN==MM_COUNT,"Multimedia catalogue and release sources must match");
+typedef struct {char path[600],name[128],version[MM_VERSION];int known;EmuCover icon;} MediaApp;  /* path: empty when it is not on the card */
 static MediaApp media_app[MEDIA_MAX];static int media_n,media_pos;static char media_msg[200];
+static MMRelease media_releases[MM_COUNT];
 
 /* the name and the icon at the end of an NRO ("ASET") */
 static void media_read(MediaApp *a){
@@ -40,23 +43,44 @@ static int media_which(const char *file){
  for(int k=0;k<MEDIA_KNOWN;k++)if(!strncasecmp(file,media_known[k].file,strlen(media_known[k].file)))return k;
  return -1;}
 static void media_add(const char *dir,const char *file,int known){
- if(media_n==MEDIA_MAX)return;
+ if(media_n==MEDIA_MAX||(known>=0&&media_n>=MEDIA_MAX-MM_COUNT))return;
  MediaApp *a=&media_app[media_n];memset(a,0,sizeof(*a));
  if(!hb_path(a->path,sizeof(a->path),dir,file)||!hb_valid(a->path))return;
- a->known=known;snprintf(a->name,sizeof(a->name),"%.*s",(int)(strlen(file)-4),file);media_n++;}
+ a->known=known;if(known>=0)mm_local_version(a->path,a->version);snprintf(a->name,sizeof(a->name),"%.*s",(int)(strlen(file)-4),file);media_n++;}
+/* Recover interrupted transactions and delete only our own orphan downloads, before scanning NROs. */
+static void media_recover_dir(const char *dir){
+ if(mm_job.mode==MM_DOWNLOAD||xfer.on||mtp_running)return;
+ DIR *d=opendir(dir);if(!d)return;struct dirent *e;
+ while((e=readdir(d))){
+  const char *suffixes[]={".nuplay-txn",".nuplay-committed",".nuplay-download.zip",".nuplay-part"};
+  for(unsigned i=0;i<sizeof(suffixes)/sizeof(*suffixes);i++){
+   size_t n=strlen(e->d_name),z=strlen(suffixes[i]);if(n<=z||strcmp(e->d_name+n-z,suffixes[i]))continue;
+   char name[256],target[MM_PATH],p[MM_PATH];if(n-z>=sizeof(name))continue;memcpy(name,e->d_name,n-z);name[n-z]=0;
+   int k=media_which(name);if(k<0||!hb_name(name)||!hb_path(target,sizeof(target),dir,name))continue;
+   if(!mm_recover(target,k)){mm_log("Recovery requires attention",target);continue;}
+   if(mm_path_suffix(p,sizeof(p),target,".nuplay-download.zip"))remove(p);
+   if(mm_path_suffix(p,sizeof(p),target,".nuplay-part"))remove(p);
+   if(mm_sources[k].companion&&mm_resource(target,p)){char part[MM_PATH];if(mm_path_suffix(part,sizeof(part),p,".nuplay-part"))remove(part);}
+   break;
+  }
+ }
+ closedir(d);
+}
 /* a folder's programs: all of them, or the ones it knows */
 static void media_scan(const char *dir,int all){
- DIR *d=opendir(dir);if(!d)return;
- struct dirent *e;while((e=readdir(d))){int k=media_which(e->d_name);if((all||k>=0)&&hb_name(e->d_name))media_add(dir,e->d_name,k);}
+ media_recover_dir(dir);DIR *d=opendir(dir);if(!d)return;
+ struct dirent *e;while((e=readdir(d))){int k=media_which(e->d_name);if(((all==1)||(all==0&&k>=0)||(all==2&&k<0))&&hb_name(e->d_name))media_add(dir,e->d_name,k);}
  closedir(d);}
 /* the order of media_known, and then the others by name */
 static int media_cmp(const void *x,const void *y){
  const MediaApp *a=x,*b=y;int i=a->known<0?MEDIA_KNOWN:a->known,j=b->known<0?MEDIA_KNOWN:b->known;
  return i!=j?i-j:strcasecmp(a->name,b->name);}
 static void media_refresh(void){
+ char selected_path[600]="";int selected_known=-1;
+ if(media_pos>=0&&media_pos<media_n){snprintf(selected_path,sizeof(selected_path),"%s",media_app[media_pos].path);selected_known=media_app[media_pos].known;}
  for(int i=0;i<media_n;i++)free(media_app[i].icon.px);
  media_n=0;media_msg[0]=0;
- media_scan(MEDIA_DIR,1);media_scan(SD_PREFIX "/switch",0);
+ media_scan(MEDIA_DIR,0);media_scan(SD_PREFIX "/switch",0);
  DIR *d=opendir(SD_PREFIX "/switch");struct dirent *e;
  while(d&&(e=readdir(d))){char p[600];  /* (one folder down, where they are usually copied) */
   if(media_which(e->d_name)<0||hb_name(e->d_name))continue;
@@ -64,10 +88,23 @@ static void media_refresh(void){
  if(d)closedir(d);
  for(int k=0;k<MEDIA_KNOWN;k++){int there=!media_known[k].show;for(int i=0;i<media_n&&!there;i++)there=media_app[i].known==k;
   if(!there&&media_n<MEDIA_MAX){MediaApp *a=&media_app[media_n++];memset(a,0,sizeof(*a));a->known=k;a->icon.tried=1;snprintf(a->name,sizeof(a->name),"%s",media_known[k].name);}}
+ media_scan(MEDIA_DIR,2);
  qsort(media_app,(size_t)media_n,sizeof(*media_app),media_cmp);
- media_pos=clampi(media_pos,0,media_n?media_n-1:0);dirty=1;
+ media_pos=clampi(media_pos,0,media_n?media_n-1:0);
+ for(int i=0;i<media_n;i++)if(media_app[i].known==selected_known&&!strcmp(media_app[i].path,selected_path)){media_pos=i;break;}
+ dirty=1;
 }
 static int media_chosen(void){return media_pos<media_n&&media_app[media_pos].path[0];}
+static int media_managed(void){return media_pos<media_n&&media_app[media_pos].known>=0;}
+static int media_update(const MediaApp *a){return a->known>=0&&a->path[0]&&media_releases[a->known].state==MM_OK&&mm_compare(a->version,media_releases[a->known].tag)==-1;}
+static int media_needs_resource(const MediaApp *a){char p[MM_PATH];struct stat st;return a->known>=0&&mm_sources[a->known].companion&&a->path[0]&&(!mm_resource(a->path,p)||!mm_regular(p,&st)||!st.st_size);}
+static const char *media_status(const MediaApp *a){
+ if(a->known<0)return a->path[0]?T("Installed"):T("Not Installed");
+ const MMRelease *r=&media_releases[a->known];
+ if(!a->path[0])return T("Not Installed");
+ if(r->state==MM_OK){if(media_needs_resource(a))return T("Repair");int c=mm_compare(a->version,r->tag);return c==-1?T("Update available"):c==0?T("Up to date"):c==1?T("Newer version"):T("Version unknown");}
+ return r->state==MM_NO_ASSET?T("No compatible release"):r->state==MM_ERROR?T("Check failed"):T("Installed");
+}
 static void draw_media(void){
  char v[400];int have=0,loads=0,base=media_pos/8*8;for(int i=0;i<media_n;i++)have+=media_app[i].path[0]!=0;
  snprintf(v,sizeof(v),T("%d program%s"),have,have==1?"":"s");heading(T("Multimedia"),v);
@@ -76,14 +113,18 @@ static void draw_media(void){
   if(!a->icon.tried){if(loads++<2)media_read(a);else dirty=1;}
   if(a->icon.px)tile(a->icon.px,a->icon.w,a->icon.h,x,y,GRID_BOX,14);
   else{tile_empty(x,y,GRID_BOX,14);icon(I_MEDIA,1,x+GRID_BOX/2-32,y+GRID_BOX/2-32,MUTED,a->path[0]?200:110);}
-  if(!a->path[0])badge(x+9,y+GRID_BOX-34,T("Not Installed"),MUTED);
+  if(!a->path[0]||media_update(a)||media_needs_resource(a))badge(x+9,y+GRID_BOX-34,!a->path[0]?T("Not Installed"):media_needs_resource(a)?T("Repair"):T("Update available"),a->path[0]?ACCENT:MUTED);
   text(x,y+GRID_BOX+23,GRID_BOX+26,a->name,on?F_BOLD:F_BODY,on?WHITE:MUTED);
-  if(a->known>=0)text(x,y+GRID_BOX+44,GRID_BOX+26,T(media_known[a->known].what),F_SMALL,QUIET);}
+  if(a->known>=0){snprintf(v,sizeof(v),"%s  |  %s",T(media_known[a->known].what),a->path[0]?(a->version[0]?a->version:T("Version unknown")):T("Not Installed"));text(x,y+GRID_BOX+44,GRID_BOX+26,v,F_SMALL,QUIET);}}
  const int y=media_n-base>4?640:430;  /* (under the last row) */
  if(media_msg[0])text(LEFT,y,WIDE,T(media_msg),F_TEXT,RED);
- else if(media_n&&!media_app[media_pos].path[0]){const int k=media_app[media_pos].known;
-  snprintf(v,sizeof(v),T("Download it from %s and copy it to %s"),media_known[k].web,media_known[k].folder);text(LEFT,y,WIDE,v,F_TEXT,CYAN);}
+ else if(mm_job.mode==MM_CHECK){text(LEFT,y,WIDE,T("Checking multimedia updates..."),F_TEXT,CYAN);}
+ else if(media_n&&media_app[media_pos].known>=0){MediaApp *a=&media_app[media_pos];MMRelease *r=&media_releases[a->known];
+  if(r->tag[0])snprintf(v,sizeof(v),"%s  |  %s: %s  |  %s: %s",media_status(a),T("Current version"),a->path[0]?(a->version[0]?a->version:T("Version unknown")):T("Not Installed"),T("Latest version"),r->tag);
+  else snprintf(v,sizeof(v),"%s  |  %s",media_status(a),media_known[a->known].web);
+  text(LEFT,y,WIDE,v,F_SMALL,CYAN);}
 }
+#include "media_manager_ui.h"
 #ifndef UI_PREVIEW
 /* 1: the program starts, and NUPlay ends for it */
 static int media_launch(void){

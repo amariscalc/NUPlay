@@ -83,11 +83,20 @@ Use the D-pad, either stick or touch screen to move through the sidebar, the tab
 
 ## Multimedia
 
-The apps for YouTube, video, music and radio that are on the card, each with its own icon. <kbd>A</kbd> opens one, and leaving it goes back to hbmenu. Aurora does not include them: for a missing one, it shows where to download it and where to copy it.
+The apps for YouTube, video, music and radio that are on the card, each with its own icon. <kbd>A</kbd> opens one, and leaving it goes back to hbmenu. Aurora does not bundle them: select an uninstalled app and press <kbd>A</kbd> to download its latest compatible stable release from its official GitHub repository, after confirmation.
 
 - It recognises [OunceTube](https://github.com/nyathea/ouncetube) and [KaiTube](https://github.com/Sank-kab/KaiTube) (YouTube), [KaiVideo](https://github.com/mizuiroame/kaivideo), [KaiPlayer](https://github.com/mizuiroame/kaiplayer) and [KaiRadio](https://github.com/mizuiroame/kairadio) in `/switch/` or in a folder of their own inside it.
 - Any other Switch 2 NRO appears too if you copy it to `/switch/NUPlay/multimedia/`.
 - To change an icon, put a PNG or JPG with the NRO's name in that folder, such as `ouncetube.png`.
+- On startup Aurora checks the five official repositories in a background thread. If an installed version is older, the update dialog lists current and new versions and download sizes. <kbd>X</kbd> toggles the individual selection, <kbd>A</kbd> installs the selected updates in sequence, and <kbd>B</kbd> defers them. No download is installed without confirmation.
+- In Multimedia, <kbd>X</kbd> checks/manages the selected official app, and <kbd>Y</kbd> refreshes the library and checks all five. Custom NROs remain launchable but are not automatically managed. An unknown installed version is only replaced after explicit confirmation; newer versions are not downgraded.
+- Official NRO assets are installed directly; ZIP assets are downloaded temporarily and only the recognised executable and required companion files are extracted. OunceTube requires both `ouncetube.nro` and `libcobalt.img`. The archive and staging files are removed after the operation.
+- The confirmation shows current/latest versions, package size, free space and available checksum. The download shows received bytes, percentage, speed, elapsed time, estimated remaining time, and verification/extraction/installation phases. Cancel during download or extraction; the final replacement is intentionally not interruptible.
+- HTTPS and official release asset URLs are required. SHA-256 is checked when GitHub supplies the asset digest or a SHA256SUMS manifest is available, otherwise size and NRO validation are used (ZIP entries also have CRC checks). Installations are staged beside their destinations, and interrupted replacements are recovered on the next scan. Existing app settings are not deleted. Stop active FTP/USB transfer before installing. Errors are recorded in `/switch/NUPlay/multimedia.log`.
+- Releases that have no uniquely identifiable supported asset are not installed. ZIP extraction is limited to stored/deflate packages and the known required files; unknown companion layouts, encryption, or ZIP64 are not accepted. The app still runs as a separate NRO and exits to hbmenu.
+
+Offline manager tests (Linux/WSL, C compiler and zlib development headers): `python3 tests/test_multimedia.py`.
+
 
 ## Your own game folders and the file browser
 

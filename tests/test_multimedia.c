@@ -1,0 +1,48 @@
+#define _POSIX_C_SOURCE 200809L
+#define ROOT "."
+#define SD_PREFIX "."
+#define UI_PREVIEW
+#include "../source/v29/media_manager_net.h"
+#include <assert.h>
+
+static void file(const char *p,const char *s){FILE *f=fopen(p,"wb");assert(f);assert(fwrite(s,1,strlen(s),f)==strlen(s));assert(!fclose(f));}
+static void expect(const char *p,const char *s){char b[128]={0};FILE *f=fopen(p,"rb");assert(f);assert(fread(b,1,sizeof(b)-1,f)==strlen(s));assert(!strcmp(b,s));fclose(f);}
+static int cancel(void *arg){(void)arg;return 1;}
+static void metadata(void){
+ const char *json="{\"tag_name\":\"v1.18.0\",\"draft\":false,\"prerelease\":false,\"body\":\"asset \\\"nro\\\"\",\"assets\":[{\"name\":\"KaiVideo.nro\",\"size\":29192236,\"browser_download_url\":\"https://github.com/mizuiroame/kaivideo/releases/download/v1.18.0/KaiVideo.nro\",\"digest\":\"sha256:7a94072ad17215197650d9e4aae8f4827443ae0bcf79943e9072aaaf870ac540\"}]}";
+ MMRelease r;assert(mm_parse_release(2,json,strlen(json),&r));assert(r.state==MM_OK&&!r.zip&&r.size==29192236&&strlen(r.digest)==64);
+ const char *zip="{\"tag_name\":\"v0.15.2\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"ouncetube-0.15.2.zip\",\"size\":50443662,\"browser_download_url\":\"https://github.com/nyathea/ouncetube/releases/download/v0.15.2/ouncetube-0.15.2.zip\"}]}";
+ assert(mm_parse_release(0,zip,strlen(zip),&r)&&r.state==MM_OK&&r.zip);
+ const char *bad="{\"tag_name\":\"v1.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"KaiVideo.nro\",\"size\":10,\"browser_download_url\":\"https://evil.invalid/KaiVideo.nro\"}]}";
+ assert(mm_parse_release(2,bad,strlen(bad),&r)&&r.state==MM_NO_ASSET);
+ const char *pre="{\"tag_name\":\"v1.0\",\"draft\":false,\"prerelease\":true,\"assets\":[]}";
+ assert(!mm_parse_release(2,pre,strlen(pre),&r));
+ assert(!mm_parse_release(2,json,strlen(json)-1,&r));
+ assert(mm_compare("v1.9","v1.10.0")==-1);
+ assert(mm_compare("1.2","v1.2.0")==0);
+ assert(mm_compare("v1.3","v1.2.0")==1);
+ assert(mm_compare("unknown","v1.2.0")==2);
+ assert(mm_compare("v1.2-alpha","v1.2.0")==2);
+}
+static void archives(void){
+ FILE *f=fopen("good.zip","rb");assert(f);MMZipEntry e[2];assert(mm_zip_find(f,0,e));assert(mm_zip_extract(f,&e[0],"test.nro",NULL,NULL));assert(mm_zip_extract(f,&e[1],"resource.img",NULL,NULL));expect("resource.img","resource contents");char v[MM_VERSION];assert(mm_nro_version("test.nro",v)&&!strcmp(v,"1.2.3"));
+ assert(!mm_zip_extract(f,&e[0],"cancel.nro",cancel,NULL));assert(!mm_exists("cancel.nro"));e[0].crc^=1;assert(!mm_zip_extract(f,&e[0],"bad.nro",NULL,NULL));assert(!mm_exists("bad.nro"));fclose(f);
+ const char *bad[]={"traversal.zip","duplicate.zip","missing.zip","symlink.zip"};
+ for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){f=fopen(bad[i],"rb");assert(f);assert(!mm_zip_find(f,0,e));fclose(f);}
+ f=fopen("single.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"single.nro",NULL,NULL));fclose(f);assert(mm_nro_version("single.nro",v));
+ assert(mm_save_version("test.nro","v1.2.4"));mm_local_version("test.nro",v);assert(!strcmp(v,"v1.2.4"));
+ f=fopen("test.nro","ab");assert(f);fputc(0,f);fclose(f);mm_local_version("test.nro",v);assert(!strcmp(v,"1.2.3"));
+}
+static void transaction(void){
+ mkdir("app",0777);MMFile fs[2];MMJob j={0};j.k=0;strcpy(j.target,"app/ouncetube.nro");strcpy(j.release.tag,"v1.2.3");assert(mm_file(&fs[0],j.target));assert(mm_file(&fs[1],"app/libcobalt.img"));
+ file(fs[0].final,"old executable");file(fs[1].final,"old resource");file(fs[0].stage,"new executable");file(fs[1].stage,"new resource");file("app/settings.txt","settings");
+ assert(mm_commit(&j,fs,2));expect(fs[0].final,"new executable");expect(fs[1].final,"new resource");expect("app/settings.txt","settings");assert(!mm_exists(fs[0].backup)&&!mm_exists(fs[1].backup));
+ /* Simulate power loss halfway through a two-file replacement. */
+ file(fs[0].stage,"next executable");file(fs[1].stage,"next resource");file("app/ouncetube.nro.nuplay-txn","NUPLAY-MM1 3\n");
+ assert(!rename(fs[0].final,fs[0].backup));assert(!rename(fs[1].final,fs[1].backup));assert(!rename(fs[0].stage,fs[0].final));
+ assert(mm_recover(j.target,0));expect(fs[0].final,"new executable");expect(fs[1].final,"new resource");assert(!mm_exists(fs[1].stage));assert(!mm_exists("app/ouncetube.nro.nuplay-txn"));
+ /* New install interrupted before the second file: roll back the first. */
+ remove(fs[0].final);remove(fs[1].final);file(fs[0].final,"partial install");file(fs[1].stage,"staged resource");file("app/ouncetube.nro.nuplay-txn","NUPLAY-MM1 0\n");
+ assert(mm_recover(j.target,0));assert(!mm_exists(fs[0].final)&&!mm_exists(fs[1].stage));expect("app/settings.txt","settings");
+}
+int main(void){metadata();archives();transaction();puts("Multimedia: release, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}

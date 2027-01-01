@@ -1209,7 +1209,7 @@ static void draw_emus(void){
  else if(emu_list.n&&emu_list.g[emu_pos].crypt==EMU_CRYPT)text(LEFT,600,WIDE,T("This game is encrypted and can't be opened: only decrypted games work."),F_TEXT,RED);
  else if(emu_list.n){EmuGame *g=&emu_list.g[emu_pos];snprintf(v,sizeof(v),"%s   (%s, %d / %d)",g->name,g->ext,emu_pos+1,emu_list.n);text(LEFT,600,WIDE,v,F_SMALL,QUIET);}
 }
-static int media_chosen(void);
+static int media_chosen(void);static int media_managed(void);static int media_bar(void);
 /* the buttons at the bottom of each screen */
 #include "home_icon.h"
 static void select_archive(int i);static void archives_read(void);static void change_tab(int t);
@@ -1220,6 +1220,7 @@ static void bar_for(void){
  const uint64_t A=HidNpadButton_A,X=HidNpadButton_X,Y=HidNpadButton_Y,B=HidNpadButton_B,P=HidNpadButton_Plus,M=HidNpadButton_Minus,ZR=HidNpadButton_ZR,R3=HidNpadButton_StickR;
  bar_n=0;
  if(lg_open){bar_add(T("A Choose"),A);return;}
+ if(media_bar())return;
  if(dm==DM_RUN){bar_add(T("B Cancel"),B);return;}
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
  if(fold_on&&fold_pick){if(pk==PK_WAIT)return;if(pk!=PK_FAIL&&(pk||fold_n))bar_add(pk||!fold_names[fold_pos].dir?T("A Choose"):T("A Open"),A);bar_add(pk==PK_FAIL?T("B Close"):!pk&&fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
@@ -1240,7 +1241,7 @@ static void bar_for(void){
   if(xfer_mode==1&&mtp_line()==3&&xfer_row!=2)bar_add(T("Y Cancel copy"),Y);bar_add(xfer_mode?"X Wi-Fi":"X USB",X);bar_add(T("B Home"),B);}
  else if(tab==EMU_TAB){if(emu_list.n)bar_add(emu_top?T("A Games"):T("A Play"),A);if(emu_list.n&&!emu_top)bar_add(T("X Options"),X);bar_add(T("L/R System"),0);bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
  else if(tab==DUMP_TAB){if(dm==DM_DONE)bar_add(T("A Open"),A);else if(dm==DM_ASK?dm_fits():dm==DM_FAILED)bar_add(T(dm==DM_ASK?"A Dump":"A Retry"),A);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
- else if(tab==MEDIA_TAB){if(media_chosen())bar_add(T("A Open"),A);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
+ else if(tab==MEDIA_TAB){if(media_chosen())bar_add(T("A Open"),A);else if(media_managed())bar_add(T("A Install"),A);if(media_managed())bar_add(T("X Manage"),X);bar_add(T("Y Check all"),Y);bar_add(T("B Home"),B);}
  else if(detail){if(can_play)bar_add(T("A Play video"),A);bar_add(T("B Close"),B);}
  else{  /* a game's page */
   if(tab==2||tab==3){bar_add(T("A Details"),A);bar_add(T("- Play"),M);bar_add(T("Y Read contents"),Y);}
@@ -1378,6 +1379,7 @@ static void draw(void){
  if(hi)hi_draw();
  if(nb)nb_draw();
  if(mem)mem_draw();
+ if(media_modal())media_dialog();
  if(lg_open)lg_draw();
  bar_for();bar_draw();
 }
@@ -1814,6 +1816,7 @@ static int touch_grid(int x,int y,int cols,int step_x,int top,int step_y,int sid
  x-=LEFT;y-=top;int c=(x+10)/step_x,r=(y+10)/step_y;return x>=-10&&y>=-10&&c<cols&&r<2&&x-c*step_x<side+10&&y-r*step_y<side+42?r*cols+c:-1;}
 static uint64_t touch_action(int x,int y){
  if(lg_open)return lg_touch(x,y);
+ if(media_modal())return media_touch(x,y);
  if(cov)return cov_touch(x,y);
  if(hi)return hi_touch(x,y);
  if(nb)return nb_touch(x,y);
@@ -1918,6 +1921,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
  if(!motion||came_back)input_log(came_back?"no intro: back from a game":"no intro: animations off",0,0,0);
  uint64_t previous=motion&&!came_back?intro_run():0,previous_dirs=0;  /* (no opening on the way back from a game) */
  double repeat_at=0;
+ media_boot_check();
  const uint64_t left=HidNpadButton_Left|HidNpadButton_StickLLeft|HidNpadButton_StickRLeft;
  const uint64_t right=HidNpadButton_Right|HidNpadButton_StickLRight|HidNpadButton_StickRRight;
  const uint64_t up=HidNpadButton_Up|HidNpadButton_StickLUp|HidNpadButton_StickRUp;
@@ -1931,6 +1935,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dirs!=previous_dirs){repeat_at=t+0.35;previous_dirs=dirs;}
   else if(dirs&&t>=repeat_at){k|=dirs;repeat_at=t+0.12;}
   int x,y;if(touch_press(&x,&y)){input_log("touch",0,x,y);k|=touch_action(x,y);}
+  if(media_modal()){media_keys(k,(k&down)?1:(k&up)?-1:0);k=0;}
   if((k&HidNpadButton_Plus)&&fop!=FOP_RUN&&dm!=DM_RUN&&nb!=NB_RUN&&nb!=NB_LOOK){closing_self=hi_from_icon();input_log(closing_self?"exit: to HOME":"exit: to the loader",0,0,0);break;}
   if(lg_open){lg_keys(k,(k&down)?1:(k&up)?-1:0);if(!lg_open)input_log("language chosen",0,ui_lang,0);k=0;}
   if(mem){if(mem_keys(k,(k&right)?1:(k&left)?-1:0))break;k=0;}
@@ -1950,7 +1955,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   else if((k&HidNpadButton_Minus)&&tab!=SWITCH1_TAB&&tab!=TRANSFER_TAB&&tab!=MEDIA_TAB&&tab!=DUMP_TAB&&tab!=5&&selected>=0&&selected<narch&&!busy&&!detail){if(!gt){open_game();draw();present();}if(run_launch())break;dirty=1;previous=padGetButtons(&app_pad);continue;}
   if(k&HidNpadButton_B){if(detail){detail=0;can_play=0;}else if(gt){change_tab(0);content_focus=1;}else if(tab!=HOME_TAB){change_tab(HOME_TAB);content_focus=1;}else content_focus=0;dirty=1;k&=~HidNpadButton_A;}
   if(k&(HidNpadButton_L|HidNpadButton_R)){int d=(k&HidNpadButton_R)?1:-1;if(tab==EMU_TAB){emu_system(d);content_focus=1;}else if(gt&&!detail){change_tab(game_tabs[(game_tab_index(tab)+5+d)%5]);content_focus=1;}else if(!gt){change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);content_focus=1;}}
-  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(tab==MEDIA_TAB)media_refresh();else if(tab==DUMP_TAB){if(dm)dm_begin();}else if(tab==TRANSFER_TAB){if(xfer_mode==1)mtp_cancel_copy();}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;archives_read();if(tab==HOME_TAB)home_refresh();space_read(0);content_focus=focus;dirty=1;}}
+  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(tab==MEDIA_TAB)media_check_all();else if(tab==DUMP_TAB){if(dm)dm_begin();}else if(tab==TRANSFER_TAB){if(xfer_mode==1)mtp_cancel_copy();}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;archives_read();if(tab==HOME_TAB)home_refresh();space_read(0);content_focus=focus;dirty=1;}}
   if((k&(up|down))&&(k&(left|right)))k&=~(left|right);  /* a stick held diagonally moves one way */
   if(!detail&&(k&directions)){
    if(!content_focus){if(k&(up|down)){int d=(k&down)?1:-1;change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);}else if(k&right)content_focus=1;}
@@ -1987,23 +1992,23 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
  xfer_mode=!xfer_mode;xfer_row=0;
  if(xfer_mode==1)mtp_refresh();
  dirty=1;
- }else if(tab==0||tab==HOME_TAB||tab==SWITCH1_TAB||tab==EMU_TAB)pop_open();else if(tab==7){run_view=(run_view+1)%3;run_load_view();dirty=1;}else if(tab==4){operation(1);previous=padGetButtons(&app_pad);}else if(tab==5){setting_change(SET_MOTION);}
+ }else if(tab==MEDIA_TAB&&content_focus)media_manage();else if(tab==0||tab==HOME_TAB||tab==SWITCH1_TAB||tab==EMU_TAB)pop_open();else if(tab==7){run_view=(run_view+1)%3;run_load_view();dirty=1;}else if(tab==4){operation(1);previous=padGetButtons(&app_pad);}else if(tab==5){setting_change(SET_MOTION);}
    else if(tab==1&&run_game_ok){char lang[16];game_lang_get(&run_cfg,lang,sizeof(lang));const char *next=game_lang_next(lang,current_art?current_art->langs:0);
     mkdir(LOADER_DIR,0777);mkdir(run_home,0777);
     if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),T("Language: %s (from the next start)"),next[0]?T(game_langs[li].name):T("the console's"));}
     else snprintf(state,sizeof(state),"The language could not be written to the game's game.cfg");
     run_refresh();dirty=1;}}
-  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();}else if(xfer.on)xfer_stop();else xfer_start();dirty=1;}else if(tab==HOME_TAB){HomeGame g;if(!home_chosen(&g)){change_tab(0);content_focus=1;}else{if(home_play(&g))break;previous=padGetButtons(&app_pad);dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==MEDIA_TAB){if(media_launch())break;dirty=1;}else if(tab==DUMP_TAB)dm_action();else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
+  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();}else if(xfer.on)xfer_stop();else xfer_start();dirty=1;}else if(tab==HOME_TAB){HomeGame g;if(!home_chosen(&g)){change_tab(0);content_focus=1;}else{if(home_play(&g))break;previous=padGetButtons(&app_pad);dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(tab==MEDIA_TAB){if(media_chosen()){if(media_launch())break;}else media_manage();dirty=1;}else if(tab==DUMP_TAB)dm_action();else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
 #ifdef NX2_MEDIA
  if(tab==3&&can_play){video_player();previous=padGetButtons(&app_pad);}else
 #endif
  {dirty=1;}}else if(index_ok)open_detail();}else if(gt){if(run_launch())break;dirty=1;}}
   /* Files and Media need the game's contents: read once when one of them is opened */
-  if((tab==2||tab==3)&&!index_ok&&!busy&&index_try!=selected){index_try=selected;operation(0);previous=padGetButtons(&app_pad);}
+  if(!media_modal()&&(tab==2||tab==3)&&!index_ok&&!busy&&index_try!=selected){index_try=selected;operation(0);previous=padGetButtons(&app_pad);}
   if(xfer.on){  /* on the other screens it is drawn again only when its line in the sidebar changes */
    static int drawn;ftp_poll(&xfer,xfer.busy?0.04:0.004);int line=xfer.busy?2:xfer.cfd>=0;
    if(line!=drawn||(tab==TRANSFER_TAB&&now()-xfer_drawn>0.25)){drawn=line;dirty=1;xfer_drawn=now();}}
-  mtp_poll();clock_poll();
+  mtp_poll();clock_poll();media_tick();
   if(tab==TRANSFER_TAB&&xfer_mode==1&&(mtp_state!=mtp_drawn||mtp_link!=mtp_link_drawn))dirty=1;
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
 
@@ -2012,7 +2017,8 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
 #endif
   if(!(xfer.on&&xfer.busy)&&fop!=FOP_RUN&&dm!=DM_RUN)svcSleepThread(using_gpu&&sky_move?2000000LL:8000000LL);
  }
- cov_close();
+ atomic_store(&mm_job.stop,1);
+ cov_close();mm_shutdown();
  if(dm)dm_stop(DM_OFF);
  if(fop==FOP_RUN)fop_stop();  /* (closed from HOME: no half copy is left) */
  xfer_stop();

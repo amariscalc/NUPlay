@@ -42,10 +42,13 @@ for arg in $MRAW; do
   *) MLIBS="$MLIBS $arg" ;;
  esac
 done
-# Downloading covers: curl, over the console's own TLS service.
+# Downloading covers and multimedia releases: curl, over the console's TLS service.
 if [ ! -f "$MP/lib/libcurl.a" ] || [ ! -f "$MP/include/curl/curl.h" ]; then echo "ERROR: libcurl missing"; exit 1; fi
 FLAGS="$FLAGS -DNX2_NET"
 MLIBS="$MLIBS $MP/lib/libcurl.a"
+# Official ZIP releases use the existing portlibs zlib (raw DEFLATE).
+if [ ! -f "$MP/include/zlib.h" ] || [ ! -f "$MP/lib/libz.a" ]; then echo "ERROR: zlib missing"; exit 1; fi
+MLIBS="$MLIBS $MP/lib/libz.a"
 MLIBS="$MLIBS -lnx -lm -Wl,--end-group"
 echo "FFmpeg static link: $MLIBS"
 echo "WebM playback enabled in compilation; runtime not yet verified"
