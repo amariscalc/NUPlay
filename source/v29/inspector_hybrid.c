@@ -605,9 +605,9 @@ static void ns1_refresh_ui(void){ns1_refresh(NS1_DIR);ns1_reset_art();ns1_status
 #define MEDIA_TAB 12
 #define DUMP_TAB 13
 #define CLOUD_TAB 14
-#define SIDE_N 9
+#define SIDE_N 10
 static int media_tab(int t){return t==MEDIA_TAB||t==CLOUD_TAB;}
-static const int side_tabs[SIDE_N]={HOME_TAB,0,SWITCH1_TAB,EMU_TAB,MEDIA_TAB,CLOUD_TAB,DUMP_TAB,TRANSFER_TAB,5};static int side_index(int t){return t==5?8:t==TRANSFER_TAB?7:t==DUMP_TAB?6:t==CLOUD_TAB?5:t==MEDIA_TAB?4:t==EMU_TAB?3:t==SWITCH1_TAB?2:t==HOME_TAB?0:1;}
+static const int side_tabs[SIDE_N]={HOME_TAB,0,SWITCH1_TAB,EMU_TAB,MEDIA_TAB,CLOUD_TAB,DUMP_TAB,TRANSFER_TAB,5,6};static int side_index(int t){return t==6?9:t==5?8:t==TRANSFER_TAB?7:t==DUMP_TAB?6:t==CLOUD_TAB?5:t==MEDIA_TAB?4:t==EMU_TAB?3:t==SWITCH1_TAB?2:t==HOME_TAB?0:1;}
 #ifdef UI_PREVIEW
 enum {HidNpadButton_A=1,HidNpadButton_B=2,HidNpadButton_X=4,HidNpadButton_Y=8,HidNpadButton_L=64,HidNpadButton_R=128,HidNpadButton_ZL=256,HidNpadButton_ZR=512,HidNpadButton_Plus=1024,HidNpadButton_Minus=2048,HidNpadButton_StickR=4096};
 #endif
@@ -1245,7 +1245,7 @@ static void bar_for(void){
  if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
- else if(tab==6&&content_focus){bar_add(T("A Open"),A);bar_add(T("X Find homebrews"),X);bar_add(T("B Home"),B);}
+ else if(tab==6&&content_focus){bar_add(T("A Open"),A);bar_add(T("X Find homebrews"),X);bar_add(T("Y Find repository"),Y);bar_add(T("B Home"),B);}
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
  else if(tab==HOME_TAB){if(home_n[home_row]){bar_add(T("A Play"),A);bar_add(T("X Options"),X);}else bar_add(T("A Games"),A);}
  else if(tab==0){if(narch>0){bar_add(T("A Open"),A);bar_add(T("- Play"),M);bar_add(T("X Options"),X);}bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
@@ -1279,10 +1279,10 @@ static void frame_draw(void){
  if(using_gpu)memset(screen,0,(size_t)W*H*4);
  else{if(painted!=t||moved_on!=(int)(sky_base*10)){painted=t;moved_on=(int)(sky_base*10);tint_at=-9;sky_draw(sky_base,.88f);sky_paint(bg,1);}memcpy(screen,bg,(size_t)W*H*4);}
  if(!logo_away){mark(48,40,MARK_SIZE,1);text(90,57,180,"NUPlay",F_HEAD,WHITE);wordmark(48,83);}
- const char *side[SIDE_N]={T("Home"),"Switch 2","Switch 1",T("Emulators"),T("Multimedia"),T("Cloud Gaming"),T("Dump game"),T("Transfer"),T("Settings")};
+ const char *side[SIDE_N]={T("Home"),"Switch 2","Switch 1",T("Emulators"),T("Multimedia"),T("Cloud Gaming"),T("Dump game"),T("Transfer"),T("Settings"),T("Homebrew")};
  for(int i=0;i<SIDE_N;i++){int y=SIDE_Y+i*SIDE_STEP,on=i==section;
   if(on&&!content_focus)soft(34,y+3,236,38,14,1);
-  static const int side_icon[SIDE_N]={I_HOME,I_SW2,I_SW1,I_EMU,I_MEDIA,I_MOVE,I_CART,I_MOVE,I_SET};
+  static const int side_icon[SIDE_N]={I_HOME,I_SW2,I_SW1,I_EMU,I_MEDIA,I_MOVE,I_CART,I_MOVE,I_SET,I_FILE};
   if(side_tabs[i]==CLOUD_TAB)cloud_icon(0,48,y+11,on?ACCENT:MUTED,255);else icon(side_icon[i],0,48,y+11,on?ACCENT:MUTED,255);text(86,y+23,176,side[i],on?F_BOLD:F_BODY,on?WHITE:MUTED);}
  draw_mtp_line();
  text(48,588,230,T("Developers"),F_SMALL,MUTED);text(48,610,230,"@amariscalc",F_SMALLBOLD,WHITE);text(48,632,230,"@Riky_Xerez",F_SMALLBOLD,WHITE);
@@ -1374,6 +1374,7 @@ static void draw_homebrew(void){
  text(LEFT,600,WIDE,hbstate,F_TEXT,MUTED);
 }
 #include "media.h"
+#include "homebrew_worker.h"
 #include "lang_pick.h"
 static void draw(void){
  frame_draw();
@@ -1459,6 +1460,17 @@ static void xfer_stop(void);
 #include "intro.h"
 #include "gpu.h"
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
+static char hb_query_path[600];
+static void hb_search_selected(void){
+ if(hb_job.mode!=HB_JOB_IDLE||hbpos<0||hbpos>=hb.count)return;
+ HbMetadata m;if(!hb_metadata(hb.paths[hbpos],0,&m)||!m.title[0]){snprintf(hbstate,sizeof(hbstate),"%s",T("No application metadata"));dirty=1;return;}
+ if(hb_job_start(HB_JOB_SEARCH,&m,NULL)){snprintf(hb_query_path,sizeof(hb_query_path),"%s",hb.paths[hbpos]);snprintf(hbstate,sizeof(hbstate),"%s",T("Searching repositories..."));}else snprintf(hbstate,sizeof(hbstate),"%s",T("Cannot start search"));dirty=1;
+}
+static void hb_poll(void){if(!hb_job_ready())return;
+ hb_job_finish();if(!hb_job.success)snprintf(hbstate,sizeof(hbstate),"%s",T("Repository search failed"));
+ else if(!hb_job.count)snprintf(hbstate,sizeof(hbstate),"%s",T("No repository found"));
+ else snprintf(hbstate,sizeof(hbstate),"%d: %.145s",hb_job.count,hb_job.candidates[0].repo);dirty=1;
+}
 static void hb_refresh(void){hb_library_load(&hb,ROOT "/homebrew-library.txt");hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d registered application(s)",hb.count);dirty=1;}
 static void hb_choose_file(const char *path){
  if(!hb_library_add(&hb,path)){snprintf(hbstate,sizeof(hbstate),"%s",T("Invalid NRO, duplicate or library full"));fold_on=fold_hb=0;dirty=1;return;}
@@ -1978,7 +1990,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   else if((k&HidNpadButton_Minus)&&tab!=SWITCH1_TAB&&tab!=TRANSFER_TAB&&!media_tab(tab)&&tab!=DUMP_TAB&&tab!=5&&selected>=0&&selected<narch&&!busy&&!detail){if(!gt){open_game();draw();present();}if(run_launch())break;dirty=1;previous=padGetButtons(&app_pad);continue;}
   if(k&HidNpadButton_B){if(detail){detail=0;can_play=0;}else if(gt){change_tab(0);content_focus=1;}else if(tab!=HOME_TAB){change_tab(HOME_TAB);content_focus=1;}else content_focus=0;dirty=1;k&=~HidNpadButton_A;}
   if(k&(HidNpadButton_L|HidNpadButton_R)){int d=(k&HidNpadButton_R)?1:-1;if(tab==EMU_TAB){emu_system(d);content_focus=1;}else if(gt&&!detail){change_tab(game_tabs[(game_tab_index(tab)+5+d)%5]);content_focus=1;}else if(!gt){change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);content_focus=1;}}
-  if(k&HidNpadButton_Y){if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(media_tab(tab))media_check_all();else if(tab==DUMP_TAB){if(dm)dm_begin();}else if(tab==TRANSFER_TAB){if(xfer_mode==1)mtp_cancel_copy();}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;archives_read();if(tab==HOME_TAB)home_refresh();space_read(0);content_focus=focus;dirty=1;}}
+  if(k&HidNpadButton_Y){if(tab==6){hb_search_selected();}else if(tab==SWITCH1_TAB){ns1_refresh_ui();dirty=1;}else if(tab==EMU_TAB)emu_refresh();else if(media_tab(tab))media_check_all();else if(tab==DUMP_TAB){if(dm)dm_begin();}else if(tab==TRANSFER_TAB){if(xfer_mode==1)mtp_cancel_copy();}else if(tab==7)run_refresh();else if(tab==5){setting_change(SET_GPU);}else if(gt){operation(0);previous=padGetButtons(&app_pad);}else{int focus=content_focus;archives_read();if(tab==HOME_TAB)home_refresh();space_read(0);content_focus=focus;dirty=1;}}
   if((k&(up|down))&&(k&(left|right)))k&=~(left|right);  /* a stick held diagonally moves one way */
   if(!detail&&(k&directions)){
    if(!content_focus){if(k&(up|down)){int d=(k&down)?1:-1;change_tab(side_tabs[(side_index(tab)+SIDE_N+d)%SIDE_N]);}else if(k&right)content_focus=1;}
@@ -2032,7 +2044,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(xfer.on){  /* on the other screens it is drawn again only when its line in the sidebar changes */
    static int drawn;ftp_poll(&xfer,xfer.busy?0.04:0.004);int line=xfer.busy?2:xfer.cfd>=0;
    if(line!=drawn||(tab==TRANSFER_TAB&&now()-xfer_drawn>0.25)){drawn=line;dirty=1;xfer_drawn=now();}}
-  mtp_poll();clock_poll();media_tick();
+  mtp_poll();clock_poll();media_tick();hb_poll();
   if(tab==TRANSFER_TAB&&xfer_mode==1&&(mtp_state!=mtp_drawn||mtp_link!=mtp_link_drawn))dirty=1;
   if(dirty){draw();dirty=0;if(!present()){input_log("present failed",0,0,0);break;}}
 
@@ -2042,7 +2054,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(!(xfer.on&&xfer.busy)&&fop!=FOP_RUN&&dm!=DM_RUN)svcSleepThread(using_gpu&&sky_move?2000000LL:8000000LL);
  }
  atomic_store(&mm_job.stop,1);
- cov_close();mm_shutdown();
+ hb_job_shutdown();cov_close();mm_shutdown();
  if(dm)dm_stop(DM_OFF);
  if(fop==FOP_RUN)fop_stop();  /* (closed from HOME: no half copy is left) */
  xfer_stop();
