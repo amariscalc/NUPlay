@@ -144,7 +144,8 @@ while(left){
 #pragma GCC diagnostic pop
 #include "symbols.h"
 #include "relink_plan.h"
-#include "homebrew.h"
+#include "homebrew_library.h"
+#include "homebrew_metadata.h"
 #include "port.h"
 #include "games.h"
 #include "nup_cover.h"
@@ -615,7 +616,7 @@ static const int game_tabs[5]={1,2,3,4,7};static const char *game_tab_names[5]={
 static int game_tab_index(int t){for(int i=0;i<5;i++)if(game_tabs[i]==t)return i;return -1;}
 #define LIST_ROWS 8
 #define LOG_ROWS 12
-static HbList hb;
+static HbLibrary hb;
 static int hbpos=0;
 static char hbstate[180]="Select an NRO you built or are authorized to run.";
 static int clampi(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
@@ -1367,8 +1368,8 @@ static void draw_settings(void){
 }
 static void draw_homebrew(void){
  heading("Homebrew applications","Separate from archives / standard hbmenu launch");int base=hbpos/7*7;
- for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+28,700,hb.names[i],F_BODY,WHITE);}
- text(LEFT,600,WIDE,hb.count?hbstate:"No NROs in homebrew/",F_TEXT,MUTED);
+ for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);text(LEFT,y+28,700,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
+ text(LEFT,600,WIDE,hb.count?hbstate:"No registered homebrew applications",F_TEXT,MUTED);
 }
 #include "media.h"
 #include "lang_pick.h"
@@ -1456,8 +1457,8 @@ static void xfer_stop(void);
 #include "intro.h"
 #include "gpu.h"
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
-static void hb_refresh(void){hb_scan(ROOT "/homebrew",&hb);hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d application(s) / homebrew folder",hb.count);dirty=1;}
-static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;if(!hb_path(path,sizeof(path),ROOT "/homebrew",hb.names[hbpos])||!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
+static void hb_refresh(void){hb_library_load(&hb,ROOT "/homebrew-library.txt");hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d registered application(s)",hb.count);dirty=1;}
+static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;snprintf(path,sizeof(path),"%s",hb.paths[hbpos]);if(!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
 
 /* A game of /switch/GAMES through the game loader: its folder's game.cfg brought up to date (gameconf.txt), what NUPlay 0.31 left
  * there removed, then the loader started with the NUP file, NUPlay to come back to, and the room its settings ask for. */
