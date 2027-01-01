@@ -13,6 +13,11 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCES = {
+    0: ("nyathea/ouncetube", None),
+    1: ("Sank-kab/KaiTube", None),
+    2: ("mizuiroame/kaivideo", None),
+    3: ("mizuiroame/kaiplayer", None),
+    4: ("mizuiroame/kairadio", None),
     5: ("davidkalil10/green-nx_switch-2", None),
     6: ("davidkalil10/Switch2NOW", None),
     7: ("chiaki-ng/akira-ounce", "akira-ounce-"),
@@ -22,23 +27,36 @@ SOURCES = {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true", help="Download and install current releases into a temporary directory")
+    parser.add_argument("--replace", action="store_true", help="Repeat a live install with simulated old version metadata and check preservation")
     parser.add_argument("--zip", action="store_true", help="Also test ZIP paths for Akira and Moonlight (requires --install)")
-    parser.add_argument("--provider", type=int, choices=SOURCES, action="append", help="Restrict provider (repeatable); default all four")
+    parser.add_argument("--group", choices=("cloud", "multimedia", "all"), default="cloud", help="Which shelf to test (default cloud)")
+    parser.add_argument("--provider", type=int, choices=SOURCES, action="append", help="Restrict provider (repeatable); overrides --group")
     args = parser.parse_args()
-    if args.zip and not args.install:
-        parser.error("--zip requires --install")
+    if (args.zip or args.replace) and not args.install:
+        parser.error("--zip and --replace require --install")
     with tempfile.TemporaryDirectory(prefix="nuplay-cloud-live-") as tmp:
         path = pathlib.Path(tmp)
         exe = path / "cloud-live"
         subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
                         "-Wno-deprecated-declarations", "-Wno-unused-function", "-o", str(exe),
                         str(ROOT / "tests/test_cloud_live.c"), "-lcurl", "-lcrypto", "-lz"], check=True)
-        for k in args.provider or SOURCES:
+        selected = args.provider or [k for k in SOURCES if args.group == "all" or (k < 5) == (args.group == "multimedia")]
+        for k in selected:
             sd = path / str(k)
             (sd / "switch/NUPlay").mkdir(parents=True)
             (sd / ".nuplay-test-root").touch()
             cmd = [str(exe), str(k), "install" if args.install else "check"]
             subprocess.run(cmd, cwd=sd, check=True)
+            if args.replace:
+                nro = next((sd / "switch").rglob("*.nro"))
+                files = [nro] + list(nro.parent.glob("libcobalt.img"))
+                hashes = {f: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+                settings = nro.parent / "nuplay-test-user-settings.txt"
+                settings.write_text("synthetic user settings")
+                subprocess.run([str(exe), str(k), "replace"], cwd=sd, check=True)
+                assert all(hashlib.sha256(f.read_bytes()).hexdigest() == h for f, h in hashes.items())
+                assert settings.read_text() == "synthetic user settings"
+                print("Live update replacement verified, user settings preserved", flush=True)
             repo, prefix = SOURCES[k]
             if args.zip and prefix:
                 # Supply the actual release JSON, retaining only the published ZIP asset,

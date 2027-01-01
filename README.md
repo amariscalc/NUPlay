@@ -112,7 +112,7 @@ All five appear in the catalogue even when they are not installed. Releases are 
 | [KaiPlayer](https://github.com/mizuiroame/kaiplayer) | Music | `/switch/kaiplayer/KaiPlayer.nro` |
 | [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | `/switch/kairadio/KaiRadio.nro` |
 
-Existing recognised installations keep their detected paths. Any other trusted compatible NRO can still be placed in `/switch/NUPlay/multimedia/` and launched; it is not automatically updated. A PNG or JPG with the NRO's name in that folder overrides its displayed icon.
+The nine managed clients are required to carry the Switch 2 OUN0 platform marker; incompatible or damaged known copies are shown for repair. Existing recognised installations keep their detected paths. Any other trusted compatible NRO can still be placed in `/switch/NUPlay/multimedia/` and launched; it is not automatically updated. A PNG or JPG with the NRO's name in that folder overrides its displayed icon.
 
 ### Install or update
 
@@ -141,7 +141,7 @@ The dialog displays the application, version change, queue position, received an
 
 ### Validation status
 
-The release metadata parser, version comparison, NRO validation, ZIP extraction (including multiple compressed blocks), CRC, cancellation and transaction recovery have passed offline tests. The official release metadata for all five projects was also successfully parsed. These tests are not a substitute for a complete Switch 2 build, actual downloads on the console or hardware testing.
+The release metadata parser, version comparison, NRO validation, ZIP extraction (including multiple compressed blocks), CRC, cancellation and transaction recovery have passed offline tests. On 2027-01-01 the real production HTTP/installation worker installed all five upstream releases into disposable SD trees: OunceTube v0.15.2 (ZIP and companion image), KaiTube v1.1.0, KaiVideo v1.18.0, KaiPlayer v1.8.0 and KaiRadio v1.7.0. All five passed published SHA-256, OUN0 and staging cleanup checks. Each was downloaded again after marking its local version record as v0.0.0; the replacement restored the current release tag, preserved the test settings and reproduced the same file hashes (including the OunceTube companion). This tests the real download and replacement, not historical binaries or an on-console launch. Reproduce with `python3 tests/test_cloud_live.py --group multimedia --install --replace`. A full Switch 2 build and hardware tests remain pending.
 
 Offline manager tests (Linux/WSL, C compiler and zlib development headers): `python3 tests/test_multimedia.py`. The language coverage and Japanese glyph test is `python3 tests/test_multimedia_languages.py`.
 

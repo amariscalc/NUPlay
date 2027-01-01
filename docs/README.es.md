@@ -112,7 +112,7 @@ Las cinco aparecen en el catálogo, aunque no estén instaladas. Las publicacion
 | [KaiPlayer](https://github.com/mizuiroame/kaiplayer) | Música | `/switch/kaiplayer/KaiPlayer.nro` |
 | [KaiRadio](https://github.com/mizuiroame/kairadio) | Radio | `/switch/kairadio/KaiRadio.nro` |
 
-Se mantienen las rutas detectadas de las instalaciones reconocidas existentes. Cualquier otro NRO compatible y de confianza puede copiarse en `/switch/NUPlay/multimedia/` y abrirse, pero no se actualiza automáticamente. Un PNG o JPG con el nombre del NRO en esa carpeta permite personalizar su icono.
+Los nueve clientes gestionados deben contar con el marcador OUN0 de Switch 2; las copias conocidas incompatibles o dañadas se muestran para reparar. Se mantienen las rutas detectadas de las instalaciones reconocidas existentes. Cualquier otro NRO compatible y de confianza puede copiarse en `/switch/NUPlay/multimedia/` y abrirse, pero no se actualiza automáticamente. Un PNG o JPG con el nombre del NRO en esa carpeta permite personalizar su icono.
 
 ### Instalar o actualizar
 
@@ -141,7 +141,7 @@ El diálogo muestra la aplicación, el cambio de versión, la posición en la co
 
 ### Estado de validación
 
-El analizador de publicaciones, comparación de versiones, validación NRO, extracción ZIP (incluidos múltiples bloques comprimidos), CRC, cancelación y recuperación de transacciones han superado pruebas sin conexión. También se han analizado correctamente los metadatos oficiales de los cinco proyectos. Estas pruebas no sustituyen una compilación completa para Switch 2, las descargas reales en consola ni las pruebas en hardware.
+El analizador de publicaciones, comparación de versiones, validación NRO, extracción ZIP (incluidos múltiples bloques comprimidos), CRC, cancelación y recuperación de transacciones han superado pruebas sin conexión. El 01/01/2027 el gestor real instaló las cinco publicaciones de sus autores en una SD simulada: OunceTube v0.15.2 (ZIP y recurso adicional), KaiTube v1.1.0, KaiVideo v1.18.0, KaiPlayer v1.8.0 y KaiRadio v1.7.0. Las cinco superaron las comprobaciones SHA-256 publicada, OUN0 y limpieza de temporales. Se descargaron de nuevo después de marcar el registro de versión local como v0.0.0; la sustitución restauró la etiqueta actual, conservó la configuración de prueba y reprodujo los hashes, incluido el recurso de OunceTube. Se prueba la descarga y sustitución reales, no los binarios históricos ni su arranque en consola. Comando: `python3 tests/test_cloud_live.py --group multimedia --install --replace`. Pendientes la compilación completa y las pruebas en Switch 2.
 
 Pruebas del gestor sin conexión (Linux/WSL, compilador C y cabeceras de desarrollo de zlib): `python3 tests/test_multimedia.py`. Para comprobar cobertura de los tres idiomas y los caracteres de la fuente japonesa: `python3 tests/test_multimedia_languages.py`.
 

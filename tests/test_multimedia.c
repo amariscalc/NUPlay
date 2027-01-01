@@ -57,7 +57,7 @@ static void platform(void){
  assert(!mm_switch2_nro("switch1.nro")&&!mm_switch2_nro("future.nro")&&!mm_switch2_nro("bad-mod.nro")&&!mm_switch2_nro("truncated.nro"));
  assert(mm_save_version("switch1.nro","v9.0.0"));
  char v[MM_VERSION];mm_app_version(MM_GREEN,"switch1.nro",v);assert(!v[0]);
- assert(!mm_platform_ok(MM_AKIRA,"switch1.nro")&&mm_platform_ok(MM_KAIVIDEO,"switch1.nro"));
+ for(int k=0;k<MM_COUNT;k++){assert(!mm_platform_ok(k,"switch1.nro"));assert(mm_platform_ok(k,"switch2.nro"));}
 }
 static void release_history(void){
  const char *no="{\"tag_name\":\"v3.0\",\"draft\":false,\"prerelease\":false,\"assets\":[]}";

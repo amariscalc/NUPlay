@@ -64,7 +64,7 @@ static void media_add(const char *dir,const char *file,int known){
  MediaApp *a=&media_app[media_total];memset(a,0,sizeof(*a));
  if(!hb_path(a->path,sizeof(a->path),dir,file))return;
  int valid=hb_valid(a->path);
- if(!valid){struct stat st;if(known<0||mm_sources[known].group!=MM_CLOUD||!mm_regular(a->path,&st))return;a->icon.tried=1;}
+ if(!valid){struct stat st;if(known<0||!mm_regular(a->path,&st))return;a->icon.tried=1;}
  a->known=known;a->platform_ok=valid&&(known<0||mm_platform_ok(known,a->path));if(known>=0)mm_app_version(known,a->path,a->version);if(known>=0&&mm_sources[known].group==MM_CLOUD)snprintf(a->name,sizeof(a->name),"%s",media_known[known].name);else snprintf(a->name,sizeof(a->name),"%.*s",(int)(strlen(file)-4),file);media_total++;}
 /* Recover interrupted transactions and delete only our own orphan downloads, before scanning NROs. */
 static void media_recover_dir(const char *dir){

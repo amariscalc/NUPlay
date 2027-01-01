@@ -200,7 +200,7 @@ static int mm_switch2_nro(const char *path){
  return 0;
 }
 static int mm_platform_ok(int k,const char *path){
- return mm_sources[k].group!=MM_CLOUD||mm_switch2_nro(path);
+ return k>=0&&k<MM_COUNT&&mm_switch2_nro(path);
 }
 static int mm_path_suffix(char *out,size_t cap,const char *path,const char *suffix){int n=snprintf(out,cap,"%s%s",path,suffix);return n>0&&(size_t)n<cap;}
 static int mm_regular(const char *path,struct stat *st){return !stat(path,st)&&S_ISREG(st->st_mode);}
