@@ -2,7 +2,7 @@
 
 [English](../README.md#cloud-gaming) · [Español](README.es.md#juego-en-la-nube)
 
-`feature/cloud-gaming` ブランチでは従来のマルチメディア機能に加え、サイドバーにクラウドゲームを追加しました。画面のデザインと操作方法は Aurora と共通です。各クライアントは Microsoft、NVIDIA、Sony の公式アプリではありません。
+NUPlay Aurora 0.6.5では従来のマルチメディア機能に加え、サイドバーにクラウドゲームを追加しました。画面のデザインと操作方法は Aurora と共通です。各クライアントは Microsoft、NVIDIA、Sony の公式アプリではありません。
 
 | サービス | Switch 2 用クライアント | インストール先 |
 | --- | --- | --- |
@@ -15,4 +15,4 @@ A で起動またはインストール、X で個別管理、Y でクラウド�
 
 Xbox Cloud Gaming と GeForce NOW は対応アカウント、サービス利用条件、インターネット接続が必要です。Green-NX は現在試験版です。Akira は自分の PS4 または PS5 が必要です。PS Plus のクラウドストリーミングとは異なります。Moonlight は Sunshine を動かしている PC が必要です。AV1 で接続できない場合は H.264 を選択してください。各アプリでログインし、終了すると hbmenu に戻ります。既知のクラウドクライアントの保存先は NUPlay FTP から除外されますが、USB/MTP や他の保存先は保護されません。
 
-英語、スペイン語、日本語に対応しています。オフラインテストに加え、Linux の一時ディレクトリに 4 個の NRO と Akira / Moonlight の ZIP をインストールし、SHA-256 と OUN0 を確認しました。ただし、Switch 2 のビルドと実機でのログイン・ゲーム配信の確認は未完了です。
+英語、スペイン語、日本語に対応しています。オフラインテストに加え、Linux の一時ディレクトリに 4 個の NRO と Akira / Moonlight の ZIP をインストールし、SHA-256 と OUN0 を確認しました。ただし、実機でのログイン・ゲーム配信の確認は未完了です。

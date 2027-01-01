@@ -1,10 +1,10 @@
-# Cloud Gaming development status
+# NUPlay Aurora 0.6.5 · Cloud Gaming
 
-Branch: `feature/cloud-gaming`, based on Multimedia app manager. NUPlay's application version remains 0.6.0 until a release is chosen. No third-party NRO is bundled.
+Four independent clients share the Multimedia manager. Install only the apps you want from their maintainers’ releases.
 
 ## Architecture
 
-Both shelves share the same catalogue scan, NRO icon reader, release parser, asynchronous worker, installation transaction, prompts and progress UI. The visible indices are filtered by shelf; the boot update mask includes all ten providers, and manual checks use the active shelf mask. Cloud clients have explicit asset names and canonical install paths. GitHub's latest non-draft non-prerelease endpoint is preferred; if it has no compatible asset (or returns 404), cloud checks try up to three pages of five releases, skipping drafts and prereleases. Network failures are not treated as missing releases. A selected older compatible version does not automatically downgrade a known newer installation; Green-NX's currently published tag has a preliminary suffix despite the API flag. Its tag is shown verbatim. Unknown versions require confirmation; numeric versions and known pre/rc stages are ordered conservatively.
+Both shelves share the same catalogue scan, NRO icon reader, release parser, asynchronous worker, installation transaction, prompts and progress UI. The visible indices are filtered by shelf; the boot update mask includes all nine providers, and manual checks use the active shelf mask. Cloud clients have explicit asset names and canonical install paths. GitHub's latest non-draft non-prerelease endpoint is preferred; if it has no compatible asset (or returns 404), cloud checks try up to three pages of five releases, skipping drafts and prereleases. Network failures are not treated as missing releases. A selected older compatible version does not automatically downgrade a known newer installation; Green-NX's currently published tag has a preliminary suffix despite the API flag. Its tag is shown verbatim. Unknown versions require confirmation; numeric versions and known pre/rc stages are ordered conservatively.
 
 | Provider | Release checked on 2027-01-01 | Asset |
 | --- | --- | --- |

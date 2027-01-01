@@ -1,16 +1,28 @@
 <p align="center"><img src="docs/images/aurora.svg" width="100%" alt="NUPlay Aurora"></p>
 
 <p align="center">
-  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.6.0</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
+  <strong>Nintendo Switch 2 homebrew</strong> &nbsp; · &nbsp; <a href="VERSION">v0.6.5</a> &nbsp; · &nbsp; <a href="https://github.com/amariscalc">@amariscalc</a> &nbsp; · &nbsp; <a href="https://github.com/RikyXerez">@Riky_Xerez</a><br>
   <a href="docs/README.es.md">Español</a> &nbsp; · &nbsp; <a href="docs/MULTIMEDIA.ja.md">マルチメディア（日本語）</a> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="#emulators">Emulators</a> &nbsp; · &nbsp; <a href="#controls">Controls</a> &nbsp; · &nbsp; <a href="#multimedia">Multimedia</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="#transfer">Transfer</a>
 </p>
 
-**NUPlay Aurora** puts your collection on a shelf. Flip from Game Boy to Dreamcast with the shoulder buttons, tap a cover to select it, or open a Switch 2 archive to browse its files, preview media and check its integrity.
+# NUPlay Aurora 0.6.5
 
-## Current branch: Cloud Gaming and Multimedia
+**From a Game Boy save to the game running on your PC, all from the same couch.** Flip through your collection with the shoulder buttons, tap a cover to pick a game, or open the new **Cloud Gaming** shelf to play beyond the microSD.
 
-> [!IMPORTANT]
-> This branch, `feature/cloud-gaming`, retains the complete **NUPlay Aurora 0.6.0** feature set and adds the Multimedia manager plus a separate Cloud Gaming shelf for independent homebrew clients. The application version remains 0.6.0 while the new feature is under development. The source and offline tests are available; a complete Switch 2 build and on-console validation of the new manager are still pending. The existing 0.6.0 SD package does not contain these branch changes unless rebuilt from this branch.
+<p align="center"><a href="https://github.com/amariscalc/NUPlay/releases/tag/v0.6.5"><strong>Download Aurora 0.6.5</strong></a> · <a href="#quick-start">Install</a> · <a href="#controls">Controls</a></p>
+
+## Two shelves. Nine apps. Your call.
+
+| I want to… | Open | What you need |
+| --- | --- | --- |
+| Watch videos, play music or tune into radio | [Multimedia](#multimedia) · OunceTube, KaiTube, KaiVideo, KaiPlayer and KaiRadio | Pick only the apps you want |
+| Stream from the cloud | [Cloud Gaming](#cloud-gaming) · Green-NX and Switch2NOW | An eligible Xbox Cloud Gaming or GeForce NOW account |
+| Play from my PlayStation | Akira | Your own PS4 or PS5 set up for Remote Play |
+| Play from my PC | Super Moonlight NX2 | Sunshine running on your PC |
+
+**Install your first app.** Open either shelf, highlight a missing app and press **A**. Review the download source, size and free space. Press **A** to confirm. Aurora unpacks the files the app needs, cleans up the download and puts the app on your shelf.
+
+**Next time you launch Aurora**, choose which updates to install. Press **X** to manage one app or **Y** to check the whole shelf. Inside an app’s details, **Y** checks just that app.
 
 ### What is included
 
@@ -22,8 +34,8 @@
 
 ## Quick start
 
-1. [Build Aurora from this branch](#build) to try the new manager, or use a trusted SD package for the original 0.6.0. Back up your card and saves before updating.
-2. Extract **`NUPlay-Aurora-0.6.0-SD.zip`** at the root of your microSD. Merge the `switch/` folder and keep hidden directories. You should have `/switch/NUPlay/NUPlay.nro`.
+1. **Already on Aurora 0.6.0?** Close NUPlay, back up your NRO and download `NUPlay-Aurora-0.6.5-Update.zip` from [Releases](https://github.com/amariscalc/NUPlay/releases/tag/v0.6.5). Merge the `switch/` folder into the microSD root. Replace only `/switch/NUPlay/NUPlay.nro`.
+2. **First installation?** Start with the full 0.6.0 SD package or [build the full layout](#build). Keep hidden folders, external emulators and RetroArch resources. Apply the update if you started from 0.6.0.
 3. Open Aurora from **hbmenu** in a compatible Switch 2 homebrew environment. The first launch creates the system folders.
 4. Add your own games and artwork. Open **Emulators**, choose a system with <kbd>L</kbd> / <kbd>R</kbd> and press <kbd>Y</kbd> to refresh.
 
@@ -141,7 +153,7 @@ The dialog displays the application, version change, queue position, received an
 
 ### Validation status
 
-The release metadata parser, version comparison, NRO validation, ZIP extraction (including multiple compressed blocks), CRC, cancellation and transaction recovery have passed offline tests. On 2027-01-01 the real production HTTP/installation worker installed all five upstream releases into disposable SD trees: OunceTube v0.15.2 (ZIP and companion image), KaiTube v1.1.0, KaiVideo v1.18.0, KaiPlayer v1.8.0 and KaiRadio v1.7.0. All five passed published SHA-256, OUN0 and staging cleanup checks. Each was downloaded again after marking its local version record as v0.0.0; the replacement restored the current release tag, preserved the test settings and reproduced the same file hashes (including the OunceTube companion). This tests the real download and replacement, not historical binaries or an on-console launch. Reproduce with `python3 tests/test_cloud_live.py --group multimedia --install --replace`. A full Switch 2 build and hardware tests remain pending.
+The release metadata parser, version comparison, NRO validation, ZIP extraction (including multiple compressed blocks), CRC, cancellation and transaction recovery have passed offline tests. On 2027-01-01 the real production HTTP/installation worker installed all five upstream releases into disposable SD trees: OunceTube v0.15.2 (ZIP and companion image), KaiTube v1.1.0, KaiVideo v1.18.0, KaiPlayer v1.8.0 and KaiRadio v1.7.0. All five passed published SHA-256, OUN0 and staging cleanup checks. Each was downloaded again after marking its local version record as v0.0.0; the replacement restored the current release tag, preserved the test settings and reproduced the same file hashes (including the OunceTube companion). This tests the real download and replacement, not historical binaries or an on-console launch. Reproduce with `python3 tests/test_cloud_live.py --group multimedia --install --replace`. Service playback depends on the client and account.
 
 Offline manager tests (Linux/WSL, C compiler and zlib development headers): `python3 tests/test_multimedia.py`. The language coverage and Japanese glyph test is `python3 tests/test_multimedia_languages.py`.
 
@@ -156,13 +168,13 @@ A separate sidebar shelf uses Aurora's existing colours, cards, focus, touch and
 | PlayStation Remote Play | [Akira](https://github.com/chiaki-ng/akira-ounce/releases) | `/switch/akira/akira.nro` |
 | Moonlight / Sunshine | [Super Moonlight NX2](https://github.com/davidkalil10/super-moonlight-nx2/releases) | `/switch/moonlight-nx2/moonlight-nx2.nro` |
 
-- **A** opens or starts individual installation, **X** manages the selected client, **Y** checks all five providers in this shelf. Startup checks cover both shelves and show a selective update queue. Nothing is installed without consent.
+- **A** opens or starts individual installation, **X** manages the selected client, **Y** checks all four providers in this shelf. Startup checks cover both shelves and show a selective update queue. Nothing is installed without consent.
 - Current and latest versions (including Switch 2 tag suffixes), size, free space and progress are displayed. Switch 1 assets are never selected for installation: only explicit Switch 2 NROs or compatible ZIPs containing the recognised NRO are accepted. Published SHA-256 is checked, temporary files are removed and account data is preserved. Before installation and launch, the managed cloud clients must also expose the libounce Switch 2 startup marker (OUN0, platform 2/version 1); invalid local copies are shown for explicit repair. A valid manual Switch 2 copy can be opened even without an installation record. If the latest release has no compatible asset, NUPlay searches up to 15 recent releases, skipping GitHub drafts and prereleases.
 - Green-NX and Switch2NOW stream directly from their services subject to account, region, games and plan. Green-NX currently publishes a preliminary build even though GitHub marks it as a regular release; treat it as experimental. Akira requires your own PS4 or PS5; it is not PS Plus cloud streaming. Super Moonlight NX2 requires a PC running Sunshine; its built-in optional Tailscale support belongs to the external client, not Aurora. If AV1 fails, select H.264 in Moonlight.
 - A stable connection, valid accounts and entitlements, and a compatible homebrew environment are necessary. Leaving an external NRO returns to hbmenu, not necessarily Aurora. Sign-in, streaming and real hardware performance have not been verified.
 - NUPlay's FTP server excludes known Green-NX, SwitchNOW/OpenNOWSwitch, Akira, Moonlight and Con-NX2 account directories, including normalised paths and parent directory renames. This reduces exposure but does not protect copies stored elsewhere, physical SD access or USB/MTP. Do not start FTP on an untrusted network.
 
-**Validation:** bounded compatible-release lookup, OUN0 platform checks, platform-specific asset and ZIP selection, version ordering, isolated catalogues, selective update queues and FTP path protection tested offline; the actual installer was exercised on Linux against four current upstream NROs plus the Akira and Moonlight ZIPs, with published SHA-256, OUN0 and cleanup checks. The interface supports English, Spanish and Japanese. The complete branch build and on-console manager tests remain pending. Reproduce the live download tests (temporary directory only) with `python3 tests/test_cloud_live.py --install --zip`. See the [technical status and PS Plus research](docs/CLOUD_GAMING.md) and [Japanese guide](docs/CLOUD_GAMING.ja.md).
+**Validation:** bounded compatible-release lookup, OUN0 platform checks, platform-specific asset and ZIP selection, version ordering, isolated catalogues, selective update queues and FTP path protection tested offline; the actual installer was exercised on Linux against four current upstream NROs plus the Akira and Moonlight ZIPs, with published SHA-256, OUN0 and cleanup checks. The interface supports English, Spanish and Japanese. Service playback depends on the client and account. Reproduce the live download tests (temporary directory only) with `python3 tests/test_cloud_live.py --install --zip`. See the [technical guide](docs/CLOUD_GAMING.md) and [Japanese guide](docs/CLOUD_GAMING.ja.md).
 
 ## Your own game folders and the file browser
 
@@ -222,7 +234,7 @@ The build expects devkitA64, libounce, Switch 2 portlibs and static FFmpeg, libc
 </details>
 
 ```bash
-git clone --depth 1 --branch feature/cloud-gaming https://github.com/amariscalc/NUPlay.git
+git clone --depth 1 --branch main https://github.com/amariscalc/NUPlay.git
 cd NUPlay
 docker image inspect ounce-devkit --format '{{.Id}}'
 python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
@@ -230,16 +242,16 @@ python3 tests/test_package_sd.py && JOBS=6 bash switch2.sh
 
 The eight [offline tests](tests/test_package_sd.py) use synthetic files. [switch2.sh](switch2.sh) then builds the cores, Aurora, PSP, PS2, RetroArch with Flycast and Toronja. It creates both archives and checks their SHA-256 sums. Each run has its own logs under `build/run-*/`.
 
-For an existing checkout, fetch and switch to `feature/cloud-gaming` before building. Run `python3 tests/test_multimedia.py` separately for the new offline tests (requires a host C compiler and zlib development headers).
+For an existing checkout, fetch and switch to `main` before building. Run `python3 tests/test_multimedia.py` separately for the new offline tests (requires a host C compiler and zlib development headers).
 
 ### Inside dist/
 
-These are the output names expected when building the branch; no new prebuilt SD release has been published for this feature.
+A full local build generates the following files. The release update only replaces the launcher.
 
 | File | Contents |
 | --- | --- |
-| **`NUPlay-Aurora-0.6.0-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
-| `NUPlay-Aurora-0.6.0-components.zip` | Seven build outputs for developers |
+| **`NUPlay-Aurora-0.6.5-SD.zip`** | Full card layout with ten NROs, RetroArch resources, notices and a plugin example |
+| `NUPlay-Aurora-0.6.5-components.zip` | Seven build outputs for developers |
 | `SHA256SUMS` | Checksums for both archives |
 | `validation.json` | File counts, resource totals and hashes for individual executables |
 
