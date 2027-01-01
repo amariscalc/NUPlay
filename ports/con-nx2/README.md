@@ -1,5 +1,7 @@
 # Con on Switch 2 — experimental offline diagnostic NRO
 
+> Historical snapshot. For the standalone client, builds and tests, see [Con-NX2 0.0.8](https://github.com/amariscalc/Con-NX2#readme).
+
 This separate component starts the actual [Con](https://github.com/houqai/Con-app)
 cloud engine through its published C ABI 2 and is not included in NUPlay's
 build or distribution. Upstream is GPL-3.0; the reference is pinned to
