@@ -251,3 +251,36 @@ would check player setup, loopback worker, independent media fixtures,
 audio counter and clean teardown in one process. It cannot authenticate,
 request entitlements or play a remote stream. Do not register in NUPlay
 or advertise the port as a working PlayStation cloud client yet.
+
+## Experimental client 0.0.5 — desktop-authorized direct stream
+
+The native launcher now supports an opt-in one-use encrypted LAN handoff
+from the actual pinned upstream Con desktop app. The small desktop patch
+reuses its own sign-in page, catalogue, entitlement verification and cloud
+allocator. It hands only an allocated `CloudStreamSlot` to an independent
+Python/libsodium sender. No PSN password/token is transferred or stored
+on Switch. The native client validates the ticket, creates the actual
+Con engine and drives the previously tested FFmpeg/audio/input player.
+It logs only numeric states and counters; L+R+PLUS exits.
+
+**This is an experimental partial port, not a fully standalone client or
+a validated PlayStation Plus stream.** Swift/Foundation authorization
+still runs on the desktop. Service acceptance of a transferred allocation
+is unknown. It has not been tested with a Sony account.
+
+- `tests/test_con_ticket.py` linked the actual Linux Rust archive and
+  libsodium: seven encrypted ticket tests passed, including tamper, wrong
+  key, truncation, oversize and private server address rejection.
+- All eight native client C translation units compiled with the actual
+  libounce/newlib SDK. The ARM64 Rust archive is not available in this
+  environment, so native link and console testing remain outstanding.
+- `build-client-all.sh` rebuilds the pinned Rust dependencies, audits the
+  ABI and links both the client and combined diagnostic; an SDK with
+  Switch FFmpeg and libsodium, cargo/rustup, cbindgen, host ffmpeg and
+  network access is required.
+- The desktop Swift patch has been checked against the pinned upstream
+  source but not built or run here (no Swift toolchain). The interim flow
+  requires a desktop and same trusted LAN, no account credential sharing.
+
+See [bridge setup](bridge/README.md). No release, installer or availability
+claim for PS Plus in NUPlay until native playback is demonstrated.
