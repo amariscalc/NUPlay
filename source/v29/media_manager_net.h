@@ -170,7 +170,7 @@ static int mm_download(CURL *c,MMJob *j){
   fclose(zip);zip=NULL;
  }
  if(!mm_nro_version(files[0].stage,v)){strcpy(j->error,"Invalid NRO executable");goto end;}
- if(!(external?mm_switch2_nro(files[0].stage):mm_platform_ok(j->k,files[0].stage))){strcpy(j->error,"Verify Switch 2 build");goto end;}
+ if(!external&&!mm_platform_ok(j->k,files[0].stage)){strcpy(j->error,"Verify Switch 2 build");goto end;}
  if(mm_cancelled(j)){strcpy(j->error,"Cancelled");goto end;}
  atomic_store(&j->phase,MM_PHASE_INSTALL);
  if(!mm_commit(j,files,count)){strcpy(j->error,"Installation failed; check multimedia.log");goto end;}
