@@ -45,6 +45,25 @@ static void cloud_metadata(void){
  assert(!mm_zip_asset(5,"green-nx.zip")&&mm_zip_asset(5,"green-nx-switch2.zip"));
  assert(!mm_zip_asset(7,"akira-ounce-1.2.0-debug-symbols.zip")&&mm_zip_asset(7,"akira-ounce-1.2.0.zip"));
 }
+static void platform(void){
+ assert(mm_switch2_nro("switch2.nro")&&mm_switch2_nro("extension.nro"));
+ assert(!mm_switch2_nro("switch1.nro")&&!mm_switch2_nro("future.nro")&&!mm_switch2_nro("bad-mod.nro")&&!mm_switch2_nro("truncated.nro"));
+ assert(mm_save_version("switch1.nro","v9.0.0"));
+ char v[MM_VERSION];mm_app_version(MM_GREEN,"switch1.nro",v);assert(!v[0]);
+ assert(!mm_platform_ok(MM_AKIRA,"switch1.nro")&&mm_platform_ok(MM_KAIVIDEO,"switch1.nro"));
+}
+static void release_history(void){
+ const char *no="{\"tag_name\":\"v3.0\",\"draft\":false,\"prerelease\":false,\"assets\":[]}";
+ const char *pre="{\"tag_name\":\"v2.9\",\"draft\":false,\"prerelease\":true,\"assets\":[{\"name\":\"green-nx-switch2.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/davidkalil10/green-nx_switch-2/releases/download/v2.9/green-nx-switch2.nro\"}]}";
+ const char *yes="{\"tag_name\":\"v2.8\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"green-nx-switch2.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/davidkalil10/green-nx_switch-2/releases/download/v2.8/green-nx-switch2.nro\"}]}";
+ char json[2048];MMRelease r;int n;
+ snprintf(json,sizeof(json),"[%s,%s,%s]",no,pre,yes);
+ assert(mm_parse_releases(MM_GREEN,json,strlen(json),1,&r,&n)&&r.state==MM_OK&&n==3&&!strcmp(r.tag,"v2.8"));
+ snprintf(json,sizeof(json),"[%s,%s]",no,pre);
+ assert(mm_parse_releases(MM_GREEN,json,strlen(json),1,&r,&n)&&r.state==MM_NO_ASSET&&n==2);
+ assert(!mm_parse_releases(MM_GREEN,json,strlen(json)-1,1,&r,&n));
+ assert(mm_parse_releases(MM_GREEN,"[]",2,1,&r,&n)&&n==0&&r.state==MM_NO_ASSET);
+}
 static void archives(void){
  FILE *f=fopen("good.zip","rb");assert(f);MMZipEntry e[2];assert(mm_zip_find(f,0,e));assert(mm_zip_extract(f,&e[0],"test.nro",NULL,NULL));assert(mm_zip_extract(f,&e[1],"resource.img",NULL,NULL));expect("resource.img","resource contents");char v[MM_VERSION];assert(mm_nro_version("test.nro",v)&&!strcmp(v,"1.2.3"));
  assert(!mm_zip_extract(f,&e[0],"cancel.nro",cancel,NULL));assert(!mm_exists("cancel.nro"));e[0].crc^=1;assert(!mm_zip_extract(f,&e[0],"bad.nro",NULL,NULL));assert(!mm_exists("bad.nro"));fclose(f);
@@ -53,7 +72,7 @@ static void archives(void){
  f=fopen("single.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"single.nro",NULL,NULL));fclose(f);assert(mm_nro_version("single.nro",v));
  f=fopen("cloud.zip","rb");assert(f);assert(mm_zip_find(f,5,e));assert(!strcmp(e[0].name,"switch/green-nx/green-nx-switch2.nro"));fclose(f);
  f=fopen("wrong-cloud.zip","rb");assert(f);assert(!mm_zip_find(f,5,e));fclose(f);
- mm_app_version(7,"single.nro",v);assert(!v[0]);assert(mm_save_version("single.nro","v1.2.0"));mm_app_version(7,"single.nro",v);assert(!strcmp(v,"v1.2.0"));
+ mm_app_version(7,"single.nro",v);assert(!strcmp(v,"1.2.3"));assert(mm_save_version("single.nro","v1.2.0"));mm_app_version(7,"single.nro",v);assert(!strcmp(v,"v1.2.0"));
  f=fopen("large.zip","rb");assert(f);assert(mm_zip_find(f,2,e));assert(mm_zip_extract(f,&e[0],"large.nro",NULL,NULL));fclose(f);assert(mm_nro_version("large.nro",v));
  assert(mm_save_version("test.nro","v1.2.4"));mm_local_version("test.nro",v);assert(!strcmp(v,"v1.2.4"));
  f=fopen("test.nro","ab");assert(f);fputc(0,f);fclose(f);mm_local_version("test.nro",v);assert(!strcmp(v,"1.2.3"));
@@ -70,4 +89,4 @@ static void transaction(void){
  remove(fs[0].final);remove(fs[1].final);file(fs[0].final,"partial install");file(fs[1].stage,"staged resource");file("app/ouncetube.nro.nuplay-txn","NUPLAY-MM1 0\n");
  assert(mm_recover(j.target,0));assert(!mm_exists(fs[0].final)&&!mm_exists(fs[1].stage));expect("app/settings.txt","settings");
 }
-int main(void){metadata();cloud_metadata();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}
+int main(void){metadata();cloud_metadata();release_history();platform();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}

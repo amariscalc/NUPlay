@@ -2,7 +2,7 @@
 #define NUPLAY_MEDIA_MANAGER_UI_H
 /* UI uses Aurora's existing text, panels, bars, colours, controls and touch handling. */
 enum {MM_UI_NONE,MM_UI_CHECK,MM_UI_INFO,MM_UI_PROMPT,MM_UI_DOWNLOAD,MM_UI_RESULT};
-static int media_ui,media_check_kind,media_info_k,media_pending_prompt,media_prompt_pos,media_prompt_mask,media_batch_pos,media_batch_count,media_batch_done;
+static int media_ui,media_check_kind,media_info_k,media_info_platform_ok,media_pending_prompt,media_prompt_pos,media_prompt_mask,media_batch_pos,media_batch_count,media_batch_done;
 static char media_info_path[MM_PATH],media_info_version[MM_VERSION],media_result[200];
 typedef struct {int k,selected;char path[MM_PATH],version[MM_VERSION];} MMChoice;
 static MMChoice media_choices[MEDIA_MAX],media_queue[MEDIA_MAX];static int media_choice_n;
@@ -30,7 +30,7 @@ static void media_check_all(void){
 static void media_manage(void){
  if(!media_managed())return;
  MediaApp *a=media_at(media_pos);
- media_info_k=a->known;snprintf(media_info_path,sizeof(media_info_path),"%s",a->path);
+ media_info_k=a->known;media_info_platform_ok=a->platform_ok;snprintf(media_info_path,sizeof(media_info_path),"%s",a->path);
  snprintf(media_info_version,sizeof(media_info_version),"%s",a->version);
  if(mm_job.mode==MM_CHECK){media_ui=MM_UI_INFO;dirty=1;return;}
  if(mm_job.mode==MM_IDLE)media_check(2,1<<a->known);
@@ -153,7 +153,7 @@ static void media_dialog(void){
    media_pair(425,"Integrity",r->digest[0]||r->sums[0]?"SHA-256":T("Size and NRO validation"),MUTED);
    if(!media_info_path[0])text(360,463,560,mm_sources[media_info_k].dest,F_SMALL,MUTED);
    else text(360,463,560,sd_less(media_info_path),F_SMALL,MUTED);
-   if(media_info_path[0]&&media_info_k==MM_COUNT-1&&!media_info_version[0])text(360,510,560,T("Verify Switch 2 build"),F_TEXT,ACCENT);
+   if(media_info_path[0]&&!media_info_platform_ok)text(360,510,560,T("Verify Switch 2 build"),F_TEXT,ACCENT);
    else if(media_info_path[0]&&mm_compare(media_info_version,r->tag)==2)text(360,510,560,T("Installed version unknown; confirm replacement"),F_TEXT,ACCENT);
    else if(!media_can_install()&&mm_job.mode==MM_IDLE)text(360,510,560,T("No newer version"),F_TEXT,GREEN);
    else if(mm_sources[media_info_k].group==MM_CLOUD)text(360,510,560,T("Unofficial client; own account required"),F_TEXT,ACCENT);

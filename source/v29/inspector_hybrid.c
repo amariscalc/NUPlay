@@ -1900,7 +1900,7 @@ int main(void){
  nuplay_ensure_dir(GAMES_DIR);
  nuplay_ensure_dir(EMU_ROOT);
  nuplay_ensure_dir(ROOT "/emulators");
-mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);mkdir(MEDIA_DIR,0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();fold_load();lg_first();
+mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROOT "/homebrew",0777);mkdir(ROOT "/emulators",0777);mkdir(MEDIA_DIR,0777);mkdir(CLOUD_DIR,0777);for(int i=0;i<EMU_SYSTEMS;i++)emu_dirs(&emu_systems[i]);prefs_load();fold_load();lg_first();
  {char m[200];if(ns1_put_back_due()&&ns1_handoff(NULL,m,sizeof(m)))return 0;}  /* (what the last Switch game's start moved: put back first) */
  closing_watch();
  logfile=fopen(ROOT "/loader.log","w");inputfile=fopen(ROOT "/input.log","w");report(AURORA_NAME " v" AURORA_VERSION "\n");

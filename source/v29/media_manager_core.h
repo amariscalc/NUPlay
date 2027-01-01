@@ -18,6 +18,7 @@
 #define MM_VERSION 64
 #define MM_URL 1024
 enum {MM_MULTIMEDIA,MM_CLOUD};
+enum {MM_OUNCETUBE,MM_KAITUBE,MM_KAIVIDEO,MM_KAIPLAYER,MM_KAIRADIO,MM_GREEN,MM_GEFORCE,MM_AKIRA};
 typedef struct { const char *repo,*prefix,*name,*dest; int companion,group; const char *exact_nro; } MMSource;
 static const MMSource mm_sources[]={
  {"nyathea/ouncetube","ouncetube","OunceTube","/switch/ouncetube/ouncetube.nro",1,MM_MULTIMEDIA,NULL},
@@ -87,21 +88,19 @@ static int mm_zip_asset(int k,const char *name){
  if(strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix)))return 0;
  if(mm_sources[k].group!=MM_CLOUD)return 1;
  return mm_suffix(name,"-switch2.zip")||mm_suffix(name,"_switch2.zip")||
-        (k==MM_COUNT-1&&!strncasecmp(name,"akira-ounce-",12)&&!mm_suffix(name,"-debug-symbols.zip"));
+        (k==MM_AKIRA&&!strncasecmp(name,"akira-ounce-",12)&&!mm_suffix(name,"-debug-symbols.zip"));
 }
 static int mm_asset_url(int k,const char *url,const char *tag,const char *name){
  char expect[MM_URL];int n=snprintf(expect,sizeof(expect),"https://github.com/%s/releases/download/%s/%s",mm_sources[k].repo,tag,name);
  return n>0&&(size_t)n<sizeof(expect)&&!strcasecmp(url,expect);
 }
 static int mm_hex(const char *s){if(strlen(s)!=64)return 0;for(int i=0;i<64;i++)if(!isxdigit((unsigned char)s[i]))return 0;return 1;}
-static int mm_parse_release(int k,const char *s,size_t len,MMRelease *r){
+static int mm_release_object(int k,MMJson j,int root,MMRelease *r){
  memset(r,0,sizeof(*r));r->state=MM_ERROR;
- if(k<0||k>=MM_COUNT||!len||len>MM_JSON_LIMIT)return 0;
- int cap=(int)(len/2+4);MMToken *t=calloc((size_t)cap,sizeof(*t));if(!t)return 0;
- MMJson j={s,len,0,t,0,cap};int root=mm_json_value(&j,0);mm_ws(&j);
- if(root<0||j.p!=len||t[0].type!='{'||!mm_false(&j,mm_key(&j,0,"draft"))||!mm_false(&j,mm_key(&j,0,"prerelease"))||!mm_str(&j,mm_key(&j,0,"tag_name"),r->tag,sizeof(r->tag))||!mm_safe_value(r->tag))goto end;
- int a=mm_key(&j,0,"assets"),rank=0,ambiguous=0;
- if(a<0||t[a].type!='[')goto end;
+ MMToken *t=j.t;
+ if(t[root].type!='{'||!mm_false(&j,mm_key(&j,root,"draft"))||!mm_false(&j,mm_key(&j,root,"prerelease"))||!mm_str(&j,mm_key(&j,root,"tag_name"),r->tag,sizeof(r->tag))||!mm_safe_value(r->tag))return 0;
+ int a=mm_key(&j,root,"assets"),rank=0,ambiguous=0;
+ if(a<0||t[a].type!='[')return 0;
  r->state=MM_NO_ASSET;
  for(int i=a+1;i<t[a].next;i=t[i].next){
   char name[256],url[MM_URL],hash[80]="";uint64_t size=mm_number(&j,mm_key(&j,i,"size"));
@@ -116,8 +115,28 @@ static int mm_parse_release(int k,const char *s,size_t len,MMRelease *r){
  }
  /* OunceTube needs its paired resource; a bare NRO is not a complete official installation. */
  if(rank&&!ambiguous&&(!mm_sources[k].companion||r->zip))r->state=MM_OK;
+ return r->state!=MM_ERROR;
+}
+/* List fallback is deliberately bounded. GitHub returns releases newest first;
+ * skip drafts/prereleases and incompatible/ambiguous assets, never guess a filename. */
+static int mm_parse_releases(int k,const char *s,size_t len,int list,MMRelease *r,int *entries){
+ memset(r,0,sizeof(*r));r->state=MM_ERROR;if(entries)*entries=0;
+ if(k<0||k>=MM_COUNT||!len||len>MM_JSON_LIMIT)return 0;
+ int cap=(int)(len/2+4);MMToken *t=calloc((size_t)cap,sizeof(*t));if(!t)return 0;
+ MMJson j={s,len,0,t,0,cap};int root=mm_json_value(&j,0);mm_ws(&j);
+ if(root<0||j.p!=len||t[0].type!=(list?'[':'{'))goto end;
+ if(!list)mm_release_object(k,j,root,r);
+ else{
+  r->state=MM_NO_ASSET;
+  for(int i=root+1;i<t[root].next;i=t[i].next){
+   if(entries)(*entries)++;
+   MMRelease candidate;
+   if(mm_release_object(k,j,i,&candidate)&&candidate.state==MM_OK){*r=candidate;break;}
+  }
+ }
  end:free(t);return r->state!=MM_ERROR;
 }
+static int mm_parse_release(int k,const char *s,size_t len,MMRelease *r){return mm_parse_releases(k,s,len,0,r,NULL);}
 /* Numeric release tags, with explicit pre/rc stages and Switch 2 platform suffix.
  * Unknown formats remain unknown, never trigger replacement automatically. */
 typedef struct {unsigned part[4],stage,serial;} MMVersion;
@@ -158,6 +177,27 @@ static int mm_nro_version(const char *path,char out[MM_VERSION]){
  memcpy(out,v,z);out[z]=0;
  done:fclose(f);return ok;
 }
+/* libounce/ounce-hbmenu's Switch 2 startup marker. Read at most the first
+ * page, after MOD0 and up to eight 12-byte extension records. A filename,
+ * NACP version or installation sidecar alone does not establish platform. */
+static int mm_switch2_nro(const char *path){
+ unsigned char p[4096];FILE *f=fopen(path,"rb");if(!f)return 0;
+ size_t n=fread(p,1,sizeof(p),f);
+ int seek=fseeko(f,0,SEEK_END);off_t actual=seek?-1:ftello(f);fclose(f);
+ if(n<128||memcmp(p+16,"NRO0",4))return 0;
+ uint32_t end=mm_le32(p+24),mod=mm_le32(p+4);
+ if(end<128||actual<0||(uint64_t)actual<end||mod>n||n-mod<28||mod>end||end-mod<28||memcmp(p+mod,"MOD0",4))return 0;
+ size_t at=(size_t)mod+28;
+ for(int i=0;i<8;i++,at+=12){
+  if(at>n||n-at<12||at>end||end-at<12)return 0;
+  if(!memcmp(p+at,"OUN0",4))return mm_le32(p+at+4)==2&&mm_le32(p+at+8)==1;
+  if(memcmp(p+at,"LNY",3))return 0;
+ }
+ return 0;
+}
+static int mm_platform_ok(int k,const char *path){
+ return mm_sources[k].group!=MM_CLOUD||mm_switch2_nro(path);
+}
 static int mm_path_suffix(char *out,size_t cap,const char *path,const char *suffix){int n=snprintf(out,cap,"%s%s",path,suffix);return n>0&&(size_t)n<cap;}
 static int mm_regular(const char *path,struct stat *st){return !stat(path,st)&&S_ISREG(st->st_mode);}
 static int mm_exists(const char *path){struct stat st;return !stat(path,&st);}
@@ -170,11 +210,11 @@ static int mm_local_version(const char *path,char out[MM_VERSION]){
  if(recorded)snprintf(out,MM_VERSION,"%s",tag);
  fclose(f);return recorded;
 }
-/* Akira has the same filename on both consoles. Unknown/manual copies must be replaced
- * explicitly with the Switch 2 release before NUPlay offers to launch them. */
+/* An incompatible local binary is kept visible for explicit repair, but
+ * cannot be considered a valid installed version or launched. */
 static void mm_app_version(int k,const char *path,char out[MM_VERSION]){
- int recorded=mm_local_version(path,out);
- if(k==MM_COUNT-1&&!recorded)out[0]=0;
+ mm_local_version(path,out);
+ if(!mm_platform_ok(k,path))out[0]=0;
 }
 static int mm_sync(FILE *f){int ok=!fflush(f);if(ok&&fsync(fileno(f))&&errno!=ENOSYS&&errno!=EINVAL)ok=0;if(fclose(f))ok=0;return ok;}
 static int mm_save_version(const char *path,const char *tag){

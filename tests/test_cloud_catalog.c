@@ -57,17 +57,17 @@ static void fmt_size(char *s,size_t n,uint64_t v){snprintf(s,n,"%llu",(unsigned 
 #define bar_add(...) ((void)0)
 #include "../source/v29/media.h"
 
-static void nro(const char *p){
- unsigned char b[128]={0};memcpy(b+16,"NRO0",4);b[24]=128;
+static void nro(const char *p,int nx2){
+ unsigned char b[128]={0};memcpy(b+16,"NRO0",4);b[24]=128;if(nx2){b[4]=64;memcpy(b+64,"MOD0",4);memcpy(b+92,"OUN0",4);b[96]=2;b[100]=1;}
  FILE *f=fopen(p,"wb");assert(f);assert(fwrite(b,1,sizeof(b),f)==sizeof(b));assert(!fclose(f));
 }
 int main(void){
  assert(!mkdir("switch",0777));assert(!mkdir("switch/NUPlay",0777));assert(!mkdir("switch/NUPlay/multimedia",0777));
  assert(!mkdir("switch/green-nx",0777));assert(!mkdir("switch/SwitchNOW",0777));assert(!mkdir("switch/akira",0777));
- nro("switch/green-nx/green-nx.nro"); /* wrong platform */
- nro("switch/SwitchNOW/SwitchNOW.nro"); /* wrong platform */
- nro("switch/akira/akira.nro"); /* unidentified manual build */
- nro("switch/NUPlay/multimedia/user.nro");
+ nro("switch/green-nx/green-nx.nro",0); /* wrong platform */
+ nro("switch/SwitchNOW/SwitchNOW.nro",0); /* wrong platform */
+ nro("switch/akira/akira.nro",0); /* unidentified manual build */
+ nro("switch/NUPlay/multimedia/user.nro",0);
  media_refresh();assert(media_n==6&&media_total==10);
  for(int i=0;i<media_n;i++)assert(media_at(i)->known<5&&media_at(i)->known!=MEDIA_FUTURE);
  tab=CLOUD_TAB;media_refresh();assert(media_n==4);
@@ -75,16 +75,26 @@ int main(void){
  assert(media_at(1)->known==6&&!media_at(1)->path[0]);
  assert(media_at(2)->known==7&&media_at(2)->path[0]&&!media_at(2)->version[0]);
  media_pos=2;assert(!media_chosen()&&media_managed());
+ media_releases[MM_AKIRA].state=MM_OK;strcpy(media_releases[MM_AKIRA].tag,"v1.2.0");
+ media_info_k=MM_AKIRA;strcpy(media_info_path,media_at(2)->path);media_info_version[0]=0;
+ assert(media_can_install()); /* wrong-platform NRO can be repaired */
+ media_info_k=MM_GREEN;media_info_path[0]=0;media_releases[MM_GREEN].state=MM_OK;
+ assert(media_can_install()); /* missing known NRO can be installed */
  media_pos=3;assert(!media_chosen()&&!media_managed()&&media_at(3)->known==MEDIA_FUTURE);
- nro("switch/green-nx/green-nx-switch2.nro");
- nro("switch/green-nx-switch2.nro"); /* duplicate, canonical path wins */
- nro("switch/SwitchNOW/SwitchNOW-switch2.nro");
+ nro("switch/green-nx/green-nx-switch2.nro",1);
+ nro("switch/green-nx-switch2.nro",1); /* duplicate, canonical path wins */
+ nro("switch/SwitchNOW/SwitchNOW-switch2.nro",1);
+ nro("switch/akira/akira.nro",1);
+ media_refresh();media_pos=2;assert(media_chosen()); /* valid manual OUN0, even without NACP */
  assert(mm_save_version("./switch/akira/akira.nro","v1.2.0"));
  assert(mm_save_version("./switch/green-nx/green-nx-switch2.nro","v1.0.31pre1-switch2"));
  assert(mm_save_version("./switch/SwitchNOW/SwitchNOW-switch2.nro","v1.3.0"));
  media_refresh();assert(media_n==4);
  assert(!strcmp(media_at(0)->path,"./switch/green-nx/green-nx-switch2.nro"));
- media_pos=2;assert(media_chosen());media_pos=0;assert(media_chosen());
+ media_pos=2;assert(media_chosen());
+ media_info_k=MM_AKIRA;strcpy(media_info_path,media_at(2)->path);strcpy(media_info_version,"v1.2.0");
+ assert(!media_can_install()); /* same version isn't offered as an update */
+ media_pos=0;assert(media_chosen());
  media_releases[5].state=MM_OK;strcpy(media_releases[5].tag,"v1.0.31pre2-switch2");
  media_releases[6].state=MM_OK;strcpy(media_releases[6].tag,"v1.3.0");
  media_releases[7].state=MM_OK;strcpy(media_releases[7].tag,"v1.3.0");

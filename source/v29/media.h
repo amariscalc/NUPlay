@@ -21,7 +21,7 @@ static const struct {const char *file,*name,*what,*folder,*web;int show;} media_
  {"akira","PlayStation Remote Play","Own PS4 or PS5 required","/switch/akira/","github.com/chiaki-ng/akira-ounce",1}};
 #define MEDIA_KNOWN ((int)(sizeof(media_known)/sizeof(*media_known)))
 _Static_assert(MEDIA_KNOWN==MM_COUNT,"Multimedia catalogue and release sources must match");
-typedef struct {char path[600],name[128],version[MM_VERSION];int known;EmuCover icon;} MediaApp;  /* path: empty when it is not on the card */
+typedef struct {char path[600],name[128],version[MM_VERSION];int known,platform_ok;EmuCover icon;} MediaApp;  /* path: empty when it is not on the card */
 static MediaApp media_app[MEDIA_MAX];static int media_total,media_n,media_pos,media_view[MEDIA_MAX],media_scope;static char media_msg[200];
 static MMRelease media_releases[MM_COUNT];
 static MediaApp *media_at(int i){return &media_app[media_view[i]];}
@@ -58,11 +58,12 @@ static int media_which(const char *file){
 static void media_add(const char *dir,const char *file,int known){
  if(media_total>=MEDIA_MAX-1||(known>=0&&media_total>=MEDIA_MAX-MM_COUNT-1))return;
  if(known>=0&&!mm_nro_name(known,file))return;
- if(known==MM_COUNT-1&&strcasecmp(dir,SD_PREFIX "/switch/akira"))return;
  if(known>=0&&mm_sources[known].group==MM_CLOUD)for(int i=0;i<media_total;i++)if(media_app[i].known==known)return;
  MediaApp *a=&media_app[media_total];memset(a,0,sizeof(*a));
- if(!hb_path(a->path,sizeof(a->path),dir,file)||!hb_valid(a->path))return;
- a->known=known;if(known>=0)mm_app_version(known,a->path,a->version);if(known>=0&&mm_sources[known].group==MM_CLOUD)snprintf(a->name,sizeof(a->name),"%s",media_known[known].name);else snprintf(a->name,sizeof(a->name),"%.*s",(int)(strlen(file)-4),file);media_total++;}
+ if(!hb_path(a->path,sizeof(a->path),dir,file))return;
+ int valid=hb_valid(a->path);
+ if(!valid){struct stat st;if(known<0||mm_sources[known].group!=MM_CLOUD||!mm_regular(a->path,&st))return;a->icon.tried=1;}
+ a->known=known;a->platform_ok=valid&&(known<0||mm_platform_ok(known,a->path));if(known>=0)mm_app_version(known,a->path,a->version);if(known>=0&&mm_sources[known].group==MM_CLOUD)snprintf(a->name,sizeof(a->name),"%s",media_known[known].name);else snprintf(a->name,sizeof(a->name),"%.*s",(int)(strlen(file)-4),file);media_total++;}
 /* Recover interrupted transactions and delete only our own orphan downloads, before scanning NROs. */
 static void media_recover_dir(const char *dir){
  if(mm_job.mode==MM_DOWNLOAD||xfer.on||mtp_running)return;
@@ -114,7 +115,7 @@ static void media_refresh(void){
  for(int i=0;i<media_n;i++)if(media_at(i)->known==selected_known&&!strcmp(media_at(i)->path,selected_path)){media_pos=i;break;}
  dirty=1;
 }
-static int media_chosen(void){return media_pos<media_n&&media_at(media_pos)->path[0]&&(media_at(media_pos)->known!=MM_COUNT-1||media_at(media_pos)->version[0]);}
+static int media_chosen(void){return media_pos<media_n&&media_at(media_pos)->path[0]&&media_at(media_pos)->platform_ok;}
 static int media_managed(void){return media_pos<media_n&&media_at(media_pos)->known>=0;}
 static int media_update(const MediaApp *a){return a->known>=0&&a->path[0]&&media_releases[a->known].state==MM_OK&&mm_compare(a->version,media_releases[a->known].tag)==-1;}
 static int media_needs_resource(const MediaApp *a){char p[MM_PATH];struct stat st;return a->known>=0&&mm_sources[a->known].companion&&a->path[0]&&(!mm_resource(a->path,p)||!mm_regular(p,&st)||!st.st_size);}
@@ -123,7 +124,7 @@ static const char *media_status(const MediaApp *a){
  if(a->known<0)return a->path[0]?T("Installed"):T("Not Installed");
  const MMRelease *r=&media_releases[a->known];
  if(!a->path[0])return T("Not Installed");
- if(a->known==MM_COUNT-1&&!a->version[0])return T("Verify Switch 2 build");
+ if(!a->platform_ok)return T("Verify Switch 2 build");
  if(r->state==MM_OK){if(media_needs_resource(a))return T("Repair");int c=mm_compare(a->version,r->tag);return c==-1?T("Update available"):c==0?T("Up to date"):c==1?T("Newer version"):T("Version unknown");}
  return r->state==MM_NO_ASSET?T("No compatible release"):r->state==MM_ERROR?T("Check failed"):T("Installed");
 }
@@ -135,7 +136,7 @@ static void draw_media(void){
   if(!a->icon.tried){if(loads++<2)media_read(a);else dirty=1;}
   if(a->icon.px)tile(a->icon.px,a->icon.w,a->icon.h,x,y,GRID_BOX,14);
   else{tile_empty(x,y,GRID_BOX,14);if(media_scope==MM_CLOUD)cloud_icon(1,x+GRID_BOX/2-32,y+GRID_BOX/2-32,MUTED,a->path[0]?200:110);else icon(I_MEDIA,1,x+GRID_BOX/2-32,y+GRID_BOX/2-32,MUTED,a->path[0]?200:110);}
-  if(!a->path[0]||media_update(a)||media_needs_resource(a))badge(x+9,y+GRID_BOX-34,a->known==MEDIA_FUTURE?T("In development"):!a->path[0]?T("Not Installed"):media_needs_resource(a)?T("Repair"):T("Update available"),a->path[0]?ACCENT:MUTED);
+  if(!a->path[0]||!a->platform_ok||media_update(a)||media_needs_resource(a))badge(x+9,y+GRID_BOX-34,a->known==MEDIA_FUTURE?T("In development"):!a->path[0]?T("Not Installed"):!a->platform_ok?T("Repair"):media_needs_resource(a)?T("Repair"):T("Update available"),a->path[0]?ACCENT:MUTED);
   text(x,y+GRID_BOX+23,GRID_BOX+26,a->name,on?F_BOLD:F_BODY,on?WHITE:MUTED);
   if(a->known>=0){snprintf(v,sizeof(v),"%s  |  %s",T(media_known[a->known].what),a->path[0]?(a->version[0]?a->version:T("Version unknown")):T("Not Installed"));text(x,y+GRID_BOX+44,GRID_BOX+26,v,F_SMALL,QUIET);}}
  const int y=media_n-base>4?640:430;  /* (under the last row) */
@@ -154,6 +155,7 @@ static int media_launch(void){
  if(!media_chosen())return 0;
  const MediaApp *a=media_at(media_pos);char arg[620];dirty=1;
  if(!hb_valid(a->path)){snprintf(media_msg,sizeof(media_msg),"The program is no longer there: press Y");return 0;}
+ if(a->known>=0&&!mm_platform_ok(a->known,a->path)){snprintf(media_msg,sizeof(media_msg),"Verify Switch 2 build");return 0;}
  if(!envHasNextLoad()){snprintf(media_msg,sizeof(media_msg),"Current loader does not support next-load (start from hbmenu)");return 0;}
  snprintf(arg,sizeof(arg),"\"%s\"",a->path);
  Result r=envSetNextLoad(a->path,arg);

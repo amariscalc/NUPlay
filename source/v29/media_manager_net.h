@@ -113,7 +113,18 @@ static int mm_fetch_release(CURL *c,MMJob *j,int k,MMRelease *r){
  MMReceive recv={.j=j,.mem=json,.cap=MM_JSON_LIMIT+1,.limit=MM_JSON_LIMIT};long code=0;
  int ok=mm_get(c,url,&recv,&code)&&mm_parse_release(k,json,recv.len,r);
  if(!ok){memset(r,0,sizeof(*r));r->state=code==404?MM_NO_ASSET:MM_ERROR;}
- free(json);return ok;
+ /* Only cloud repos may need an older platform release. Keep network errors
+  * distinct from absent assets, and cap fallback requests to 15 releases. */
+ if(mm_sources[k].group==MM_CLOUD&&r->state==MM_NO_ASSET){
+  for(int page=1;page<=3&&!mm_cancelled(j);page++){
+   snprintf(url,sizeof(url),"https://api.github.com/repos/%s/releases?per_page=5&page=%d",mm_sources[k].repo,page);
+   recv=(MMReceive){.j=j,.mem=json,.cap=MM_JSON_LIMIT+1,.limit=MM_JSON_LIMIT};code=0;int entries=0;
+   ok=mm_get(c,url,&recv,&code)&&mm_parse_releases(k,json,recv.len,1,r,&entries);
+   if(!ok){memset(r,0,sizeof(*r));r->state=code==404?MM_NO_ASSET:MM_ERROR;break;}
+   if(r->state==MM_OK||entries<5)break;
+  }
+ }
+ free(json);return r->state!=MM_ERROR;
 }
 static int mm_manifest(CURL *c,MMJob *j,char out[65]){
  if(j->release.digest[0]){memcpy(out,j->release.digest,65);return 1;}
@@ -157,6 +168,7 @@ static int mm_download(CURL *c,MMJob *j){
   fclose(zip);zip=NULL;
  }
  if(!mm_nro_version(files[0].stage,v)){strcpy(j->error,"Invalid NRO executable");goto end;}
+ if(!mm_platform_ok(j->k,files[0].stage)){strcpy(j->error,"Verify Switch 2 build");goto end;}
  if(mm_cancelled(j)){strcpy(j->error,"Cancelled");goto end;}
  atomic_store(&j->phase,MM_PHASE_INSTALL);
  if(!mm_commit(j,files,count)){strcpy(j->error,"Installation failed; check multimedia.log");goto end;}

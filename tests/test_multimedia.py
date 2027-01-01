@@ -15,10 +15,20 @@ def main():
         # Synthetic NRO + ASET/NACP display version.
         nro=bytearray(128+40+0x3070)
         nro[16:20]=b"NRO0"
+        struct.pack_into("<I",nro,4,64)
+        nro[64:68]=b"MOD0"
+        nro[92:96]=b"OUN0"
+        struct.pack_into("<II",nro,96,2,1)
         struct.pack_into("<I",nro,24,128)
         nro[128:132]=b"ASET"
         struct.pack_into("<QQ",nro,152,40,0x3070)
         nro[168+0x3060:168+0x3065]=b"1.2.3"
+        (d/"switch2.nro").write_bytes(nro)
+        wrong=bytearray(nro); wrong[96]=1; (d/"switch1.nro").write_bytes(wrong)
+        wrong=bytearray(nro); wrong[100]=2; (d/"future.nro").write_bytes(wrong)
+        wrong=bytearray(nro); struct.pack_into("<I",wrong,4,0xffffffff); (d/"bad-mod.nro").write_bytes(wrong)
+        wrong=bytearray(nro); wrong[92:104]=b"LNY0"+bytes(8); wrong[104:116]=b"OUN0"+struct.pack("<II",2,1); (d/"extension.nro").write_bytes(wrong)
+        (d/"truncated.nro").write_bytes(nro[:100])
         entries=[("switch/ouncetube/ouncetube.nro",nro),
                  ("switch/ouncetube/libcobalt.img",b"resource contents")]
         def pack(name, files, method=zipfile.ZIP_DEFLATED):
