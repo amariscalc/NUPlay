@@ -1236,6 +1236,7 @@ static void bar_for(void){
  if(media_bar())return;
  if(dm==DM_RUN){bar_add(T("B Cancel"),B);return;}
  if(cov){if(cov!=COV_WORK)bar_add(T("A Choose"),A);bar_add(cov==COV_WORK?T("B Cancel"):T("B Close"),B);return;}
+ if(fold_on&&fold_hb){if(fold_n)bar_add(fold_names[fold_pos].dir?T("A Open"):T("A Choose"),A);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(fold_on&&fold_pick){if(pk==PK_WAIT)return;if(pk!=PK_FAIL&&(pk||fold_n))bar_add(pk||!fold_names[fold_pos].dir?T("A Choose"):T("A Open"),A);bar_add(pk==PK_FAIL?T("B Close"):!pk&&fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
  if(fold_on&&fop){if(fop==FOP_RUN)bar_add(T("B Cancel"),B);else if(fop!=FOP_WAIT){bar_add(T("A Choose"),A);bar_add(fop==FOP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(fold_on){if(fold_n)bar_add(fold_names[fold_pos].name[0]=='/'?T("A Choose"):T("A Open"),A);bar_add(T("X Use this path"),X);bar_add(T("- Options"),M);bar_add(T("Y Usual path"),Y);bar_add(fold_dir[0]?T("B Up"):T("B Cancel"),B);return;}
@@ -1244,6 +1245,7 @@ static void bar_for(void){
  if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
+ else if(tab==6&&content_focus){bar_add(T("A Open"),A);bar_add(T("X Find homebrews"),X);bar_add(T("B Home"),B);}
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
  else if(tab==HOME_TAB){if(home_n[home_row]){bar_add(T("A Play"),A);bar_add(T("X Options"),X);}else bar_add(T("A Games"),A);}
  else if(tab==0){if(narch>0){bar_add(T("A Open"),A);bar_add(T("- Play"),M);bar_add(T("X Options"),X);}bar_add(T("ZL Custom path"),HidNpadButton_ZL);bar_add(T("Y Refresh"),Y);bar_add(T("B Home"),B);}
@@ -1369,7 +1371,7 @@ static void draw_settings(void){
 static void draw_homebrew(void){
  heading("Homebrew applications","Separate from archives / standard hbmenu launch");int base=hbpos/7*7;
  for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);text(LEFT,y+28,700,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
- text(LEFT,600,WIDE,hb.count?hbstate:"No registered homebrew applications",F_TEXT,MUTED);
+ text(LEFT,600,WIDE,hbstate,F_TEXT,MUTED);
 }
 #include "media.h"
 #include "lang_pick.h"
@@ -1458,6 +1460,14 @@ static void xfer_stop(void);
 #include "gpu.h"
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
 static void hb_refresh(void){hb_library_load(&hb,ROOT "/homebrew-library.txt");hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d registered application(s)",hb.count);dirty=1;}
+static void hb_choose_file(const char *path){
+ if(!hb_library_add(&hb,path)){snprintf(hbstate,sizeof(hbstate),"%s",T("Invalid NRO, duplicate or library full"));fold_on=fold_hb=0;dirty=1;return;}
+ if(!hb_library_stage(&hb,ROOT "/homebrew-library.tmp")||!fop_replace(ROOT "/homebrew-library.tmp",ROOT "/homebrew-library.txt")){
+  hb_library_remove(&hb,hb.count-1);snprintf(hbstate,sizeof(hbstate),"%s",T("Could not save library"));
+ }else{hbpos=hb.count-1;snprintf(hbstate,sizeof(hbstate),"%s",T("Homebrew added"));}
+ fold_on=fold_hb=0;dirty=1;
+}
+static void hb_browse(void){fold_open(HOME_SW2);fold_hb=1;fold_read(NULL);}
 static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;snprintf(path,sizeof(path),"%s",hb.paths[hbpos]);if(!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
 
 /* A game of /switch/GAMES through the game loader: its folder's game.cfg brought up to date (gameconf.txt), what NUPlay 0.31 left
@@ -1991,6 +2001,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
     else if(ns1_count){ns1_pos=(k&(left|right))?clampi(ns1_pos+((k&right)?1:-1),0,ns1_count-1):grid_step(ns1_pos,ns1_count,4,(k&down)?1:-1);ns1_status[0]=0;}}
    else if(media_tab(tab)){media_msg[0]=0;if((k&left)&&media_pos%4==0)content_focus=0;
     else if(media_n)media_pos=(k&(left|right))?clampi(media_pos+((k&right)?1:-1),0,media_n-1):grid_step(media_pos,media_n,4,(k&down)?1:-1);}
+   else if(tab==6){if(k&left)content_focus=0;else if(k&(up|down))hbpos=clampi(hbpos+((k&down)?1:-1),0,hb.count?hb.count-1:0);}
    else if(tab==DUMP_TAB){if(k&left)content_focus=0;}
    else if(tab==5){if(k&left)content_focus=0;else if(k&(up|down))set_pos=clampi(set_pos+((k&down)?1:-1),0,SET_N-1);}
    else if(tab==TRANSFER_TAB){
@@ -2005,13 +2016,13 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
  xfer_mode=!xfer_mode;xfer_row=0;
  if(xfer_mode==1)mtp_refresh();
  dirty=1;
- }else if(media_tab(tab)&&content_focus)media_manage();else if(tab==0||tab==HOME_TAB||tab==SWITCH1_TAB||tab==EMU_TAB)pop_open();else if(tab==7){run_view=(run_view+1)%3;run_load_view();dirty=1;}else if(tab==4){operation(1);previous=padGetButtons(&app_pad);}else if(tab==5){setting_change(SET_MOTION);}
+ }else if(tab==6&&content_focus)hb_browse();else if(media_tab(tab)&&content_focus)media_manage();else if(tab==0||tab==HOME_TAB||tab==SWITCH1_TAB||tab==EMU_TAB)pop_open();else if(tab==7){run_view=(run_view+1)%3;run_load_view();dirty=1;}else if(tab==4){operation(1);previous=padGetButtons(&app_pad);}else if(tab==5){setting_change(SET_MOTION);}
    else if(tab==1&&run_game_ok){char lang[16];game_lang_get(&run_cfg,lang,sizeof(lang));const char *next=game_lang_next(lang,current_art?current_art->langs:0);
     mkdir(LOADER_DIR,0777);mkdir(run_home,0777);
     if(game_cfg_put(run_home,"language",next)){int li=game_lang_index(next);snprintf(state,sizeof(state),T("Language: %s (from the next start)"),next[0]?T(game_langs[li].name):T("the console's"));}
     else snprintf(state,sizeof(state),"The language could not be written to the game's game.cfg");
     run_refresh();dirty=1;}}
-  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();}else if(xfer.on)xfer_stop();else xfer_start();dirty=1;}else if(tab==HOME_TAB){HomeGame g;if(!home_chosen(&g)){change_tab(0);content_focus=1;}else{if(home_play(&g))break;previous=padGetButtons(&app_pad);dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(media_tab(tab)){if(media_chosen()){if(media_launch())break;}else media_manage();dirty=1;}else if(tab==DUMP_TAB)dm_action();else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
+  else if(k&HidNpadButton_A){if(!content_focus){content_focus=1;dirty=1;}else if(tab==TRANSFER_TAB){if(xfer_mode==1){if(xfer_row==2)mtp_cancel_copy();else if(mtp_running)mtp_stop_integrated();else mtp_launch();}else if(xfer.on)xfer_stop();else xfer_start();dirty=1;}else if(tab==HOME_TAB){HomeGame g;if(!home_chosen(&g)){change_tab(0);content_focus=1;}else{if(home_play(&g))break;previous=padGetButtons(&app_pad);dirty=1;}}else if(tab==0)open_game();else if(tab==SWITCH1_TAB){if(ns1_launch(0))break;dirty=1;}else if(tab==EMU_TAB){if(emu_top){emu_top=0;dirty=1;}else{if(emu_launch())break;dirty=1;}}else if(media_tab(tab)){if(media_chosen()){if(media_launch())break;}else media_manage();dirty=1;}else if(tab==6){if(!hb.count)hb_browse();else if(hb_launch())break;}else if(tab==DUMP_TAB)dm_action();else if(tab==5){setting_change(set_pos);}else if(tab==2||tab==3){if(detail){
 #ifdef NX2_MEDIA
  if(tab==3&&can_play){video_player();previous=padGetButtons(&app_pad);}else
 #endif
