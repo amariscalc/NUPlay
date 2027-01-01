@@ -81,7 +81,9 @@ int main(void){
  media_info_k=MM_GREEN;media_info_path[0]=0;media_releases[MM_GREEN].state=MM_OK;
  assert(media_can_install()); /* missing known NRO can be installed */
  media_pos=3;assert(!media_chosen()&&media_managed()&&media_at(3)->known==MM_MOONLIGHT);
- media_pos=4;assert(!media_chosen()&&!media_managed()&&media_at(4)->known==MEDIA_FUTURE);
+ media_pos=4;assert(!media_chosen()&&media_managed()&&media_at(4)->known==MM_CON);
+ media_info_k=MM_CON;media_info_path[0]=0;media_releases[MM_CON].state=MM_NO_ASSET;assert(!media_can_install());
+ assert(!strcmp(media_status(media_at(4)),T("In development")));
  nro("switch/green-nx/green-nx-switch2.nro",1);
  nro("switch/green-nx-switch2.nro",1); /* duplicate, canonical path wins */
  nro("switch/SwitchNOW/SwitchNOW-switch2.nro",1);

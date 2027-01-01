@@ -27,7 +27,7 @@ static void metadata(void){
 /* Both platform-specific release assets may be present in arbitrary order. */
 static void cloud_metadata(void){
  MMRelease r;char json[4096];
- assert(MM_COUNT==9&&mm_group_mask(MM_MULTIMEDIA)==31&&mm_group_mask(MM_CLOUD)==480);
+ assert(MM_COUNT==10&&mm_group_mask(MM_MULTIMEDIA)==31&&mm_group_mask(MM_CLOUD)==992);
  for(int k=5;k<=6;k++){
   const MMSource *m=&mm_sources[k];const char *tag=k==5?"v1.0.31pre1-switch2":"v1.3.0";
   snprintf(json,sizeof(json),"{\"tag_name\":\"%s\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"%s.nro\",\"size\":128,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s.nro\"},{\"name\":\"%s\",\"size\":256,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/%s\"},{\"name\":\"SHA256SUMS.txt\",\"size\":160,\"browser_download_url\":\"https://github.com/%s/releases/download/%s/SHA256SUMS.txt\"}]}",tag,m->prefix,m->repo,tag,m->prefix,m->exact_nro,m->repo,tag,m->exact_nro,m->repo,tag);
@@ -96,4 +96,11 @@ static void transaction(void){
  remove(fs[0].final);remove(fs[1].final);file(fs[0].final,"partial install");file(fs[1].stage,"staged resource");file("app/ouncetube.nro.nuplay-txn","NUPLAY-MM1 0\n");
  assert(mm_recover(j.target,0));assert(!mm_exists(fs[0].final)&&!mm_exists(fs[1].stage));expect("app/settings.txt","settings");
 }
-int main(void){metadata();cloud_metadata();moonlight();release_history();platform();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}
+static void con_release(void){
+ MMRelease r;const char *stable="{\"tag_name\":\"v1.0.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"con-nx2.nro\",\"size\":256,\"browser_download_url\":\"https://github.com/amariscalc/Con-NX2/releases/download/v1.0.0/con-nx2.nro\",\"digest\":\"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}]}";
+ assert(mm_parse_release(MM_CON,stable,strlen(stable),&r)&&r.state==MM_OK&&!r.zip&&!strcmp(r.name,"con-nx2.nro"));
+ assert(!mm_nro_name(MM_CON,"con-nx2-combined.nro")&&!mm_zip_asset(MM_CON,"con-nx2-switch2.zip"));
+ char buf[1024];strcpy(buf,stable);char *x=strstr(buf,"sha256:");x[0]='x';assert(mm_parse_release(MM_CON,buf,strlen(buf),&r)&&r.state==MM_NO_ASSET);
+ strcpy(buf,stable);x=strstr(buf,"prerelease\":false");memcpy(x+12,"true ",5);assert(!mm_parse_release(MM_CON,buf,strlen(buf),&r));
+}
+int main(void){con_release();metadata();cloud_metadata();moonlight();release_history();platform();archives();transaction();puts("App manager: release, platform selection, version, ZIP, CRC, cancellation, transactional recovery PASS");return 0;}
