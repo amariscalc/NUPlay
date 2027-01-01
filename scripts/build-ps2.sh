@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ -d third_party/SW2PS2 && -f VERSION && $(cat VERSION) == 0.6.0 ]] || { echo "Ejecuta desde la raíz limpia de Aurora 0.6.0"; exit 2; }
+[[ -d third_party/SW2PS2 && -f VERSION && $(cat VERSION) == 0.6.5 ]] || { echo "Ejecuta desde la raíz limpia de Aurora 0.6.5"; exit 2; }
 driver=third_party/ouncevk-20261117.1
 args=()
 if [[ -n ${1:-} ]]; then

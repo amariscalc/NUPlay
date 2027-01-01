@@ -8,6 +8,12 @@ static int cov_lines(int x,int y,int w,int most,const char *s,int f,uint32_t col
  return lines;}
 #ifdef NX2_NET
 #define CURL_STATICLIB
+#ifndef UI_PREVIEW
+/* Serialize the two libcurl users; keep the existing cover UI unchanged. */
+static Mutex media_net_mutex;
+static void media_net_lock(void){mutexLock(&media_net_mutex);}
+static void media_net_unlock(void){mutexUnlock(&media_net_mutex);}
+#endif
 #include <curl/curl.h>
 #define COV_MAX 8
 #define COV_WORDS 24
@@ -213,7 +219,15 @@ static int cov_fetch(void){
  return r;}
 static void cov_thread(void *u){
  (void)u;int r=COV_OK;if(!cov_n)r=cov_sys==HOME_SW2?cov_search_sw2():cov_search();
- if(r==COV_OK&&!cov_stop_it)r=cov_fetch();
+ if(r==COV_OK&&!cov_stop_it){
+#ifndef UI_PREVIEW
+ media_net_lock();
+#endif
+ if(!cov_stop_it)r=cov_fetch();
+#ifndef UI_PREVIEW
+ media_net_unlock();
+#endif
+ }
  cov_why=r;__sync_synchronize();cov_done=1;}
 #ifndef UI_PREVIEW
 static Thread cov_thread_handle;

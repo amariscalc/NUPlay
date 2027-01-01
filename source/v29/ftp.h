@@ -1,7 +1,7 @@
 /* NUPlay (amariscalc) - a small FTP server: the SD card, from a computer on the same network.
  *
  * Anyone may sign in, and nothing is encrypted: it is on only from the moment its button is pressed until it is stopped. Passive
- * connections only (PASV and EPSV). Clients see the whole card, hidden files too, and can send, fetch, rename and remove files and
+ * connections only (PASV and EPSV). Clients see the card except reserved cloud app directories, and can send, fetch, rename and remove files and
  * make folders; nothing above `root` can be named (ftp_resolve).
  * A .nup is written as "<name>.part" and given its name when it has all its bytes and its header says the same size (a NUP the
  * Games list reads), so a transfer that breaks never shows up as a game. A broken one can be resumed: the client sees the part under
@@ -71,6 +71,22 @@ static void ftp_reply(FtpConn *c,const char *fmt,...){
  for(int at=0,tries=0;at<n&&c->cfd>=0&&tries<2000;){ssize_t k=send(c->cfd,line+at,(size_t)(n-at),MSG_NOSIGNAL);
   if(k>0)at+=(int)k;else if(k<0&&(errno==EAGAIN||errno==EWOULDBLOCK)){tries++;struct timespec w={0,1000000};nanosleep(&w,NULL);}else{ftp_close(&c->cfd);break;}}
 }
+/* Third-party cloud clients cache account tokens on the SD card. Do not expose their
+ * documented app directories through this unauthenticated, plaintext FTP server.
+ * Reject alternate FAT short names at the switch directory boundary as well. */
+static int ftp_cloud_private(const char *path){
+ static const char *const dirs[]={"/switch/green-nx","/switch/green-nx_switch-2","/switch/SwitchNOW","/switch/Switch2NOW","/switch/OpenNOWSwitch","/switch/akira","/switch/akira-ounce","/switch/moonlight-nx2","/switch/super-moonlight-nx2","/switch/con-nx2","/switch/NUPlay/cloud"};
+ for(unsigned i=0;i<sizeof(dirs)/sizeof(*dirs);i++){size_t n=strlen(dirs[i]);if(!strncasecmp(path,dirs[i],n)&&(!path[n]||path[n]=='/'))return 1;}
+ if(!strncasecmp(path,"/switch/",8)){
+  const char *p=path+8,*q=strchr(p,'/');size_t n=q?(size_t)(q-p):strlen(p);
+  if(memchr(p,'~',n))return 1;
+  if(!strncasecmp(path,"/switch/NUPlay/",15)){
+   p=path+15;q=strchr(p,'/');n=q?(size_t)(q-p):strlen(p);if(memchr(p,'~',n))return 1;
+  }
+ }
+ return 0;
+}
+static int ftp_cloud_parent(const char *path){return !strcasecmp(path,"/switch")||!strcasecmp(path,"/switch/NUPlay");}
 /* A path the client gave, from its folder or from the top, as "/a/b" ("/" is the card). 0 when it can't be a path here. */
 static int ftp_resolve(const FtpConn *c,const char *arg,char *out){
  char in[FTP_VPATH*2];size_t n=0;
@@ -79,10 +95,10 @@ static int ftp_resolve(const FtpConn *c,const char *arg,char *out){
   size_t l=(size_t)(e-p);
   if(!l||(l==1&&p[0]=='.'))l=0;
   else if(l==2&&p[0]=='.'&&p[1]=='.'){while(n&&out[--n]!='/'){}l=0;}
-  if(l){if(l>250||n+l+2>FTP_VPATH)return 0;out[n++]='/';memcpy(out+n,p,l);n+=l;}
+  if(l){if(l>250||n+l+2>FTP_VPATH||p[l-1]=='.'||p[l-1]==' ')return 0;out[n++]='/';memcpy(out+n,p,l);n+=l;}
   p=e;}
  if(!n)out[n++]='/';
- out[n]=0;return 1;
+ out[n]=0;return !ftp_cloud_private(out);
 }
 static const char *ftp_base(const char *path){const char *b=strrchr(path,'/');return b?b+1:path;}
 static int ftp_nup(const char *path){size_t n=strlen(ftp_base(path));return n>4&&!strcasecmp(path+strlen(path)-4,".nup");}
@@ -112,6 +128,8 @@ static int ftp_make_list(const Ftp *s,FtpConn *c,const char *path,int how){
  dir[at]=0;
  while((e=readdir(d))){char name[256];const char *n=e->d_name;size_t l=strlen(n);
   if(!strcmp(n,".")||!strcmp(n,"..")||l>=sizeof(name))continue;
+  char virtual_path[FTP_VPATH];int vn=snprintf(virtual_path,sizeof(virtual_path),"%s%s%s",path,!strcmp(path,"/")?"":"/",n);
+  if(vn<0||vn>=(int)sizeof(virtual_path)||ftp_cloud_private(virtual_path))continue;
   memcpy(name,n,l+1);
   if(l>9&&!strcasecmp(n+l-9,".nup.part")){name[l-5]=0;snprintf(p,sizeof(p),"%s/%s",dir,name);if(ftp_size(p)>=0)continue;}
   snprintf(p,sizeof(p),"%s/%s",dir,n);if(stat(p,&st))continue;
@@ -189,14 +207,14 @@ static void ftp_command(Ftp *s,FtpConn *c,char *line){
   ftp_path(s,p,sizeof(p),path,0);
   if(make?mkdir(p,0777):rmdir(p)){ftp_reply(c,make?"550 It could not be made (is it there already?)":"550 It could not be removed (is it empty?)");return;}
   s->changed++;if(make)ftp_reply(c,"257 \"%s\" made",path);else ftp_reply(c,"250 Removed");}
- else if(!strcmp(line,"RNFR")){struct stat st;c->from[0]=0;int ok=ftp_resolve(c,arg,path)&&strcmp(path,"/");
+ else if(!strcmp(line,"RNFR")){struct stat st;c->from[0]=0;int ok=ftp_resolve(c,arg,path)&&strcmp(path,"/")&&!ftp_cloud_parent(path);
   if(ok){ftp_path(s,p,sizeof(p),path,0);ok=!stat(p,&st);if(!ok&&ftp_nup(path)){ftp_path(s,p,sizeof(p),path,1);ok=!stat(p,&st);}}
   if(!ok){ftp_reply(c,"550 No such file");return;}
   if(ftp_taken(s,c,path)){ftp_reply(c,"450 It is in use on another connection");return;}
   strcpy(c->from,path);ftp_reply(c,"350 And its new name?");}
  else if(!strcmp(line,"RNTO")){char to[FTP_FULL];struct stat a,b;
   if(!c->from[0]){ftp_reply(c,"503 RNFR first");return;}
-  if(!ftp_resolve(c,arg,path)||!strcmp(path,"/")){ftp_reply(c,"553 Not a name");return;}
+  if(!ftp_resolve(c,arg,path)||!strcmp(path,"/")||ftp_cloud_parent(path)){ftp_reply(c,"553 Not a name");return;}
   /* (a game that is not whole yet is on the card as its part, and stays one) */
   ftp_path(s,p,sizeof(p),c->from,0);int part=stat(p,&a)!=0;if(part)ftp_path(s,p,sizeof(p),c->from,1);
   ftp_path(s,to,sizeof(to),path,part&&ftp_nup(path));
