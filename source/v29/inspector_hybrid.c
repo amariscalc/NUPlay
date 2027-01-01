@@ -618,6 +618,8 @@ static int game_tab_index(int t){for(int i=0;i<5;i++)if(game_tabs[i]==t)return i
 #define LOG_ROWS 12
 static HbLibrary hb;
 static int hbpos=0;
+static int hb_candidate_mode=0,hb_candidate_pos=0;
+static void hb_draw_candidates(void);
 static char hbstate[180]="Select an NRO you built or are authorized to run.";
 static int clampi(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
 /* `screen` is what covers the northern lights: with the GPU its pixels are premultiplied and may be transparent (gpu.h puts the
@@ -1245,6 +1247,7 @@ static void bar_for(void){
  if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
+ else if(tab==6&&hb_candidate_mode){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}
  else if(tab==6&&content_focus){bar_add(T("A Open"),A);bar_add(T("X Find homebrews"),X);bar_add(T("Y Find repository"),Y);bar_add(T("B Home"),B);}
  else if(!content_focus){bar_add(T("A Enter"),A);if(tab!=HOME_TAB)bar_add(T("B Home"),B);}
  else if(tab==HOME_TAB){if(home_n[home_row]){bar_add(T("A Play"),A);bar_add(T("X Options"),X);}else bar_add(T("A Games"),A);}
@@ -1369,6 +1372,7 @@ static void draw_settings(void){
  snprintf(v,sizeof(v),"%s",T("Third-party licenses: /switch/NUPlay/THIRD_PARTY_NOTICES.txt"));text(LEFT,620,WIDE,v,F_SMALL,QUIET);
 }
 static void draw_homebrew(void){
+ if(hb_candidate_mode){hb_draw_candidates();return;}
  heading("Homebrew applications","Separate from archives / standard hbmenu launch");int base=hbpos/7*7;
  for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);text(LEFT,y+28,700,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
  text(LEFT,600,WIDE,hbstate,F_TEXT,MUTED);
@@ -1461,6 +1465,19 @@ static void xfer_stop(void);
 #include "gpu.h"
 static void input_log(const char *kind,uint64_t k,int x,int y){if(inputfile){fprintf(inputfile,"%s mask=%016" PRIx64 " x=%d y=%d\n",kind,k,x,y);fflush(inputfile);}}
 static char hb_query_path[600];
+static HbSources hb_sources;
+static void hb_draw_candidates(void){
+ heading(T("Choose repository"),T("Confirm the original project"));int base=hb_candidate_pos/7*7;
+ for(int i=base;i<hb_job.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hb_candidate_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+28,WIDE,hb_job.candidates[i].repo,F_BODY,WHITE);}
+}
+static void hb_confirm_candidate(void){
+ if(hb_candidate_pos<0||hb_candidate_pos>=hb_job.count)return;
+ HbUpstream u=hb_job.candidates[hb_candidate_pos];const char *name=strrchr(hb_query_path,'/');name=name?name+1:hb_query_path;
+ if(strlen(name)>=sizeof(u.asset)){hb_candidate_mode=0;return;}strcpy(u.asset,name);
+ hb_sources_load(&hb_sources,ROOT "/homebrew-sources.txt");
+ int ok=hb_source_set(&hb_sources,hb_query_path,&u)&&hb_sources_stage(&hb_sources,ROOT "/homebrew-sources.tmp")&&fop_replace(ROOT "/homebrew-sources.tmp",ROOT "/homebrew-sources.txt");
+ snprintf(hbstate,sizeof(hbstate),"%s",ok?T("Repository saved"):T("Could not save repository"));hb_candidate_mode=0;dirty=1;
+}
 static void hb_search_selected(void){
  if(hb_job.mode!=HB_JOB_IDLE||hbpos<0||hbpos>=hb.count)return;
  HbMetadata m;if(!hb_metadata(hb.paths[hbpos],0,&m)||!m.title[0]){snprintf(hbstate,sizeof(hbstate),"%s",T("No application metadata"));dirty=1;return;}
@@ -1469,7 +1486,7 @@ static void hb_search_selected(void){
 static void hb_poll(void){if(!hb_job_ready())return;
  hb_job_finish();if(!hb_job.success)snprintf(hbstate,sizeof(hbstate),"%s",T("Repository search failed"));
  else if(!hb_job.count)snprintf(hbstate,sizeof(hbstate),"%s",T("No repository found"));
- else snprintf(hbstate,sizeof(hbstate),"%d: %.145s",hb_job.count,hb_job.candidates[0].repo);dirty=1;
+ else if(tab==6){hb_candidate_mode=1;hb_candidate_pos=0;}else snprintf(hbstate,sizeof(hbstate),"%d: %.145s",hb_job.count,hb_job.candidates[0].repo);dirty=1;
 }
 static void hb_refresh(void){hb_library_load(&hb,ROOT "/homebrew-library.txt");hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d registered application(s)",hb.count);dirty=1;}
 static void hb_choose_file(const char *path){
@@ -1979,6 +1996,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dm==DM_RUN){if(k&HidNpadButton_B)dm_cancel();k=0;}
   dm_watch();
   if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
+  else if(tab==6&&hb_candidate_mode){if(k&HidNpadButton_B)hb_candidate_mode=0;else if(k&HidNpadButton_A)hb_confirm_candidate();else if(k&(up|down))hb_candidate_pos=clampi(hb_candidate_pos+((k&down)?1:-1),0,hb_job.count-1);dirty=1;k=0;}
   else if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
   else if((k&HidNpadButton_ZL)&&!pop&&!busy&&(tab==0||tab==SWITCH1_TAB||tab==EMU_TAB)){fold_open(tab==0?HOME_SW2:tab==SWITCH1_TAB?HOME_SW1:emu_sys);k=0;}
   if(pop){if(pop_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0))break;previous=padGetButtons(&app_pad);k=0;}
