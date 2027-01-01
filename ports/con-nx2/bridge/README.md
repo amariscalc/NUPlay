@@ -9,11 +9,17 @@ same LAN has not been validated; the service may reject that connection.
 The original Con checkout remains unmodified unless the following patch
 is explicitly applied to a dedicated desktop checkout.
 
-1. Build the client using `../build-client-all.sh` (see port README).
+1. Build the client using `../build-client-all.sh` (see port README), or use
+   the verified native-link artifact from GitHub Actions run 53160401328.
 2. On the Switch, launch `con-nx2.nro` and note the private LAN IPv4, port
    and one-use 64-character hexadecimal key. Pairing is cancelled by PLUS
    or expires after ten minutes. Do not share the key or screenshot it.
-3. On a Linux/macOS desktop with Python 3 and libsodium, check out Con at
+3. Linux: use `bash build-desktop.sh /absolute/path/to/new-build-dir`
+   on a host with upstream Swift/Rust and Linux dependencies, or the desktop
+   CI artifact when available. Run `bash desktop/run-on-switch.sh` and enter
+   the displayed details locally; select 720p SDR and a supported game.
+   The automated Linux build has not yet been validated.
+   For manual builds on a Linux/macOS desktop with Python 3 and libsodium, check out Con at
    `7910b0686a4e4bf3e82febc035724fe82453a4b2`, then use
    `python3 /path/to/patch-con-desktop.py /path/to/Con-app`.
    Follow upstream Con's own build/install instructions (Swift/Rust).

@@ -272,14 +272,17 @@ is unknown. It has not been tested with a Sony account.
   libsodium: seven encrypted ticket tests passed, including tamper, wrong
   key, truncation, oversize and private server address rejection.
 - All eight native client C translation units compiled with the actual
-  libounce/newlib SDK. The ARM64 Rust archive is not available in this
-  environment, so native link and console testing remain outstanding.
+  libounce/newlib SDK. GitHub Actions run 53160401328 cross-compiled the
+  actual ARM64 Rust engine and linked both native OUN0 NROs; 64/64 static
+  ABI comparisons passed. Console execution remains outstanding.
 - `build-client-all.sh` rebuilds the pinned Rust dependencies, audits the
   ABI and links both the client and combined diagnostic; an SDK with
   Switch FFmpeg and libsodium, cargo/rustup, cbindgen, host ffmpeg and
   network access is required.
 - The desktop Swift patch has been checked against the pinned upstream
-  source but not built or run here (no Swift toolchain). The interim flow
+  source. The Linux desktop CI workflow and interactive launcher now
+  automate the patched build; the desktop build and runtime remain unverified.
+  The interim flow
   requires a desktop and same trusted LAN, no account credential sharing.
 
 See [bridge setup](bridge/README.md). No release, installer or availability
