@@ -1,0 +1,46 @@
+name: Aurora experimental Cloud 008
+on:
+  push:
+    branches: [test/cloud-con-008]
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          cc -O2 tests/test_cloud_live.c -o /tmp/live -lcurl -lcrypto -lz
+          cd "$(mktemp -d)"
+          mkdir -p switch/NUPlay switch/con-nx2
+          touch .nuplay-test-root
+          /tmp/live 9 install
+          /tmp/live 9 replace
+          echo 'b5045688df95ec865752bbe64f4b0392a74fb773e6c65b4a878cedc158563e83  switch/con-nx2/con-nx2.nro' | sha256sum -c -
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDK
+        run: |
+          set -eu
+          git clone https://github.com/ouncebrew/ounce-devkit.git /tmp/devkit
+          cd /tmp/devkit
+          git checkout --detach 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+          printf '\nRUN dkp-pacman -S --needed --noconfirm switch-ffmpeg switch-curl switch-zlib\n' >> Dockerfile
+          docker build -t ounce-devkit .
+      - name: Compile Aurora
+        run: |
+          set -eu
+          export AURORA_RUN="$PWD/build/cloud" JOBS=4
+          mkdir -p "$AURORA_RUN"
+          bash scripts/build-cores.sh
+          bash scripts/build-aurora.sh "$AURORA_RUN/cores"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NUPlay-Cloud-Con008
+          path: |
+            build/cloud/aurora/switch/NUPlay/NUPlay.nro
+            build/cloud/aurora/SHA256SUMS
+          if-no-files-found: error

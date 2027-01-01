@@ -76,7 +76,9 @@ static size_t mm_receive(char *p,size_t size,size_t n,void *arg){
  r->written+=n;if(r->file)atomic_store(&r->j->received,r->written);return n;
 }
 static int mm_xfer(void *u,curl_off_t a,curl_off_t b,curl_off_t c,curl_off_t d){(void)a;(void)b;(void)c;(void)d;return mm_cancelled(u);}
+#define MM_PREVIEW_URL "https://raw.githubusercontent.com/amariscalc/Con-NX2/4c33351e5658f95d751131136d7296f59ff50db8/preview/nro8."
 static int mm_final_url(const char *url){
+ if(!strncmp(url,MM_PREVIEW_URL,sizeof(MM_PREVIEW_URL)-1))return 1;
  const char *hosts[]={"https://api.github.com/","https://github.com/","https://release-assets.githubusercontent.com/","https://objects.githubusercontent.com/","https://github-releases.githubusercontent.com/"};
  for(unsigned i=0;i<sizeof(hosts)/sizeof(*hosts);i++)if(!strncasecmp(url,hosts[i],strlen(hosts[i])))return 1;
  return 0;
@@ -108,6 +110,10 @@ static int mm_get(CURL *c,const char *url,MMReceive *r,long *code){
  return rc==CURLE_OK&&*code==200&&effective&&mm_final_url(effective);
 }
 static int mm_fetch_release(CURL *c,MMJob *j,int k,MMRelease *r){
+ if(k==MM_CON){
+  *r=(MMRelease){.state=MM_OK,.tag="0.0.8",.size=15695928,.name="con-nx2.nro",.url=MM_PREVIEW_URL "00",.digest="b5045688df95ec865752bbe64f4b0392a74fb773e6c65b4a878cedc158563e83"};
+  return 1;
+ }
  char url[MM_URL];snprintf(url,sizeof(url),"https://api.github.com/repos/%s/releases/latest",mm_sources[k].repo);
  char *json=malloc(MM_JSON_LIMIT+1);if(!json){r->state=MM_ERROR;return 0;}
  MMReceive recv={.j=j,.mem=json,.cap=MM_JSON_LIMIT+1,.limit=MM_JSON_LIMIT};long code=0;
@@ -154,7 +160,15 @@ static int mm_download(CURL *c,MMJob *j){
  f=fopen(stage,"wb");if(!f){strcpy(j->error,"Cannot write to the SD card");goto end;}
  Hash h;start(&h);MMReceive r={.j=j,.file=f,.limit=j->release.size,.hash=&h};long code=0;
  atomic_store(&j->total,j->release.size);atomic_store(&j->phase,MM_PHASE_DOWNLOAD);
- int got=mm_get(c,j->release.url,&r,&code);int synced=mm_sync(f);f=NULL;
+ int got=1;
+ if(j->k==MM_CON){
+  for(int part=0;part<10&&got;part++){
+   char url[MM_URL];snprintf(url,sizeof(url),MM_PREVIEW_URL "%02d",part);
+   uint64_t expected=part==9?15695928ULL:(part+1)*1572864ULL;
+   got=!mm_cancelled(j)&&mm_get(c,url,&r,&code)&&r.written==expected;
+  }
+ }else got=mm_get(c,j->release.url,&r,&code);
+ int synced=mm_sync(f);f=NULL;
  if(!got||!synced||r.written!=j->release.size){strcpy(j->error,mm_cancelled(j)?"Cancelled":"Download failed or incomplete");goto end;}
  atomic_store(&j->phase,MM_PHASE_VERIFY);finish(&h,digest);
  for(int i=0;i<32;i++)snprintf(actual+i*2,3,"%02x",digest[i]);
