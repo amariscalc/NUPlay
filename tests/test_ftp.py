@@ -145,6 +145,26 @@ class FtpTest(unittest.TestCase):
         other.quit()
         self.ftp.delete('/big.bin')
 
+    def test_cloud_account_directories_are_private(self):
+        for name in ("green-nx", "SwitchNOW", "OpenNOWSwitch", "akira", "moonlight-nx2", "super-moonlight-nx2", "con-nx2"):
+            folder = self.sd / "switch" / name
+            folder.mkdir(exist_ok=True)
+            (folder / "token.txt").write_text("synthetic-secret")
+            path = "/switch/" + name
+            self.assertNotIn(name, self.ftp.nlst("/switch"))
+            for alias in (path, path.upper(), "/switch/GAMES/../" + name, path + "."):
+                with self.assertRaises(ftplib.error_perm):
+                    self.ftp.cwd(alias)
+                with self.assertRaises(ftplib.error_perm):
+                    self.get(alias + "/token.txt")
+                with self.assertRaises(ftplib.error_perm):
+                    self.put(alias + "/token.txt", b"changed")
+            self.assertRaises(ftplib.error_perm, self.ftp.rename, path, "/exposed")
+            self.assertEqual((folder / "token.txt").read_text(), "synthetic-secret")
+        self.assertRaises(ftplib.error_perm, self.ftp.rename, "/switch", "/exposed")
+        self.assertRaises(ftplib.error_perm, self.ftp.cwd, "/switch/SWITCH~1")
+        self.assertIn("GAMES", self.ftp.nlst("/switch"))
+
     def test_many_files(self):
         folder = self.sd / 'many'
         folder.mkdir()

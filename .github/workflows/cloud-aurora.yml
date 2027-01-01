@@ -1,0 +1,35 @@
+name: Aurora Cloud Gaming
+on:
+  push:
+    branches: [feature/cloud-gaming]
+    paths-ignore: ['**/*.md']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_multimedia.py && python3 tests/test_multimedia_languages.py
+      - name: SDK
+        run: |
+          set -eu
+          git clone https://github.com/ouncebrew/ounce-devkit.git /tmp/devkit
+          cd /tmp/devkit
+          git checkout --detach 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+          printf '\nRUN dkp-pacman -S --needed --noconfirm switch-ffmpeg switch-curl switch-zlib\n' >> Dockerfile
+          docker build -t ounce-devkit .
+      - name: Compile Aurora
+        run: |
+          set -eu
+          export AURORA_RUN="$PWD/build/cloud" JOBS=4
+          mkdir -p "$AURORA_RUN"
+          bash scripts/build-cores.sh
+          bash scripts/build-aurora.sh "$AURORA_RUN/cores"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NUPlay-Aurora-Update
+          path: |
+            build/cloud/aurora/switch/NUPlay/NUPlay.nro
+            build/cloud/aurora/SHA256SUMS
+          if-no-files-found: error

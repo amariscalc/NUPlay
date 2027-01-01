@@ -1,0 +1,52 @@
+name: Con NX2 experimental native link
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cloud-gaming]
+    paths:
+      - 'ports/con-nx2/**'
+      - '.github/workflows/con-nx2-experimental.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: devkitpro/devkita64:20260219
+    env:
+      DEVKITPRO: /opt/devkitpro
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install authenticated development SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends git curl ca-certificates build-essential cmake python3 pkg-config ffmpeg patch
+          git clone https://github.com/ouncebrew/ounce-devkit.git /tmp/ounce-devkit
+          git -C /tmp/ounce-devkit checkout --detach 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+          sh /tmp/ounce-devkit/install.sh
+          dkp-pacman -Sy --needed --noconfirm devkitA64 switch-ffmpeg switch-libsodium
+          curl --proto '=https' --tlsv1.2 -fsS https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build ARM64 engine, audit ABI and link experimental NROs
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sh ports/con-nx2/build-client-all.sh "$RUNNER_TEMP/con-nx2"
+          mkdir -p "$RUNNER_TEMP/con-output/switch/con-nx2" "$RUNNER_TEMP/con-output/switch/con-nx2-combined"
+          cp "$RUNNER_TEMP/con-nx2/client/con-nx2.nro" "$RUNNER_TEMP/con-output/switch/con-nx2/"
+          cp "$RUNNER_TEMP/con-nx2/combined/con-nx2-combined.nro" "$RUNNER_TEMP/con-output/switch/con-nx2-combined/"
+          cp "$RUNNER_TEMP/con-nx2/Con-app/LICENSE.txt" "$RUNNER_TEMP/con-output/Con-LICENSE.txt"
+          cp "$RUNNER_TEMP/con-nx2/Con-app/THIRD-PARTY-NOTICES.md" "$RUNNER_TEMP/con-output/"
+          cp -r ports/con-nx2 "$RUNNER_TEMP/con-output/port-source"
+          cp -r "$RUNNER_TEMP/con-nx2/Con-app/Engine" "$RUNNER_TEMP/con-output/upstream-engine"
+          cp -r "$RUNNER_TEMP/con-nx2/horizon-switch/switch" "$RUNNER_TEMP/con-output/horizon-source"
+          sha256sum "$RUNNER_TEMP/con-output"/switch/*/*.nro > "$RUNNER_TEMP/con-output/SHA256SUMS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: con-nx2-experimental-unverified
+          path: ${{ runner.temp }}/con-output
+          retention-days: 7
+          if-no-files-found: error
