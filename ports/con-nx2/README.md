@@ -149,7 +149,7 @@ The media diagnostic links with actual devkitPro Switch portlibs FFmpeg 7.1
 (libavcodec 61, libavutil 59, libswscale 8), libdav1d and zlib, and
 libounce. These libraries are reused rather than reimplemented.
 The independent ELF links with no undefined symbols; NRO 0.0.2 has OUN0
-platform 2/version 1, 12,595,256 bytes in this build. No hardware run yet.
+platform 2/version 1, 12,595,256 bytes in this build. User-provided `media(1).log` confirms all 0.0.2 hardware checks: framebuffer and decoder initialisation, H.264 and HEVC decode/presentation submission, audio initialisation and silent PCM playback counter, A-to-Circle mapping twice, and clean exit. This is not a sustained performance or streaming test.
 
 Build with the SDK, Switch portlibs, generated upstream ABI header, host
 FFmpeg (libx264/libx265 encoders), Python and tools:
@@ -166,7 +166,35 @@ played-sample counter. Collect `/switch/con-nx2-media/media.log`.
 It contains no Rust engine, credentials, login or remote streaming.
 Use the prior probe separately for Rust/Opus/UDP.
 
-Next: hardware media diagnostic, combined real-engine link and player
-loopback test, A/V latency and accelerated presentation investigation,
-then user-authorised cloud account/session integration. No PS Plus streaming
+Next: combined real-engine link and player loopback test, sustained hardware benchmark, A/V latency and accelerated presentation investigation, then user-authorised cloud account/session integration. No PS Plus streaming
 is available yet. No diagnostic is registered in the NUPlay downloader.
+
+## Sustained media benchmark 0.0.3
+
+The independent benchmark generates two synthetic 1280×720 SDR 60 fps
+streams, 120 frames each, low-delay H.264 and HEVC, no B frames, a keyframe
+every 60 frames. FFprobe provides the exact complete access-unit boundaries.
+Each is decoded twice: with RGBA conversion and sample checksum alone, then
+with framebuffer submission. The 720p framebuffer fast path skips redundant
+black filling and scaling when the source dimensions already match.
+
+The native NRO logs completed frames, total throughput, per-packet average,
+p95, maximum and count over 16.67 ms, total presentation time, and matching
+checksums. Per-packet timing includes conversion and, in the second pass,
+framebuffer submission. It is not end-to-end network or display latency.
+Audio, Rust engine and network are not part of this benchmark.
+
+Host FFmpeg 7.1.6 test on 2027-01-01: 120/120 frames for each codec on both
+passes, matching sampled RGBA checksums and rejection of an invalid packet.
+No host throughput number is a Switch 2 performance claim. The libounce
+build has no unresolved symbols, OUN0 platform 2/version 1, NACP 0.0.3.
+The native benchmark has not yet been executed on the console.
+
+```sh
+python3 tests/test_con_media_bench.py
+sh ports/con-nx2/build-media-bench.sh /path/to/generated-header /path/to/new-bench-build
+```
+
+Copy `con-nx2-bench.nro` into `/switch/con-nx2-bench/`, launch from hbmenu,
+wait for the moving patterns to finish and press PLUS. Collect
+`/switch/con-nx2-bench/bench.log`. No NUPlay manager registration or PSN login.

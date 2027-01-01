@@ -28,6 +28,10 @@ int con_output_present(void *user,const uint8_t *rgba,int w,int h,int pitch){
     if(dw<=0||dh<=0)return -1;
     u32 stride=0;uint8_t *fb=framebufferBegin(&o->fb,&stride);if(!fb)return -1;
     if(stride<WIDTH*4){framebufferEnd(&o->fb);return -1;}
+    if(w==WIDTH&&h==HEIGHT){
+        for(int y=0;y<HEIGHT;y++)memcpy(fb+y*stride,rgba+y*pitch,WIDTH*4);
+        framebufferEnd(&o->fb);return 0;
+    }
     int x0=(WIDTH-dw)/2,y0=(HEIGHT-dh)/2;
     for(int y=0;y<HEIGHT;y++){
         uint32_t *dst=(uint32_t *)(fb+y*stride);
