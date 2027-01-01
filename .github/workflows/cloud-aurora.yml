@@ -11,12 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tests/test_multimedia.py && python3 tests/test_multimedia_languages.py
-      - name: Inspect previous Aurora packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/{owner}/{repo}/releases --jq '.[0:5][] | [.tag_name, (.assets[] | .name)]'
-          git grep -n -F '0.6.0' -- scripts switch2.sh VERSION Makefile.hybrid || true
       - name: SDK
         run: |
           set -eu
@@ -34,7 +28,7 @@ jobs:
           bash scripts/build-aurora.sh "$AURORA_RUN/cores"
       - uses: actions/upload-artifact@v4
         with:
-          name: NUPlay-Aurora-0.6.5-Update
+          name: NUPlay-Aurora-Update
           path: |
             build/cloud/aurora/switch/NUPlay/NUPlay.nro
             build/cloud/aurora/SHA256SUMS

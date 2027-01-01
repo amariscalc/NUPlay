@@ -35,7 +35,7 @@
 ## Primeros pasos
 
 1. **Si ya tienes Aurora 0.6.0**, cierra NUPlay, guarda una copia de tu NRO y descarga `NUPlay-Aurora-0.6.5-Update.zip` desde [Releases](https://github.com/amariscalc/NUPlay/releases/tag/v0.6.5). Extrae la carpeta `switch/` en la raíz de la microSD. Sustituye solo `/switch/NUPlay/NUPlay.nro`.
-2. **Instalación nueva.** Prepara primero la estructura completa de la SD con el paquete SD de la 0.6.0 o [compílala](#compilar). Conserva las carpetas ocultas, los emuladores y los recursos de RetroArch. Aplica la actualización si partes de la 0.6.0.
+2. **Instalación nueva.** Prepara primero la estructura completa de la SD con el [paquete SD de la 0.6.0](https://github.com/amariscalc/NUPlay/releases/tag/v0.6.0) o [compílala](#compilar). Conserva las carpetas ocultas, los emuladores y los recursos de RetroArch. Aplica la actualización si partes de la 0.6.0.
 3. Abre Aurora desde **hbmenu** en un entorno homebrew compatible con Switch 2. Al iniciar por primera vez se crean las carpetas de cada sistema.
 4. Añade tus juegos y portadas. En **Emuladores**, selecciona el sistema con <kbd>L</kbd> / <kbd>R</kbd> y pulsa <kbd>Y</kbd> para actualizar.
 
