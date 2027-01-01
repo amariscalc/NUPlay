@@ -86,7 +86,9 @@ int con_media_submit(ConMedia *m,const ConNx2Video *v,const uint8_t *data) {
         m->params=p;memcpy(p,data,v->size);m->params_n=v->size;return 0;
     }
     if(v->kind!=CON_VIDEO_PICTURE)return -1;
-    if(v->frames_lost){avcodec_flush_buffers(m->ctx);m->wait_key=1;}
+    /* Upstream may deliberately supply a repaired picture as decode-only.
+     * Local queue loss is signaled separately via con_media_discontinuity. */
+    if(v->frames_lost&&!(v->flags&CON_VIDEO_FLAG_DECODE_ONLY))con_media_discontinuity(m);
     if(m->wait_key&&!v->keyframe)return 0;
     size_t prefix=v->keyframe?m->params_n:0;
     if(v->size>CNX2_VIDEO_CAP-prefix)return -1;

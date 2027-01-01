@@ -14,6 +14,7 @@ typedef struct {
     uint32_t codec, width, height, kind, frames_lost;
     uint16_t frame_index;
     uint8_t keyframe, flags, profile;
+    unsigned queue_epoch; /* local callback drops before this access unit */
 } ConNx2Video;
 typedef struct {
     size_t pcm_count, samples_per_channel;

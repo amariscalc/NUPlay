@@ -28,7 +28,7 @@ static void video_event(ConNx2 *b, ConVideoEvent *v) {
     if (b->vn<VIDEO_SLOTS) {
         VideoSlot *s=&b->video[(b->vr+b->vn)%VIDEO_SLOTS];
         s->meta=(ConNx2Video){v->size,v->padded_size,v->codec,v->width,v->height,
-            v->kind,v->frames_lost,v->frame_index,v->keyframe,v->flags,v->profile};
+            v->kind,v->frames_lost,v->frame_index,v->keyframe,v->flags,v->profile,atomic_load(&b->video_dropped)};
         memcpy(s->data,v->data,v->size);
         /* Decoder padding is owned by us, not the transient engine buffer. */
         memset(s->data+v->size,0,v->padded_size-v->size);

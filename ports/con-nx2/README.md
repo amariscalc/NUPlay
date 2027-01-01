@@ -188,7 +188,18 @@ Host FFmpeg 7.1.6 test on 2027-01-01: 120/120 frames for each codec on both
 passes, matching sampled RGBA checksums and rejection of an invalid packet.
 No host throughput number is a Switch 2 performance claim. The libounce
 build has no unresolved symbols, OUN0 platform 2/version 1, NACP 0.0.3.
-The native benchmark has not yet been executed on the console.
+The user supplied `bench.log` from Switch 2: all four passes completed 120/120 frames, zero errors, matched checksums, and clean exit.
+
+| Hardware 720p SDR | H.264 | HEVC |
+| --- | ---: | ---: |
+| Decode + RGBA throughput (fps) | 286.24 | 99.35 |
+| With framebuffer (fps) | 59.43 | 59.29 |
+| Decode submit mean (ms) | 3.493 | 10.065 |
+| With framebuffer p95 (ms) | 17.587 | 17.630 |
+| With framebuffer maximum (ms) | 31.877 | 25.434 |
+| With framebuffer packets over 16.67 ms | 35/120 | 66/120 |
+
+This validates offline sustained software decoding at 720p, not online A/V sync or network latency. Presentation waits for the display; the over-budget counts are not lost frames.
 
 ```sh
 python3 tests/test_con_media_bench.py
@@ -198,3 +209,45 @@ sh ports/con-nx2/build-media-bench.sh /path/to/generated-header /path/to/new-ben
 Copy `con-nx2-bench.nro` into `/switch/con-nx2-bench/`, launch from hbmenu,
 wait for the moving patterns to finish and press PLUS. Collect
 `/switch/con-nx2-bench/bench.log`. No NUPlay manager registration or PSN login.
+
+## Combined player development (0.0.4 source)
+
+The platform-independent `con_player_core` now drives the actual adapter
+queues and FFmpeg, with a borrowed native or host audio/video sink. A
+local queue epoch is carried on video metadata so the player can process
+already queued pictures before resynchronising at the next affected
+access unit. Upstream decode-only pictures are not intentionally flushed
+just because they report repaired loss; local queue loss still gates on
+a keyframe. Audio holds one bounded PCM frame when the output is full and
+drops it on newer queue loss, rather than blocking video/input. Transient
+input and recovery errors increment counters; terminal session state is
+reported separately.
+
+Host tests: the real generated ABI header, production queues and FFmpeg
+decoded synthetic engine-event fixtures, checked local-loss keyframe
+recovery, retry of blocked audio, controller and terminal state. A
+separate test linked the actual previously built Rust host archive and
+FFmpeg into one process, started the real localhost UDP worker, created
+the player core and decoded 240 independent local fixture frames without
+errors. It received no cloud media and did not connect to Sony.
+
+```sh
+python3 tests/test_con_player_core.py
+CON_HOST_ARCHIVE=/path/to/host/libcon_engine.a CON_ENGINE_INCLUDE=/path/to/generated-header python3 tests/test_con_player_real.py
+```
+
+All nine C translation units for the native combined diagnostic compiled
+against the actual libounce/FFmpeg headers for AArch64. A reproducible
+link script is provided:
+
+```sh
+sh ports/con-nx2/build-combined-probe.sh /path/to/generated-header /path/to/ARM64/libcon_engine.a /path/to/new-combined-build
+```
+
+The previous native Rust archive was not retained in the current build
+environment; the host archive cannot be substituted. Therefore 0.0.4
+has not been linked as a native ELF/NRO yet. The future local diagnostic
+would check player setup, loopback worker, independent media fixtures,
+audio counter and clean teardown in one process. It cannot authenticate,
+request entitlements or play a remote stream. Do not register in NUPlay
+or advertise the port as a working PlayStation cloud client yet.
