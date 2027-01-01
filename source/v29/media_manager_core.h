@@ -18,7 +18,7 @@
 #define MM_VERSION 64
 #define MM_URL 1024
 enum {MM_MULTIMEDIA,MM_CLOUD};
-enum {MM_OUNCETUBE,MM_KAITUBE,MM_KAIVIDEO,MM_KAIPLAYER,MM_KAIRADIO,MM_GREEN,MM_GEFORCE,MM_AKIRA,MM_MOONLIGHT,MM_CON};
+enum {MM_OUNCETUBE,MM_KAITUBE,MM_KAIVIDEO,MM_KAIPLAYER,MM_KAIRADIO,MM_GREEN,MM_GEFORCE,MM_AKIRA,MM_MOONLIGHT};
 typedef struct { const char *repo,*prefix,*name,*dest; int companion,group; const char *exact_nro; } MMSource;
 static const MMSource mm_sources[]={
  {"nyathea/ouncetube","ouncetube","OunceTube","/switch/ouncetube/ouncetube.nro",1,MM_MULTIMEDIA,NULL},
@@ -30,7 +30,6 @@ static const MMSource mm_sources[]={
  {"davidkalil10/Switch2NOW","SwitchNOW","GeForce NOW","/switch/SwitchNOW/SwitchNOW-switch2.nro",0,MM_CLOUD,"SwitchNOW-switch2.nro"},
  {"chiaki-ng/akira-ounce","akira","PlayStation Remote Play","/switch/akira/akira.nro",0,MM_CLOUD,"akira.nro"},
  {"davidkalil10/super-moonlight-nx2","moonlight-nx2","Moonlight / Sunshine","/switch/moonlight-nx2/moonlight-nx2.nro",0,MM_CLOUD,"moonlight-nx2.nro"},
- {"amariscalc/Con-NX2","con-nx2","PS Plus Cloud Gaming","/switch/con-nx2/con-nx2.nro",0,MM_CLOUD,"con-nx2.nro"}
 };
 #define MM_COUNT ((int)(sizeof(mm_sources)/sizeof(*mm_sources)))
 #define MM_ALL_MASK ((1<<MM_COUNT)-1)
@@ -88,7 +87,6 @@ static int mm_nro_name(int k,const char *name){if(k==MM_MOONLIGHT&&!strcasecmp(n
 static int mm_zip_asset(int k,const char *name){
  if(!mm_suffix(name,".zip")||!strncasecmp(name,"Source",6))return 0;
  if(k==MM_MOONLIGHT)return !strncasecmp(name,"super-moonlight-nx2-",20)&&mm_suffix(name,"-switch2.zip");
- if(k==MM_CON)return 0; /* Official stable Con release exposes the exact NRO directly. */
  if(strncasecmp(name,mm_sources[k].prefix,strlen(mm_sources[k].prefix)))return 0;
  if(mm_sources[k].group!=MM_CLOUD)return 1;
  return mm_suffix(name,"-switch2.zip")||mm_suffix(name,"_switch2.zip")||
@@ -120,7 +118,7 @@ static int mm_release_object(int k,MMJson j,int root,MMRelease *r){
   if(mm_str(&j,mm_key(&j,i,"digest"),hash,sizeof(hash))&&!strncmp(hash,"sha256:",7)&&mm_hex(hash+7))memcpy(r->digest,hash+7,65);
  }
  /* OunceTube needs its paired resource; a bare NRO is not a complete official installation. */
- if(rank&&!ambiguous&&(!mm_sources[k].companion||r->zip)&&(k!=MM_CON||r->digest[0]||r->sums[0]))r->state=MM_OK;
+ if(rank&&!ambiguous&&(!mm_sources[k].companion||r->zip))r->state=MM_OK;
  return r->state!=MM_ERROR;
 }
 /* List fallback is deliberately bounded. GitHub returns releases newest first;

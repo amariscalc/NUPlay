@@ -155,7 +155,6 @@ A separate sidebar shelf uses Aurora's existing colours, cards, focus, touch and
 | GeForce NOW | [Switch2NOW](https://github.com/davidkalil10/Switch2NOW/releases) | `/switch/SwitchNOW/SwitchNOW-switch2.nro` |
 | PlayStation Remote Play | [Akira](https://github.com/chiaki-ng/akira-ounce/releases) | `/switch/akira/akira.nro` |
 | Moonlight / Sunshine | [Super Moonlight NX2](https://github.com/davidkalil10/super-moonlight-nx2/releases) | `/switch/moonlight-nx2/moonlight-nx2.nro` |
-| PlayStation Plus Cloud Gaming | [Con-NX2](https://github.com/amariscalc/Con-NX2) — in development; stable releases only | `/switch/con-nx2/con-nx2.nro` |
 
 - **A** opens or starts individual installation, **X** manages the selected client, **Y** checks all five providers in this shelf. Startup checks cover both shelves and show a selective update queue. Nothing is installed without consent.
 - Current and latest versions (including Switch 2 tag suffixes), size, free space and progress are displayed. Switch 1 assets are never selected for installation: only explicit Switch 2 NROs or compatible ZIPs containing the recognised NRO are accepted. Published SHA-256 is checked, temporary files are removed and account data is preserved. Before installation and launch, the managed cloud clients must also expose the libounce Switch 2 startup marker (OUN0, platform 2/version 1); invalid local copies are shown for explicit repair. A valid manual Switch 2 copy can be opened even without an installation record. If the latest release has no compatible asset, NUPlay searches up to 15 recent releases, skipping GitHub drafts and prereleases.
@@ -164,12 +163,6 @@ A separate sidebar shelf uses Aurora's existing colours, cards, focus, touch and
 - NUPlay's FTP server excludes known Green-NX, SwitchNOW/OpenNOWSwitch, Akira, Moonlight and Con-NX2 account directories, including normalised paths and parent directory renames. This reduces exposure but does not protect copies stored elsewhere, physical SD access or USB/MTP. Do not start FTP on an untrusted network.
 
 **Validation:** bounded compatible-release lookup, OUN0 platform checks, platform-specific asset and ZIP selection, version ordering, isolated catalogues, selective update queues and FTP path protection tested offline; the actual installer was exercised on Linux against four current upstream NROs plus the Akira and Moonlight ZIPs, with published SHA-256, OUN0 and cleanup checks. The interface supports English, Spanish and Japanese. The complete branch build and on-console manager tests remain pending. Reproduce the live download tests (temporary directory only) with `python3 tests/test_cloud_live.py --install --zip`. See the [technical status and PS Plus research](docs/CLOUD_GAMING.md) and [Japanese guide](docs/CLOUD_GAMING.ja.md).
-
-### PS Plus Cloud Gaming · experimental
-
-[Con-NX2 0.0.8](https://github.com/amariscalc/Con-NX2#readme) adds a standalone path without a PC or a personal PS5. In Con-NX2, press **A** to sign in, select an owned PS5 title and press **A** again to request a session. Sony determines eligibility. **PLUS** cancels the queue and **L + R + PLUS** stops playback.
-
-Seven simulated session tests passed. Real sign-in and playback remain unverified. The [0.0.8 build](https://github.com/amariscalc/Con-NX2/actions/runs/53171778535) passed on retry with 64/64 ABI checks, Switch 2 OUN0 and NACP 0.0.8. The SDK server may intermittently return HTTP 403. NUPlay will offer installation and updates once a stable `con-nx2.nro` with SHA-256 metadata is available.
 
 ## Your own game folders and the file browser
 
