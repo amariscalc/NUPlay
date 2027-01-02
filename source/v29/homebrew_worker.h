@@ -55,7 +55,7 @@ static int hb_job_start(int mode,const HbMetadata *m,const HbUpstream *u){
  atomic_store(&hb_job.transport.stop,0);atomic_store(&hb_job.transport.done,0);
 #ifndef UI_PREVIEW
  if(R_SUCCEEDED(threadCreate(&hb_thread,hb_worker,&hb_job,NULL,0x40000,0x2D,-2))){
-  if(R_SUCCEEDED(threadStart(&hb_thread))){hb_thread_open=1;return 1;}
+  if(R_SUCCEEDED(threadStart(&hb_thread))){hb_thread_open=1;mm_external_busy=1;return 1;}
   threadClose(&hb_thread);
  }
 #endif
@@ -88,7 +88,7 @@ static void hb_job_finish(void){
 #ifndef UI_PREVIEW
  if(hb_thread_open){threadWaitForExit(&hb_thread);threadClose(&hb_thread);hb_thread_open=0;}
 #endif
- hb_job.mode=HB_JOB_IDLE;
+ hb_job.mode=HB_JOB_IDLE;mm_external_busy=0;
 }
 static void hb_job_shutdown(void){hb_job_cancel();hb_job_finish();}
 #endif
