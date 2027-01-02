@@ -1525,7 +1525,14 @@ static void hb_poll(void){if(!hb_job_ready())return;
  const char *p=hb_job.transport.target;
  hb_library_load(&hb,ROOT "/homebrew-library.txt");
  int ok=hb_valid(p)&&hb_library_add(&hb,p)&&hb_library_stage(&hb,ROOT "/homebrew-library.tmp")&&fop_replace(ROOT "/homebrew-library.tmp",ROOT "/homebrew-library.txt");
- if(ok){hbpos=hb.count-1;snprintf(hbstate,sizeof(hbstate),"%s",T("Homebrew installed and registered"));}
+ if(ok){
+ hbpos=hb.count-1;
+ HbUpstream u=hb_job.source;
+ snprintf(u.asset,sizeof(u.asset),"%s",hb_job.transport.release.name);
+ hb_sources_load(&hb_sources,ROOT "/homebrew-sources.txt");
+ int linked=hb_repo_valid(u.repo)&&hb_source_set(&hb_sources,p,&u)&&hb_sources_stage(&hb_sources,ROOT "/homebrew-sources.tmp")&&fop_replace(ROOT "/homebrew-sources.tmp",ROOT "/homebrew-sources.txt");
+ snprintf(hbstate,sizeof(hbstate),"%s",linked?T("Homebrew installed and registered"):T("Installed; repository not saved"));
+ }
  else{hb_library_load(&hb,ROOT "/homebrew-library.txt");snprintf(hbstate,sizeof(hbstate),"%s",T("Installed; add file manually"));}
  }else snprintf(hbstate,sizeof(hbstate),"%s",hb_job.success?T("Homebrew updated"):T("Installation failed"));
  dirty=1;return;}
