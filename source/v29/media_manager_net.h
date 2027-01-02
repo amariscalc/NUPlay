@@ -13,6 +13,7 @@ typedef struct {
  atomic_uint_fast64_t received,total;
 } MMJob;
 static MMJob mm_job;
+static int mm_external_busy;
 static int mm_thread_open;
 #ifndef UI_PREVIEW
 static Thread mm_thread_handle;
@@ -219,6 +220,7 @@ static void mm_start(void){
  atomic_store(&mm_job.stop,0);atomic_store(&mm_job.done,0);atomic_store(&mm_job.phase,MM_PHASE_NETWORK);
  atomic_store(&mm_job.received,0);atomic_store(&mm_job.total,0);atomic_store(&mm_job.checked,0);
  mm_job.success=mm_job.warning=0;mm_job.error[0]=0;
+ if(mm_external_busy){strcpy(mm_job.error,"Cannot start background task");atomic_store(&mm_job.done,1);return;}
 #ifdef UI_PREVIEW
  atomic_store(&mm_job.done,1);
 #else
