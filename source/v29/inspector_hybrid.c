@@ -618,7 +618,7 @@ static int game_tab_index(int t){for(int i=0;i<5;i++)if(game_tabs[i]==t)return i
 #define LOG_ROWS 12
 static HbLibrary hb;
 static int hbpos=0;
-static int hb_candidate_mode=0,hb_candidate_pos=0,hb_update_prompt=0,hb_remove_prompt=0;
+static int hb_candidate_mode=0,hb_candidate_pos=0,hb_update_prompt=0,hb_remove_prompt=0,hb_asset_mode=0,hb_asset_pos=0;
 static void hb_draw_candidates(void);
 static char hbstate[180]="Select an NRO you built or are authorized to run.";
 static int clampi(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
@@ -1247,6 +1247,7 @@ static void bar_for(void){
  if(hi){if(hi==HI_ASK||hi==HI_REMOVE){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}else if(hi!=HI_RUN)bar_add(T("A Close"),A);return;}
  if(pop){if(pop==POP_FAILED)bar_add(T("A Close"),A);else if(pop!=POP_BUSY){bar_add(T("A Choose"),A);bar_add(pop==POP_MENU?T("B Close"):T("B Cancel"),B);}return;}
  if(busy)bar_add(T("B Cancel"),B);
+ else if(tab==6&&hb_asset_mode){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}
  else if(tab==6&&hb_remove_prompt){bar_add(T("A Remove"),A);bar_add(T("B Cancel"),B);}
  else if(tab==6&&hb_update_prompt){bar_add(T("A Update"),A);bar_add(T("B Cancel"),B);}
  else if(tab==6&&hb_candidate_mode){bar_add(T("A Choose"),A);bar_add(T("B Cancel"),B);}
@@ -1374,6 +1375,7 @@ static void draw_settings(void){
  snprintf(v,sizeof(v),"%s",T("Third-party licenses: /switch/NUPlay/THIRD_PARTY_NOTICES.txt"));text(LEFT,620,WIDE,v,F_SMALL,QUIET);
 }
 static void draw_homebrew(void){
+ if(hb_asset_mode){heading(T("Choose distribution"),T("Select the Switch release asset"));int base=hb_asset_pos/7*7;for(int i=base;i<hb_job.asset_count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hb_asset_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+28,WIDE,hb_job.assets[i].name,F_BODY,WHITE);}return;}
  if(hb_candidate_mode){hb_draw_candidates();return;}
  heading("Homebrew applications","Separate from archives / standard hbmenu launch");int base=hbpos/7*7;
  for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);text(LEFT,y+28,700,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
@@ -1472,7 +1474,7 @@ static int hb_auto_started,hb_auto_active,hb_auto_index,hb_auto_updates,hb_auto_
 static HbLibrary hb_auto_library;
 static void hb_auto_tick(void){
  if(!hb_auto_started){hb_auto_started=1;hb_library_load(&hb_auto_library,ROOT "/homebrew-library.txt");hb_sources_load(&hb_sources,ROOT "/homebrew-sources.txt");hb_auto_active=1;}
- if(!hb_auto_active||hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||hb_candidate_mode||hb_update_prompt||hb_remove_prompt)return;
+ if(!hb_auto_active||hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||hb_candidate_mode||hb_update_prompt||hb_remove_prompt||hb_asset_mode)return;
  while(hb_auto_index<hb_auto_library.count){const char *p=hb_auto_library.paths[hb_auto_index++];int i=hb_source_find(&hb_sources,p);if(i<0||!hb_valid(p))continue;
  if(hb_job_start(HB_JOB_CHECK,NULL,&hb_sources.entries[i].upstream)){snprintf(hb_query_path,sizeof(hb_query_path),"%s",p);hb_auto_job=1;return;}}
  hb_auto_active=0;if(hb_auto_updates){snprintf(hbstate,sizeof(hbstate),"%s: %d",T("Homebrew updates available"),hb_auto_updates);dirty=1;}
@@ -1496,10 +1498,18 @@ static void hb_search_selected(void){
  HbMetadata m;if(!hb_metadata(hb.paths[hbpos],0,&m)||!m.title[0]){snprintf(hbstate,sizeof(hbstate),"%s",T("No application metadata"));dirty=1;return;}
  if(hb_job_start(HB_JOB_SEARCH,&m,NULL)){snprintf(hb_query_path,sizeof(hb_query_path),"%s",hb.paths[hbpos]);snprintf(hbstate,sizeof(hbstate),"%s",T("Searching repositories..."));}else snprintf(hbstate,sizeof(hbstate),"%s",T("Cannot start search"));dirty=1;
 }
+static void hb_confirm_asset(void){
+ if(hb_asset_pos<0||hb_asset_pos>=hb_job.asset_count)return;
+ HbUpstream u=hb_job.source;MMRelease r=hb_job.assets[hb_asset_pos];strcpy(u.asset,r.name);
+ hb_sources_load(&hb_sources,ROOT "/homebrew-sources.txt");
+ int ok=hb_source_set(&hb_sources,hb_query_path,&u)&&hb_sources_stage(&hb_sources,ROOT "/homebrew-sources.tmp")&&fop_replace(ROOT "/homebrew-sources.tmp",ROOT "/homebrew-sources.txt");
+ hb_asset_mode=0;snprintf(hbstate,sizeof(hbstate),"%s",ok?T("Distribution saved; check updates again"):T("Could not save distribution"));dirty=1;
+}
 static void hb_poll(void){if(!hb_job_ready())return;
  int mode=hb_job.mode;hb_job_finish();
  if(hb_auto_job){hb_auto_job=0;char v[MM_VERSION]={0};mm_local_version(hb_query_path,v);if(hb_job.success&&hb_job.release.state==MM_OK&&mm_compare(v,hb_job.release.tag)==-1)hb_auto_updates++;return;}
  if(mode==HB_JOB_INSTALL){snprintf(hbstate,sizeof(hbstate),"%s",hb_job.success?T("Homebrew updated"):T("Installation failed"));dirty=1;return;}
+ if(mode==HB_JOB_CHECK&&hb_job.success&&hb_job.asset_count>0&&tab==6){hb_asset_mode=1;hb_asset_pos=0;dirty=1;return;}
  if(mode==HB_JOB_CHECK){char v[MM_VERSION]={0};mm_local_version(hb_query_path,v);int cmp=mm_compare(v,hb_job.release.tag);
  if(!hb_job.success||hb_job.release.state!=MM_OK)snprintf(hbstate,sizeof(hbstate),"%s",T("No compatible release found"));
  else if(cmp==-1&&tab==6){hb_update_prompt=1;snprintf(hbstate,sizeof(hbstate),"%s: %.40s > %.40s",T("Update available"),v,hb_job.release.tag);}
@@ -2024,6 +2034,7 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dm==DM_RUN){if(k&HidNpadButton_B)dm_cancel();k=0;}
   dm_watch();
   if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
+  else if(tab==6&&hb_asset_mode){if(k&HidNpadButton_B)hb_asset_mode=0;else if(k&HidNpadButton_A)hb_confirm_asset();else if(k&(up|down))hb_asset_pos=clampi(hb_asset_pos+((k&down)?1:-1),0,hb_job.asset_count-1);dirty=1;k=0;}
   else if(tab==6&&hb_remove_prompt){if(k&HidNpadButton_B)hb_remove_prompt=0;else if(k&HidNpadButton_A){hb_remove_prompt=0;hb_remove_selected();}dirty=1;k=0;}
   else if(tab==6&&hb_update_prompt){if(k&HidNpadButton_B)hb_update_prompt=0;else if(k&HidNpadButton_A){hb_update_prompt=0;if(hb_install_start(hb_query_path,&hb_job.release))snprintf(hbstate,sizeof(hbstate),"%s",T("Downloading update..."));else snprintf(hbstate,sizeof(hbstate),"%s",T("Cannot start installation"));}dirty=1;k=0;}
   else if(tab==6&&hb_candidate_mode){if(k&HidNpadButton_B)hb_candidate_mode=0;else if(k&HidNpadButton_A)hb_confirm_candidate();else if(k&(up|down))hb_candidate_pos=clampi(hb_candidate_pos+((k&down)?1:-1),0,hb_job.count-1);dirty=1;k=0;}
