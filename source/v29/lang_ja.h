@@ -765,5 +765,9 @@ static const char *const lang_ja[][2]={
  {"Cannot start installation","インストールを開始できません"},
  {"Downloading update...","更新をダウンロード中..."},
  {"Invalid NRO, duplicate or library full","無効な NRO、重複、またはライブラリが満杯"},
+ {"%d registered application(s)","登録済みアプリ: %d"},
+ {"Invalid or missing NRO","NRO が無効または見つかりません"},
+ {"Current loader does not support next-load","現在のローダーは次のアプリの起動に未対応です"},
+ {"Select an NRO you built or are authorized to run.","自作または使用許可のある NRO を選択してください"},
 };
 #endif
