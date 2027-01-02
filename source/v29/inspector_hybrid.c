@@ -618,7 +618,7 @@ static int game_tab_index(int t){for(int i=0;i<5;i++)if(game_tabs[i]==t)return i
 #define LOG_ROWS 12
 static HbLibrary hb;
 static int hbpos=0;
-static int hb_catalog_mode=0,hb_catalog_pos=0;
+static int hb_catalog_mode=0,hb_catalog_pos=0,hb_catalog_check=0,hb_catalog_install=0;
 #include "homebrew_catalog.h"
 static int hb_candidate_mode=0,hb_candidate_pos=0,hb_update_prompt=0,hb_remove_prompt=0,hb_asset_mode=0,hb_asset_pos=0;
 static void hb_draw_candidates(void);
@@ -1509,9 +1509,17 @@ static void hb_confirm_asset(void){
  int ok=hb_source_set(&hb_sources,hb_query_path,&u)&&hb_sources_stage(&hb_sources,ROOT "/homebrew-sources.tmp")&&fop_replace(ROOT "/homebrew-sources.tmp",ROOT "/homebrew-sources.txt");
  hb_asset_mode=0;snprintf(hbstate,sizeof(hbstate),"%s",ok?T("Distribution saved; check updates again"):T("Could not save distribution"));dirty=1;
 }
+static void hb_catalog_select(void){
+ HbUpstream u;if(hb_job.mode!=HB_JOB_IDLE||!hb_recommended_source(hb_catalog_pos,&u))return;
+ const HbRecommendation *r=&hb_recommended[hb_catalog_pos];
+ snprintf(hb_query_path,sizeof(hb_query_path),"%s/switch/%s",SD_PREFIX,r->nro);
+ if(hb_valid(hb_query_path)){snprintf(hbstate,sizeof(hbstate),"%s",T("Already installed; add existing file"));hb_catalog_mode=0;dirty=1;return;}
+ if(hb_job_start(HB_JOB_CHECK,NULL,&u)){hb_catalog_check=1;hb_catalog_mode=0;snprintf(hbstate,sizeof(hbstate),"%s",T("Checking release..."));dirty=1;}
+}
 static void hb_poll(void){if(!hb_job_ready())return;
  int mode=hb_job.mode;hb_job_finish();
  if(hb_auto_job){hb_auto_job=0;char v[MM_VERSION]={0};mm_local_version(hb_query_path,v);if(hb_job.success&&hb_job.release.state==MM_OK&&mm_compare(v,hb_job.release.tag)==-1)hb_auto_updates++;return;}
+ if(hb_catalog_check&&mode==HB_JOB_CHECK){hb_catalog_check=0;if(hb_job.success&&hb_job.release.state==MM_OK&&tab==6){hb_catalog_install=1;hb_update_prompt=1;snprintf(hbstate,sizeof(hbstate),"%s: %.60s",T("Install homebrew?"),hb_job.release.tag);}else snprintf(hbstate,sizeof(hbstate),"%s",T("No compatible release found"));dirty=1;return;}
  if(mode==HB_JOB_INSTALL){
  if(hb_job.success&&!hb_job.transport.had){
  const char *p=hb_job.transport.target;
@@ -2046,10 +2054,10 @@ mkdir(ROOT,0777);mkdir(SD_PREFIX "/switch",0777);mkdir(GAMES_DIR,0777);mkdir(ROO
   if(dm==DM_RUN){if(k&HidNpadButton_B)dm_cancel();k=0;}
   dm_watch();
   if(cov){cov_keys(k,(k&right)?1:(k&left)?-1:0);cov_tick();k=0;}
-  else if(tab==6&&hb_catalog_mode){if(k&HidNpadButton_B)hb_catalog_mode=0;else if(k&(up|down))hb_catalog_pos=clampi(hb_catalog_pos+((k&down)?1:-1),0,(int)HB_RECOMMENDED_COUNT-1);else if(k&HidNpadButton_A)snprintf(hbstate,sizeof(hbstate),"%s",hb_recommended[hb_catalog_pos].repo);dirty=1;k=0;}
+  else if(tab==6&&hb_catalog_mode){if(k&HidNpadButton_B)hb_catalog_mode=0;else if(k&(up|down))hb_catalog_pos=clampi(hb_catalog_pos+((k&down)?1:-1),0,(int)HB_RECOMMENDED_COUNT-1);else if(k&HidNpadButton_A)hb_catalog_select();dirty=1;k=0;}
   else if(tab==6&&hb_asset_mode){if(k&HidNpadButton_B)hb_asset_mode=0;else if(k&HidNpadButton_A)hb_confirm_asset();else if(k&(up|down))hb_asset_pos=clampi(hb_asset_pos+((k&down)?1:-1),0,hb_job.asset_count-1);dirty=1;k=0;}
   else if(tab==6&&hb_remove_prompt){if(k&HidNpadButton_B)hb_remove_prompt=0;else if(k&HidNpadButton_A){hb_remove_prompt=0;hb_remove_selected();}dirty=1;k=0;}
-  else if(tab==6&&hb_update_prompt){if(k&HidNpadButton_B)hb_update_prompt=0;else if(k&HidNpadButton_A){hb_update_prompt=0;if(hb_install_start(hb_query_path,&hb_job.release))snprintf(hbstate,sizeof(hbstate),"%s",T("Downloading update..."));else snprintf(hbstate,sizeof(hbstate),"%s",T("Cannot start installation"));}dirty=1;k=0;}
+  else if(tab==6&&hb_update_prompt){if(k&HidNpadButton_B){hb_update_prompt=0;hb_catalog_install=0;}else if(k&HidNpadButton_A){hb_update_prompt=0;int started=hb_catalog_install?hb_new_install_start(hb_query_path,&hb_job.release):hb_install_start(hb_query_path,&hb_job.release);hb_catalog_install=0;if(started)snprintf(hbstate,sizeof(hbstate),"%s",T("Downloading update..."));else snprintf(hbstate,sizeof(hbstate),"%s",T("Cannot start installation"));}dirty=1;k=0;}
   else if(tab==6&&hb_candidate_mode){if(k&HidNpadButton_B)hb_candidate_mode=0;else if(k&HidNpadButton_A)hb_confirm_candidate();else if(k&(up|down))hb_candidate_pos=clampi(hb_candidate_pos+((k&down)?1:-1),0,hb_job.count-1);dirty=1;k=0;}
   else if(fold_on){fold_keys(k,(k&right)?1:(k&left)?-1:0,(k&down)?1:(k&up)?-1:0);fold_tick();fop_run();k=0;}
   else if((k&HidNpadButton_ZL)&&!pop&&!busy&&(tab==0||tab==SWITCH1_TAB||tab==EMU_TAB)){fold_open(tab==0?HOME_SW2:tab==SWITCH1_TAB?HOME_SW1:emu_sys);k=0;}
