@@ -1494,7 +1494,7 @@ static int hb_auto_started,hb_auto_active,hb_auto_index,hb_auto_updates,hb_auto_
 static HbLibrary hb_auto_library;
 static void hb_auto_tick(void){
  if(!hb_auto_started){hb_auto_started=1;hb_library_load(&hb_auto_library,ROOT "/homebrew-library.txt");hb_sources_load(&hb_sources,ROOT "/homebrew-sources.txt");hb_auto_active=1;}
- if(!hb_auto_active||hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||hb_candidate_mode||hb_update_prompt||hb_remove_prompt||hb_asset_mode)return;
+ if(!hb_auto_active||hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||hb_candidate_mode||hb_update_prompt||hb_remove_prompt||hb_asset_mode||hb_catalog_mode)return;
  while(hb_auto_index<hb_auto_library.count){const char *p=hb_auto_library.paths[hb_auto_index++];int i=hb_source_find(&hb_sources,p);if(i<0||!hb_valid(p))continue;
  if(hb_job_start(HB_JOB_CHECK,NULL,&hb_sources.entries[i].upstream)){snprintf(hb_query_path,sizeof(hb_query_path),"%s",p);hb_auto_job=1;return;}}
  hb_auto_active=0;if(hb_auto_updates){snprintf(hbstate,sizeof(hbstate),"%s: %d",T("Homebrew updates available"),hb_auto_updates);dirty=1;}
@@ -1958,6 +1958,8 @@ static uint64_t touch_action(int x,int y){
  if(fold_on)return fold_touch(x,y);
  if(pop)return pop_touch(x,y);
  uint64_t button=bar_hit(x,y);if(button)return button;
+ if(tab==6&&(hb_remove_prompt||hb_update_prompt))return 0;
+ if(tab==6&&(hb_catalog_mode||hb_asset_mode||hb_candidate_mode)&&x<LEFT-24)return 0;
  if(touch_in(x,y,34,SIDE_Y,240,SIDE_N*SIDE_STEP)){change_tab(side_tabs[(y-SIDE_Y)/SIDE_STEP]);content_focus=1;return 0;}
  if(x<LEFT-24||y>=650)return 0;
  content_focus=1;dirty=1;int i,row=tab_hit(x,y),game=game_tab_index(tab)>=0;
@@ -1977,6 +1979,15 @@ static uint64_t touch_action(int x,int y){
  else if(tab==7)return y>=184?HidNpadButton_X:0;
  else if(tab==EMU_TAB){i=touch_grid(x,y,EMU_COLS,194,EMU_Y(0),198,EMU_BOX);if(i>=0&&(i+=emu_pos/EMU_PAGE*EMU_PAGE)<emu_list.n){emu_top=0;if(i==emu_pos)return HidNpadButton_A;emu_pos=i;}}
  else if(tab==SWITCH1_TAB){i=touch_grid(x,y,4,236,GRID_Y(0),242,GRID_BOX);if(i>=0&&(i+=ns1_pos/8*8)<ns1_count){if(i==ns1_pos)return HidNpadButton_A;ns1_pos=i;ns1_status[0]=0;}}
+ else if(tab==6){
+ int *pos=hb_catalog_mode?&hb_catalog_pos:hb_asset_mode?&hb_asset_pos:hb_candidate_mode?&hb_candidate_pos:&hbpos;
+ int count=hb_catalog_mode?(int)HB_RECOMMENDED_COUNT:hb_asset_mode?hb_job.asset_count:hb_candidate_mode?hb_job.count:hb.count;
+ if(x>=LEFT-16&&x<LEFT+WIDE+16&&y>=LINE_Y(0)&&y<LINE_Y(7)){
+  int row=(y-LINE_Y(0))/(LINE_Y(1)-LINE_Y(0));int at=*pos/7*7+row;
+  if(at<count){if(at==*pos)return HidNpadButton_A;*pos=at;}
+ }
+ return 0;
+ }
  else if(tab==DUMP_TAB)return dm_touch(x,y);
  else if(media_tab(tab)){i=touch_grid(x,y,4,236,GRID_Y(0),242,GRID_BOX);if(i>=0&&(i+=media_pos/8*8)<media_n){media_msg[0]=0;if(i==media_pos)return HidNpadButton_A;media_pos=i;}}
  else if(tab==5){if(y>=SET_Y&&y<SET_Y+SET_N*SET_STEP){set_pos=(y-SET_Y)/SET_STEP;return HidNpadButton_A;}}
