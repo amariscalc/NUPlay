@@ -7,7 +7,8 @@ typedef struct {
  int mode,count,success;
  HbMetadata metadata;
  HbUpstream source,candidates[10];
- MMRelease release;
+ MMRelease release,assets[16];
+ int asset_count;
  MMJob transport;
 } HbJob;
 static HbJob hb_job;
@@ -30,7 +31,7 @@ static void hb_worker(void *arg){
    if(j->mode==HB_JOB_SEARCH){
     int n=hb_search_online(c,&j->transport,&j->metadata,j->candidates,10);
     j->count=n>0?n:0;j->success=n>=0;
-   }else if(j->mode==HB_JOB_CHECK)j->success=hb_check_online(c,&j->transport,&j->source,&j->release);
+   }else if(j->mode==HB_JOB_CHECK)j->success=hb_check_online(c,&j->transport,&j->source,&j->release,j->assets,16,&j->asset_count);
    else if(j->mode==HB_JOB_INSTALL)j->success=mm_download(c,&j->transport);
    curl_easy_cleanup(c);
   }
@@ -47,7 +48,7 @@ static void hb_worker(void *arg){
 static int hb_job_start(int mode,const HbMetadata *m,const HbUpstream *u){
  if(mm_job.mode!=MM_IDLE||hb_job.mode!=HB_JOB_IDLE||(mode!=HB_JOB_SEARCH&&mode!=HB_JOB_CHECK&&mode!=HB_JOB_INSTALL))return 0;
  if((mode==HB_JOB_SEARCH&&!m)||(mode==HB_JOB_CHECK&&!u))return 0;
- hb_job.mode=mode;hb_job.count=hb_job.success=0;
+ hb_job.mode=mode;hb_job.count=hb_job.success=hb_job.asset_count=0;
  if(m)hb_job.metadata=*m;
  if(u)hb_job.source=*u;
  memset(&hb_job.release,0,sizeof(hb_job.release));
