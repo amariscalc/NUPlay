@@ -619,7 +619,6 @@ static int game_tab_index(int t){for(int i=0;i<5;i++)if(game_tabs[i]==t)return i
 static HbLibrary hb;
 static int hbpos=0;
 static int hb_catalog_mode=0,hb_catalog_pos=0,hb_catalog_check=0,hb_catalog_install=0;
-#include "homebrew_catalog.h"
 static int hb_candidate_mode=0,hb_candidate_pos=0,hb_update_prompt=0,hb_remove_prompt=0,hb_asset_mode=0,hb_asset_pos=0;
 static void hb_draw_candidates(void);
 static char hbstate[180]="Select an NRO you built or are authorized to run.";
@@ -1377,6 +1376,9 @@ static void draw_settings(void){
  text(LEFT,SET_Y+SET_N*SET_STEP+22,WIDE,note[set_pos],F_TEXT,MUTED);
  snprintf(v,sizeof(v),"%s",T("Third-party licenses: /switch/NUPlay/THIRD_PARTY_NOTICES.txt"));text(LEFT,620,WIDE,v,F_SMALL,QUIET);
 }
+#include "media.h"
+#include "homebrew_worker.h"
+#include "homebrew_catalog.h"
 static Artwork hb_art[7];
 static char hb_art_path[7][600];
 static time_t hb_art_time[7];
@@ -1400,8 +1402,7 @@ static void draw_homebrew(void){
  for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);tile_art(hb_cover(i,base),LEFT,y+4,48,I_FILE);text(LEFT+60,y+28,640,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
  text(LEFT,600,WIDE,T(hbstate),F_TEXT,MUTED);
 }
-#include "media.h"
-#include "homebrew_worker.h"
+
 #include "lang_pick.h"
 static void draw(void){
  frame_draw();
