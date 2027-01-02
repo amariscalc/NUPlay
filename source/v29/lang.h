@@ -759,6 +759,10 @@ static const char *const lang_es[][2]={
  {"Cannot start installation","No se pudo iniciar la instalación"},
  {"Downloading update...","Descargando actualización..."},
  {"Invalid NRO, duplicate or library full","NRO inválido, duplicado o biblioteca llena"},
+ {"%d registered application(s)","%d aplicaciones registradas"},
+ {"Invalid or missing NRO","NRO inválido o ausente"},
+ {"Current loader does not support next-load","El cargador actual no permite iniciar otra aplicación"},
+ {"Select an NRO you built or are authorized to run.","Selecciona un NRO propio o autorizado"},
 };
 /* the languages there are texts for */
 static __attribute__((unused)) int lang_count(void){return lang_ja[0][0]?LANGS:LANG_JA;}
