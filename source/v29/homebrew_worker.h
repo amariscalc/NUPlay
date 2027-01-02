@@ -71,6 +71,17 @@ static int hb_install_start(const char *path,const MMRelease *r){
  atomic_store(&j->received,0);atomic_store(&j->total,0);atomic_store(&j->phase,MM_PHASE_NETWORK);
  return hb_job_start(HB_JOB_INSTALL,NULL,NULL);
 }
+static int hb_new_install_start(const char *path,const MMRelease *r){
+ if(hb_job.mode!=HB_JOB_IDLE||mm_job.mode!=MM_IDLE||!r||r->state!=MM_OK||!hb_library_path(path))return 0;
+ MMJob *j=&hb_job.transport;struct stat st;
+ const char *name=strrchr(path,'/');name=name?name+1:path;
+ if(strlen(path)>=sizeof(j->target)||strlen(name)>=sizeof(j->external_nro))return 0;
+ if(lstat(path,&st)==0||errno!=ENOENT)return 0;
+ j->mode=MM_DOWNLOAD;j->k=-1;j->release=*r;j->had=0;j->expected_size=0;j->expected_time=0;
+ strcpy(j->target,path);strcpy(j->external_nro,name);j->error[0]=0;j->warning=0;
+ atomic_store(&j->received,0);atomic_store(&j->total,0);atomic_store(&j->phase,MM_PHASE_NETWORK);
+ return hb_job_start(HB_JOB_INSTALL,NULL,NULL);
+}
 static int hb_job_ready(void){return hb_job.mode!=HB_JOB_IDLE&&atomic_load(&hb_job.transport.done);}
 static void hb_job_cancel(void){if(hb_job.mode!=HB_JOB_IDLE)atomic_store(&hb_job.transport.stop,1);}
 static void hb_job_finish(void){
