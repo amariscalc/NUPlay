@@ -38,4 +38,17 @@ static inline int hb_metadata(const char *path,unsigned preferred_language,HbMet
 done:
  fclose(f);return ok;
 }
+/* Read bounded embedded JPEG/PNG bytes for the existing image decoder.
+ * Caller owns the returned buffer; missing or invalid icons use fallback. */
+static inline unsigned char *hb_icon_read(const char *path,size_t *size){
+ if(!size)return NULL;*size=0;HbMetadata m;
+ hb_metadata(path,0,&m);
+ if(!m.icon_size||m.icon_size>4u*1024u*1024u||m.icon_offset>LONG_MAX)return NULL;
+ FILE *f=fopen(path,"rb");if(!f)return NULL;
+ size_t n=(size_t)m.icon_size;unsigned char *p=malloc(n);
+ int ok=p&&!fseek(f,(long)m.icon_offset,SEEK_SET)&&fread(p,1,n,f)==n;
+ fclose(f);
+ if(!ok||!((n>=3&&p[0]==0xff&&p[1]==0xd8&&p[2]==0xff)||(n>=8&&!memcmp(p,"\\x89PNG\\r\\n\\x1a\\n",8)))){free(p);return NULL;}
+ *size=n;return p;
+}
 #endif
