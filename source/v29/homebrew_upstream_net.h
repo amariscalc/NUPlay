@@ -24,7 +24,8 @@ static int hb_search_online(CURL *c,MMJob *job,const HbMetadata *meta,HbUpstream
  int count=mm_get(c,url,&recv,&code)?hb_candidates(json,recv.len,out,cap):-1;
  free(json);return count;
 }
-static int hb_check_online(CURL *c,MMJob *job,const HbUpstream *u,MMRelease *r){
+static int hb_check_online(CURL *c,MMJob *job,const HbUpstream *u,MMRelease *r,MMRelease *assets,int cap,int *count){
+ *count=0;
  memset(r,0,sizeof(*r));r->state=MM_ERROR;
  if(!u||!hb_repo_valid(u->repo))return 0;
  char url[MM_URL];int z=snprintf(url,sizeof(url),"https://api.github.com/repos/%s/releases/latest",u->repo);
@@ -32,6 +33,7 @@ static int hb_check_online(CURL *c,MMJob *job,const HbUpstream *u,MMRelease *r){
  char *json=malloc(MM_JSON_LIMIT+1);if(!json)return 0;
  MMReceive recv={.j=job,.mem=json,.cap=MM_JSON_LIMIT+1,.limit=MM_JSON_LIMIT};long code=0;
  int ok=mm_get(c,url,&recv,&code)&&hb_release(u,json,recv.len,r);
+ if(ok&&r->state==MM_NO_ASSET)*count=hb_release_assets(u,json,recv.len,assets,cap);
  if(!ok)r->state=code==404?MM_NO_ASSET:MM_ERROR;
  free(json);return r->state!=MM_ERROR;
 }
