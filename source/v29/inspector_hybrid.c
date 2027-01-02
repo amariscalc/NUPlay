@@ -1396,9 +1396,9 @@ static void draw_homebrew(void){
  if(hb_catalog_mode){heading(T("Recommended homebrew"),T("Optional applications"));for(unsigned i=0;i<HB_RECOMMENDED_COUNT;i++){int y=LINE_Y(i);if((int)i==hb_catalog_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+18,WIDE,hb_recommended[i].title,F_BODY,WHITE);text(LEFT,y+39,WIDE,T(hb_recommended[i].description),F_TEXT,MUTED);}return;}
  if(hb_asset_mode){heading(T("Choose distribution"),T("Select the Switch release asset"));int base=hb_asset_pos/7*7;for(int i=base;i<hb_job.asset_count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hb_asset_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+28,WIDE,hb_job.assets[i].name,F_BODY,WHITE);}return;}
  if(hb_candidate_mode){hb_draw_candidates();return;}
- heading("Homebrew applications","Separate from archives / standard hbmenu launch");int base=hbpos/7*7;
+ heading(T("Homebrew applications"),T("Separate from archives / standard hbmenu launch"));int base=hbpos/7*7;
  for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);tile_art(hb_cover(i,base),LEFT,y+4,48,I_FILE);text(LEFT+60,y+28,640,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
- text(LEFT,600,WIDE,hbstate,F_TEXT,MUTED);
+ text(LEFT,600,WIDE,T(hbstate),F_TEXT,MUTED);
 }
 #include "media.h"
 #include "homebrew_worker.h"
@@ -1560,7 +1560,7 @@ static void hb_poll(void){if(!hb_job_ready())return;
  else if(!hb_job.count)snprintf(hbstate,sizeof(hbstate),"%s",T("No repository found"));
  else if(tab==6){hb_candidate_mode=1;hb_candidate_pos=0;}else snprintf(hbstate,sizeof(hbstate),"%d: %.145s",hb_job.count,hb_job.candidates[0].repo);dirty=1;
 }
-static void hb_refresh(void){hb_library_load(&hb,ROOT "/homebrew-library.txt");hbpos=0;snprintf(hbstate,sizeof(hbstate),"%d registered application(s)",hb.count);dirty=1;}
+static void hb_refresh(void){hb_library_load(&hb,ROOT "/homebrew-library.txt");hbpos=0;snprintf(hbstate,sizeof(hbstate),T("%d registered application(s)"),hb.count);dirty=1;}
 static void hb_choose_file(const char *path){
  if(!hb_library_add(&hb,path)){snprintf(hbstate,sizeof(hbstate),"%s",T("Invalid NRO, duplicate or library full"));fold_on=fold_hb=0;dirty=1;return;}
  if(!hb_library_stage(&hb,ROOT "/homebrew-library.tmp")||!fop_replace(ROOT "/homebrew-library.tmp",ROOT "/homebrew-library.txt")){
@@ -1577,7 +1577,7 @@ static void hb_remove_selected(void){
  snprintf(hbstate,sizeof(hbstate),"%s",ok?T("Removed from library; file kept"):T("Could not save library"));dirty=1;
 }
 static void hb_browse(void){fold_open(HOME_SW2);fold_hb=1;fold_read(NULL);}
-static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;snprintf(path,sizeof(path),"%s",hb.paths[hbpos]);if(!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"Invalid or missing NRO");dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"Current loader does not support next-load");dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
+static __attribute__((unused)) int hb_launch(void){char path[600];if(hbpos<0||hbpos>=hb.count)return 0;snprintf(path,sizeof(path),"%s",hb.paths[hbpos]);if(!hb_valid(path)){snprintf(hbstate,sizeof(hbstate),"%s",T("Invalid or missing NRO"));dirty=1;return 0;}if(!envHasNextLoad()){snprintf(hbstate,sizeof(hbstate),"%s",T("Current loader does not support next-load"));dirty=1;return 0;}Result rc=envSetNextLoad(path,path);if(R_FAILED(rc)){snprintf(hbstate,sizeof(hbstate),T("Next-load failed: %08X"),(unsigned)rc);dirty=1;return 0;}input_log("homebrew handoff requested",0,hbpos,0);return 1;}
 
 /* A game of /switch/GAMES through the game loader: its folder's game.cfg brought up to date (gameconf.txt), what NUPlay 0.31 left
  * there removed, then the loader started with the NUP file, NUPlay to come back to, and the room its settings ask for. */
