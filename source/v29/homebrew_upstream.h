@@ -58,4 +58,22 @@ static int hb_release(const HbUpstream *u,const char *json,size_t len,MMRelease 
  if(matches==1)r->state=MM_OK;
 done:free(t);return r->state!=MM_ERROR;
 }
+
+/* Enumerate eligible release assets for explicit user selection. Each
+ * candidate is checked by the same parser used for normal updates. */
+static int hb_release_assets(const HbUpstream *u,const char *json,size_t len,MMRelease *out,int cap){
+ if(!u||!hb_repo_valid(u->repo)||!json||!len||len>MM_JSON_LIMIT||!out||cap<=0)return 0;
+ int tc=(int)(len/2+4),count=0;MMToken *t=calloc((size_t)tc,sizeof(*t));if(!t)return 0;
+ MMJson j={json,len,0,t,0,tc};int root=mm_json_value(&j,0);mm_ws(&j);
+ if(root<0||j.p!=len)goto done;
+ int a=mm_key(&j,root,"assets");if(a<0||t[a].type!='[')goto done;
+ for(int i=a+1;i<t[a].next&&count<cap;i=t[i].next){
+  HbUpstream candidate=*u;
+  if(!mm_str(&j,mm_key(&j,i,"name"),candidate.asset,sizeof(candidate.asset)))continue;
+  if(!mm_safe_value(candidate.asset)||(!mm_suffix(candidate.asset,".nro")&&!mm_suffix(candidate.asset,".zip")))continue;
+  MMRelease r;if(hb_release(&candidate,json,len,&r)&&r.state==MM_OK)out[count++]=r;
+ }
+done:free(t);return count;
+}
+
 #endif
