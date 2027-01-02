@@ -48,7 +48,7 @@ static inline unsigned char *hb_icon_read(const char *path,size_t *size){
  size_t n=(size_t)m.icon_size;unsigned char *p=malloc(n);
  int ok=p&&!fseek(f,(long)m.icon_offset,SEEK_SET)&&fread(p,1,n,f)==n;
  fclose(f);
- if(!ok||!((n>=3&&p[0]==0xff&&p[1]==0xd8&&p[2]==0xff)||(n>=8&&!memcmp(p,"\\x89PNG\\r\\n\\x1a\\n",8)))){free(p);return NULL;}
+ if(!ok||!((n>=3&&p[0]==0xff&&p[1]==0xd8&&p[2]==0xff)||(n>=8&&!memcmp(p,(const unsigned char[]){0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a},8)))){free(p);return NULL;}
  *size=n;return p;
 }
 #endif
