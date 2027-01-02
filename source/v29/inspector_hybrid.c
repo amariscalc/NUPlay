@@ -1377,12 +1377,27 @@ static void draw_settings(void){
  text(LEFT,SET_Y+SET_N*SET_STEP+22,WIDE,note[set_pos],F_TEXT,MUTED);
  snprintf(v,sizeof(v),"%s",T("Third-party licenses: /switch/NUPlay/THIRD_PARTY_NOTICES.txt"));text(LEFT,620,WIDE,v,F_SMALL,QUIET);
 }
+static Artwork hb_art[7];
+static char hb_art_path[7][600];
+static time_t hb_art_time[7];
+static off_t hb_art_size[7];
+static Artwork *hb_cover(int i,int base){
+ int j=i-base;if(j<0||j>=7)return NULL;
+ const char *p=hb.paths[i];struct stat st;
+ if(stat(p,&st)){hb_art_path[j][0]=0;return NULL;}
+ if(strcmp(hb_art_path[j],p)||hb_art_time[j]!=st.st_mtime||hb_art_size[j]!=st.st_size){
+  snprintf(hb_art_path[j],sizeof(hb_art_path[j]),"%s",p);hb_art_time[j]=st.st_mtime;hb_art_size[j]=st.st_size;
+  memset(&hb_art[j],0,sizeof(hb_art[j]));size_t n=0;unsigned char *b=hb_icon_read(p,&n);
+  if(b){meta_image(&hb_art[j],b,n);free(b);}
+ }
+ return &hb_art[j];
+}
 static void draw_homebrew(void){
  if(hb_catalog_mode){heading(T("Recommended homebrew"),T("Optional applications"));for(unsigned i=0;i<HB_RECOMMENDED_COUNT;i++){int y=LINE_Y(i);if((int)i==hb_catalog_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+18,WIDE,hb_recommended[i].title,F_BODY,WHITE);text(LEFT,y+39,WIDE,T(hb_recommended[i].description),F_TEXT,MUTED);}return;}
  if(hb_asset_mode){heading(T("Choose distribution"),T("Select the Switch release asset"));int base=hb_asset_pos/7*7;for(int i=base;i<hb_job.asset_count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hb_asset_pos)soft(LEFT-16,y,WIDE+32,57,14,1);text(LEFT,y+28,WIDE,hb_job.assets[i].name,F_BODY,WHITE);}return;}
  if(hb_candidate_mode){hb_draw_candidates();return;}
  heading("Homebrew applications","Separate from archives / standard hbmenu launch");int base=hbpos/7*7;
- for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);text(LEFT,y+28,700,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
+ for(int i=base;i<hb.count&&i<base+7;i++){int y=LINE_Y(i-base);if(i==hbpos)soft(LEFT-16,y,WIDE+32,57,14,1);HbMetadata m;const char *name=strrchr(hb.paths[i],'/');name=name?name+1:hb.paths[i];int valid=hb_metadata(hb.paths[i],0,&m);tile_art(hb_cover(i,base),LEFT,y+4,48,I_FILE);text(LEFT+60,y+28,640,valid&&m.title[0]?m.title:name,F_BODY,WHITE);if(valid)text_right(RIGHT,y+28,180,m.version,F_TEXT,MUTED);}
  text(LEFT,600,WIDE,hbstate,F_TEXT,MUTED);
 }
 #include "media.h"
